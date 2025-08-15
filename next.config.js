@@ -1,16 +1,22 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Ensure proper TypeScript support
+  // Production-ready TypeScript support
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false, // Enable for production
   },
-  // Ensure proper ESLint support
+  // Production-ready ESLint support
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: false, // Enable for production
   },
-  // Simple performance optimization for development
+  // Performance optimizations
   experimental: {
     optimizePackageImports: ['lucide-react'],
+  },
+  // Production optimizations
+  swcMinify: true,
+  // Image optimization
+  images: {
+    domains: ['localhost', 'vercel.app'],
   },
 }
 

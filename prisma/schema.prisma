@@ -169,9 +169,6 @@ model user {
   middleInitial         String?
   lastName              String
   email                 String               @unique(map: "User_email_key")
-  passwordHash          String?
-  resetToken            String?
-  resetTokenExpiry      DateTime?
   role                  user_role
   status                user_status
   dateCreated           DateTime             @default(now())
@@ -183,9 +180,12 @@ model user {
   librarianRole         String?
   studentPhoto          String?
   idPhoto               String?
-  qrCode                String?
   deactivationReason    String?
   deactivationDate      DateTime?
+  passwordHash          String?              @db.VarChar(255)
+  resetToken            String?              @db.VarChar(255)
+  resetTokenExpiry      DateTime?            @db.DateTime(0)
+  qrCode                String?
   bookrequest           bookrequest[]
   bookreservation       bookreservation[]
   borrowtransaction     borrowtransaction[]

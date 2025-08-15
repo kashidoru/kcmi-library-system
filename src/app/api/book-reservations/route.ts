@@ -1,0 +1,239 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { randomUUID } from "crypto";
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status");
+    const userId = searchParams.get("userId");
+    const bookId = searchParams.get("bookId");
+
+    let whereClause: any = {};
+
+    if (status && status !== "all") {
+      whereClause.status = status.toUpperCase();
+    }
+
+    if (userId) {
+      whereClause.userId = userId;
+    }
+
+    if (bookId) {
+      whereClause.bookId = bookId;
+    }
+
+    const reservations = await prisma.bookreservation.findMany({
+      where: whereClause,
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+          },
+        },
+        book: {
+          select: {
+            id: true,
+            title: true,
+            author: true,
+            isbn: true,
+            availableCopies: true,
+            totalCopies: true,
+          },
+        },
+      },
+      orderBy: {
+        reservationDate: "desc",
+      },
+    });
+
+    // Transform the data to include borrower name and book title
+    const transformedReservations = reservations.map((reservation) => ({
+      id: reservation.id,
+      borrowerId: reservation.user.id,
+      borrowerName: `${reservation.user.firstName} ${reservation.user.lastName}`,
+      borrowerEmail: reservation.user.email,
+      borrowerRole: reservation.user.role,
+      bookTitle: reservation.book.title,
+      bookAuthor: reservation.book.author,
+      bookId: reservation.book.id,
+      bookIsbn: reservation.book.isbn,
+      bookAvailableCopies: reservation.book.availableCopies,
+      bookTotalCopies: reservation.book.totalCopies,
+      reservationDate: reservation.reservationDate,
+      expiryDate: reservation.expiryDate,
+      status: reservation.status,
+      priority: reservation.priority,
+      notificationsSent: reservation.notificationsSent,
+      notes: reservation.notes,
+    }));
+
+    return NextResponse.json(transformedReservations);
+  } catch (error) {
+    console.error("Error fetching book reservations:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch book reservations" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { bookId, userId, priority, notes } = body;
+
+    // Validate required fields
+    if (!bookId || !userId) {
+      return NextResponse.json(
+        { error: "Missing required fields: bookId and userId" },
+        { status: 400 }
+      );
+    }
+
+    // Check if book exists and is borrowed (not available)
+    const book = await prisma.book.findUnique({
+      where: { id: bookId },
+      include: {
+        bookcopy: {
+          where: { status: "BORROWED" },
+        },
+      },
+    });
+
+    if (!book) {
+      return NextResponse.json(
+        { error: "Book not found" },
+        { status: 404 }
+      );
+    }
+
+    // Check if book has available copies (should not allow reservation if available)
+    if (book.availableCopies > 0) {
+      return NextResponse.json(
+        { error: "Cannot reserve book that is available. Please borrow directly from the library." },
+        { status: 400 }
+      );
+    }
+
+    // Check if user already has an active reservation for this book
+    const existingReservation = await prisma.bookreservation.findFirst({
+      where: {
+        bookId,
+        userId,
+        status: {
+          in: ["ACTIVE", "READY"],
+        },
+      },
+    });
+
+    if (existingReservation) {
+      return NextResponse.json(
+        { error: "You already have an active reservation for this book" },
+        { status: 409 }
+      );
+    }
+
+    // Calculate expiry date (7 days from now)
+    const expiryDate = new Date();
+    expiryDate.setDate(expiryDate.getDate() + 7);
+
+    // Create reservation
+    const reservation = await prisma.bookreservation.create({
+      data: {
+        id: randomUUID(),
+        bookId,
+        userId,
+        reservationDate: new Date(),
+        expiryDate,
+        status: "ACTIVE",
+        priority: priority || 1,
+        notificationsSent: 0,
+        notes,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+          },
+        },
+        book: {
+          select: {
+            id: true,
+            title: true,
+            author: true,
+            isbn: true,
+          },
+        },
+      },
+    });
+
+    return NextResponse.json(reservation, { status: 201 });
+  } catch (error) {
+    console.error("Error creating book reservation:", error);
+    return NextResponse.json(
+      { error: "Failed to create book reservation" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { id, status, notes, librarianId } = body;
+
+    if (!id || !status || !librarianId) {
+      return NextResponse.json(
+        { error: "Missing required fields" },
+        { status: 400 }
+      );
+    }
+
+    // Update reservation
+    const updatedReservation = await prisma.bookreservation.update({
+      where: { id },
+      data: {
+        status: status.toUpperCase(),
+        notes,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+          },
+        },
+        book: {
+          select: {
+            id: true,
+            title: true,
+            author: true,
+            isbn: true,
+            availableCopies: true,
+            totalCopies: true,
+          },
+        },
+      },
+    });
+
+    return NextResponse.json(updatedReservation);
+  } catch (error) {
+    console.error("Error updating book reservation:", error);
+    return NextResponse.json(
+      { error: "Failed to update book reservation" },
+      { status: 500 }
+    );
+  }
+}

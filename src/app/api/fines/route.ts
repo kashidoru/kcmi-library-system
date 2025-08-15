@@ -1,0 +1,116 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { randomUUID } from "crypto";
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status");
+    const userId = searchParams.get("userId");
+
+    let whereClause: any = {};
+
+    if (status) {
+      whereClause.status = status.toUpperCase();
+    }
+
+    if (userId) {
+      whereClause.userId = userId;
+    }
+
+    const fines = await prisma.fine.findMany({
+      where: whereClause,
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        borrowtransaction: {
+          include: {
+            book: {
+              select: {
+                id: true,
+                title: true,
+                author: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        dateIssued: "desc",
+      },
+    });
+
+    // Convert Decimal values to numbers for frontend compatibility
+    const transformedFines = fines.map((fine) => ({
+      ...fine,
+      amount: Number(fine.amount),
+      amountPaid: Number(fine.amountPaid),
+      amountDue: Number(fine.amountDue),
+    }));
+
+    return NextResponse.json(transformedFines);
+  } catch (error) {
+    console.error("Error fetching fines:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch fines" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const {
+      userId,
+      transactionId: transactionIdBody,
+      borrowTransactionId,
+      amount,
+      status,
+      reason,
+      notes,
+    } = body;
+
+    // Support both `transactionId` (correct) and legacy `borrowTransactionId`
+    const transactionId = transactionIdBody || borrowTransactionId;
+
+    // Validate required fields
+    if (!userId || !transactionId || !amount) {
+      return NextResponse.json(
+        { error: "Missing required fields" },
+        { status: 400 }
+      );
+    }
+
+    const parsedAmount = parseFloat(amount);
+
+    // Create fine
+    const fine = await prisma.fine.create({
+      data: {
+        id: randomUUID(),
+        amount: parsedAmount,
+        amountDue: parsedAmount,
+        status: (status || "UNPAID").toUpperCase(),
+        fineType: reason || "Overdue fine",
+        notes,
+        dateIssued: new Date(),
+        borrowtransaction: { connect: { id: transactionId } },
+        user: { connect: { id: userId } },
+      },
+    });
+
+    return NextResponse.json(fine, { status: 201 });
+  } catch (error) {
+    console.error("Error creating fine:", error);
+    return NextResponse.json(
+      { error: "Failed to create fine" },
+      { status: 500 }
+    );
+  }
+}

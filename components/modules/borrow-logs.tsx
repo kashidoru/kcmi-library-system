@@ -1,0 +1,530 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Search, Filter, Download, Eye, Calendar } from "lucide-react";
+
+interface BorrowTransaction {
+  id: string;
+  userId: string;
+  bookId: string;
+  bookCopyId: string;
+  borrowDate: string;
+  dueDate: string;
+  returnDate?: string;
+  initialCondition: string;
+  returnCondition?: string;
+  user: {
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  book: {
+    title: string;
+    author: string;
+    isbn: string;
+  };
+  bookcopy: {
+    copyNumber: number;
+  };
+  notes?: string;
+}
+
+export function BorrowLogs() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dateRange, setDateRange] = useState("all");
+  const [transactions, setTransactions] = useState<BorrowTransaction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedTransaction, setSelectedTransaction] =
+    useState<BorrowTransaction | null>(null);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+
+  // Fetch transactions from API
+  const fetchTransactions = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch("/api/borrow-transactions");
+      if (response.ok) {
+        const data = await response.json();
+        setTransactions(data);
+      }
+    } catch (error) {
+      console.error("Error fetching transactions:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTransactions();
+  }, []);
+
+  // Convert transactions to log format for compatibility
+  const borrowLogs = transactions.map((txn) => ({
+    id: txn.id,
+    transactionId: txn.id,
+    borrowerId: txn.userId,
+    borrowerName: `${txn.user.firstName} ${txn.user.lastName}`,
+    bookId: txn.bookId,
+    bookTitle: txn.book.title,
+    borrowDate: txn.borrowDate,
+    dueDate: txn.dueDate,
+    returnDate: txn.returnDate || null,
+    status: txn.returnDate
+      ? "Returned"
+      : new Date(txn.dueDate) < new Date()
+      ? "Overdue"
+      : "Active",
+    renewalCount: 0, // This would need to be calculated from renewal records
+    librarianId: "LIB001", // This would need to be added to the transaction
+    librarianName: "Admin User", // This would need to be added to the transaction
+  }));
+
+  const filteredLogs = borrowLogs.filter((log) => {
+    const matchesSearch =
+      searchTerm === "" ||
+      log.borrowerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      log.bookTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      log.transactionId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      log.borrowerId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      log.bookId.toLowerCase().includes(searchTerm.toLowerCase());
+
+    const matchesStatus =
+      statusFilter === "all" || log.status.toLowerCase() === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "Active":
+        return <Badge variant="default">Active</Badge>;
+      case "Returned":
+        return <Badge variant="secondary">Returned</Badge>;
+      case "Overdue":
+        return <Badge variant="destructive">Overdue</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  const getDaysRemaining = (dueDate: string, status: string) => {
+    if (status === "Returned") return "N/A";
+
+    const due = new Date(dueDate);
+    const today = new Date();
+    const diffTime = due.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) {
+      return `${Math.abs(diffDays)} days overdue`;
+    } else if (diffDays === 0) {
+      return "Due today";
+    } else {
+      return `${diffDays} days remaining`;
+    }
+  };
+
+  const viewTransaction = (transaction: BorrowTransaction) => {
+    setSelectedTransaction(transaction);
+    setIsViewDialogOpen(true);
+  };
+
+  return (
+    <div className="p-6">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Borrow Logs</h1>
+          <p className="text-gray-600">
+            View and manage all borrowing transactions
+          </p>
+        </div>
+        <div className="flex items-center space-x-2">
+          <Button onClick={fetchTransactions} variant="outline">
+            Refresh Data
+          </Button>
+          <span className="text-sm text-gray-600">
+            Total: {transactions.length} | Loading: {loading ? "Yes" : "No"}
+          </span>
+          <Button>
+            <Download className="w-4 h-4 mr-2" />
+            Export Logs
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Total Borrows</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{transactions.length}</div>
+            <p className="text-xs text-muted-foreground">All time</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">
+              Active Borrows
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {transactions.filter((t) => !t.returnDate).length}
+            </div>
+            <p className="text-xs text-muted-foreground">Currently borrowed</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Overdue Books</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600">
+              {
+                transactions.filter(
+                  (t) => !t.returnDate && new Date(t.dueDate) < new Date()
+                ).length
+              }
+            </div>
+            <p className="text-xs text-muted-foreground">Need attention</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">
+              Returned Today
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {
+                transactions.filter(
+                  (t) =>
+                    t.returnDate &&
+                    new Date(t.returnDate).toDateString() ===
+                      new Date().toDateString()
+                ).length
+              }
+            </div>
+            <p className="text-xs text-muted-foreground">Books returned</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters and Search */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Filter className="w-5 h-5 mr-2" />
+            Filter Logs
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+              <Input
+                placeholder="Search by borrower, book, or transaction ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="returned">Returned</SelectItem>
+                <SelectItem value="overdue">Overdue</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={dateRange} onValueChange={setDateRange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Date range" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Time</SelectItem>
+                <SelectItem value="today">Today</SelectItem>
+                <SelectItem value="week">This Week</SelectItem>
+                <SelectItem value="month">This Month</SelectItem>
+                <SelectItem value="custom">Custom Range</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button>
+              <Search className="w-4 h-4 mr-2" />
+              Search
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Borrow Logs Table */}
+      <div className="bg-white rounded-lg shadow">
+        <div className="p-4 border-b border-gray-200">
+          <div className="flex justify-between items-center">
+            <h3 className="text-lg font-semibold">Borrowing Transactions</h3>
+            <p className="text-sm text-gray-600">
+              {filteredLogs.length} records found
+            </p>
+          </div>
+        </div>
+
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Transaction ID</TableHead>
+              <TableHead>Borrower</TableHead>
+              <TableHead>Book</TableHead>
+              <TableHead>Borrow Date</TableHead>
+              <TableHead>Due Date</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Days Remaining</TableHead>
+              <TableHead>Renewals</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredLogs.map((log) => (
+              <TableRow key={log.id}>
+                <TableCell className="font-medium">
+                  {log.transactionId}
+                </TableCell>
+                <TableCell>
+                  <div>
+                    <div className="font-medium">{log.borrowerName}</div>
+                    <div className="text-sm text-gray-600">
+                      {log.borrowerId}
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div>
+                    <div className="font-medium">{log.bookTitle}</div>
+                    <div className="text-sm text-gray-600">{log.bookId}</div>
+                  </div>
+                </TableCell>
+                <TableCell>{log.borrowDate}</TableCell>
+                <TableCell>{log.dueDate}</TableCell>
+                <TableCell>{getStatusBadge(log.status)}</TableCell>
+                <TableCell>
+                  <span
+                    className={
+                      log.status === "Overdue" ? "text-red-600 font-medium" : ""
+                    }
+                  >
+                    {getDaysRemaining(log.dueDate, log.status)}
+                  </span>
+                </TableCell>
+                <TableCell>{log.renewalCount}</TableCell>
+                <TableCell>
+                  <div className="flex items-center space-x-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        viewTransaction(
+                          transactions.find((t) => t.id === log.id)!
+                        )
+                      }
+                    >
+                      <Eye className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+
+        {loading && (
+          <div className="p-8 text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading transactions...</p>
+          </div>
+        )}
+
+        {!loading && filteredLogs.length === 0 && (
+          <div className="p-8 text-center">
+            <Calendar className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              No borrow logs found
+            </h3>
+            <p className="text-gray-600">
+              Try adjusting your search criteria or filters.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Transaction Details Dialog */}
+      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Transaction Details</DialogTitle>
+            <DialogDescription>
+              Transaction ID: {selectedTransaction?.id}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedTransaction && (
+            <div className="space-y-6">
+              {/* Borrower Information */}
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <h4 className="font-medium text-blue-900 mb-2">
+                  Borrower Information
+                </h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-blue-700">Name:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.user.firstName}{" "}
+                      {selectedTransaction.user.lastName}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">ID:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.userId}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Email:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.user.email}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Book Information */}
+              <div className="p-4 bg-green-50 rounded-lg">
+                <h4 className="font-medium text-green-900 mb-2">
+                  Book Information
+                </h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-green-700">Title:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.book.title}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-green-700">Author:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.book.author}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-green-700">ISBN:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.book.isbn}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-green-700">Copy Number:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.bookcopy.copyNumber}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Transaction Information */}
+              <div className="p-4 bg-gray-50 rounded-lg">
+                <h4 className="font-medium text-gray-900 mb-2">
+                  Transaction Information
+                </h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-gray-700">Borrow Date:</span>
+                    <span className="ml-2 font-medium">
+                      {new Date(
+                        selectedTransaction.borrowDate
+                      ).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-700">Due Date:</span>
+                    <span className="ml-2 font-medium">
+                      {new Date(
+                        selectedTransaction.dueDate
+                      ).toLocaleDateString()}
+                    </span>
+                  </div>
+                  {selectedTransaction.returnDate && (
+                    <div>
+                      <span className="text-gray-700">Return Date:</span>
+                      <span className="ml-2 font-medium">
+                        {new Date(
+                          selectedTransaction.returnDate
+                        ).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-gray-700">Initial Condition:</span>
+                    <span className="ml-2 font-medium">
+                      {selectedTransaction.initialCondition}
+                    </span>
+                  </div>
+                  {selectedTransaction.notes && (
+                    <div>
+                      <span className="text-gray-700">Condition Notes:</span>
+                      <span className="ml-2 font-medium">
+                        {selectedTransaction.notes}
+                      </span>
+                    </div>
+                  )}
+                  {selectedTransaction.returnCondition && (
+                    <div>
+                      <span className="text-gray-700">Return Condition:</span>
+                      <span className="ml-2 font-medium">
+                        {selectedTransaction.returnCondition}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

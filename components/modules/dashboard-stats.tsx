@@ -1,0 +1,581 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  BookOpen,
+  Users,
+  Clock,
+  DollarSign,
+  TrendingUp,
+  BarChart3,
+  Download,
+  Printer,
+  ArrowUpRight,
+  ArrowDownRight,
+  Activity,
+} from "lucide-react";
+import { Chart } from "@/components/ui/chart";
+
+interface DashboardStats {
+  totalBooks: number;
+  totalCopies: number;
+  availableCopies: number;
+  borrowedCopies: number;
+  overdueCopies: number;
+  totalUsers: number;
+  activeUsers: number;
+  pendingUsers: number;
+  totalFines: number;
+  pendingFines: number;
+  mostBorrowedBooks: Array<{
+    title: string;
+    borrowCount: number;
+    author: string;
+  }>;
+  recentActivity: Array<{
+    id: string;
+    type: string;
+    description: string;
+    timestamp: string;
+    status: string;
+  }>;
+  weeklyTrends: Array<{
+    week: string;
+    borrows: number;
+    returns: number;
+  }>;
+}
+
+export function DashboardStats() {
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchDashboardStats();
+  }, []);
+
+  const fetchDashboardStats = async () => {
+    try {
+      setLoading(true);
+
+      // Fetch books and copies
+      const booksResponse = await fetch("/api/books");
+      if (!booksResponse.ok) {
+        throw new Error(`Failed to fetch books: ${booksResponse.status}`);
+      }
+      const books = await booksResponse.json();
+
+      // Fetch book copies
+      const copiesResponse = await fetch("/api/book-copies");
+      if (!copiesResponse.ok) {
+        throw new Error(
+          `Failed to fetch book copies: ${copiesResponse.status}`
+        );
+      }
+      const copies = await copiesResponse.json();
+
+      // Ensure copies is an array
+      if (!Array.isArray(copies)) {
+        console.warn("Copies response is not an array:", copies);
+        throw new Error("Invalid copies data received");
+      }
+
+      // Fetch users
+      const usersResponse = await fetch("/api/users");
+      if (!usersResponse.ok) {
+        throw new Error(`Failed to fetch users: ${usersResponse.status}`);
+      }
+      const users = await usersResponse.json();
+
+      // Fetch borrow transactions for analytics
+      const borrowResponse = await fetch("/api/borrow-transactions");
+      if (!borrowResponse.ok) {
+        throw new Error(
+          `Failed to fetch borrow transactions: ${borrowResponse.status}`
+        );
+      }
+      const borrowTransactions = await borrowResponse.json();
+
+      // Calculate stats
+      const totalBooks = Array.isArray(books) ? books.length : 0;
+      const totalCopies = copies.length;
+      const availableCopies = copies.filter(
+        (c: any) => c.status === "AVAILABLE"
+      ).length;
+      const borrowedCopies = copies.filter(
+        (c: any) => c.status === "BORROWED"
+      ).length;
+      const overdueCopies = copies.filter((c: any) => {
+        if (c.status !== "BORROWED" || !c.dueDate) return false;
+        return new Date(c.dueDate) < new Date();
+      }).length;
+
+      const totalUsers = Array.isArray(users) ? users.length : 0;
+      const activeUsers = Array.isArray(users)
+        ? users.filter((u: any) => u.status === "ACTIVE").length
+        : 0;
+      const pendingUsers = Array.isArray(users)
+        ? users.filter((u: any) => u.status === "PENDING").length
+        : 0;
+
+      // Calculate most borrowed books
+      const bookBorrowCounts: { [key: string]: number } = {};
+      if (Array.isArray(borrowTransactions)) {
+        borrowTransactions.forEach((transaction: any) => {
+          const bookId = transaction.bookId;
+          bookBorrowCounts[bookId] = (bookBorrowCounts[bookId] || 0) + 1;
+        });
+      }
+
+      const mostBorrowedBooks = Object.entries(bookBorrowCounts)
+        .map(([bookId, count]) => {
+          const book = Array.isArray(books)
+            ? books.find((b: any) => b.id === bookId)
+            : null;
+          return {
+            title: book?.title || "Unknown Book",
+            borrowCount: count,
+            author: book?.author || "Unknown Author",
+          };
+        })
+        .sort((a, b) => b.borrowCount - a.borrowCount)
+        .slice(0, 10);
+
+      // Generate weekly trends data (mock data for now)
+      const weeklyTrends = generateWeeklyTrends(borrowTransactions);
+
+      // Fetch recent activity from API
+      let recentActivity: any[] = [];
+      try {
+        const activityResponse = await fetch("/api/activity?limit=10");
+        if (activityResponse.ok) {
+          const activityData = await activityResponse.json();
+          recentActivity = Array.isArray(activityData) ? activityData : [];
+        }
+      } catch (activityError) {
+        console.warn("Failed to fetch activity:", activityError);
+        recentActivity = [];
+      }
+
+      // Fetch fines data
+      let totalFines = 0;
+      let pendingFines = 0;
+      try {
+        const finesResponse = await fetch("/api/fines");
+        if (finesResponse.ok) {
+          const fines = await finesResponse.json();
+          totalFines = Array.isArray(fines) ? fines.length : 0;
+          pendingFines = Array.isArray(fines)
+            ? fines.filter((f: any) => f.status === "UNPAID").length
+            : 0;
+        }
+      } catch (finesError) {
+        console.warn("Failed to fetch fines:", finesError);
+      }
+
+      setStats({
+        totalBooks,
+        totalCopies,
+        availableCopies,
+        borrowedCopies,
+        overdueCopies,
+        totalUsers,
+        activeUsers,
+        pendingUsers,
+        totalFines,
+        pendingFines,
+        mostBorrowedBooks,
+        recentActivity,
+        weeklyTrends,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to fetch dashboard stats"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const generateWeeklyTrends = (transactions: any[]) => {
+    const weeks = [];
+    const now = new Date();
+
+    for (let i = 3; i >= 0; i--) {
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - i * 7);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+
+      const weekBorrows = transactions.filter((t: any) => {
+        const borrowDate = new Date(t.borrowDate);
+        return borrowDate >= weekStart && borrowDate <= weekEnd;
+      }).length;
+
+      const weekReturns = transactions.filter((t: any) => {
+        const returnDate = new Date(t.returnDate || t.dueDate);
+        return returnDate >= weekStart && returnDate <= weekEnd;
+      }).length;
+
+      weeks.push({
+        week: `Week ${4 - i}`,
+        borrows: weekBorrows,
+        returns: weekReturns,
+      });
+    }
+
+    return weeks;
+  };
+
+  const handleExportData = () => {
+    if (!stats) return;
+
+    const dataStr = JSON.stringify(stats, null, 2);
+    const dataBlob = new Blob([dataStr], { type: "application/json" });
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "dashboard-stats.json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrintReport = () => {
+    window.print();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center text-red-600 p-4">
+        <p>Error loading dashboard stats: {error}</p>
+        <Button onClick={fetchDashboardStats} className="mt-2">
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  if (!stats) return null;
+
+  const barChartData = {
+    labels: stats.mostBorrowedBooks.map((book) =>
+      book.title.length > 15 ? book.title.substring(0, 15) + "..." : book.title
+    ),
+    datasets: [
+      {
+        label: "Borrow Count",
+        data: stats.mostBorrowedBooks.map((book) => book.borrowCount),
+        backgroundColor: "rgba(59, 130, 246, 0.8)",
+        borderColor: "rgb(59, 130, 246)",
+        borderWidth: 2,
+        borderRadius: 4,
+      },
+    ],
+  };
+
+  const lineChartData = {
+    labels: stats.weeklyTrends.map((week) => week.week),
+    datasets: [
+      {
+        label: "Borrows",
+        data: stats.weeklyTrends.map((week) => week.borrows),
+        borderColor: "rgb(59, 130, 246)",
+        backgroundColor: "rgba(59, 130, 246, 0.1)",
+        borderWidth: 3,
+        fill: true,
+        tension: 0.4,
+      },
+      {
+        label: "Returns",
+        data: stats.weeklyTrends.map((week) => week.returns),
+        borderColor: "rgb(34, 197, 94)",
+        backgroundColor: "rgba(34, 197, 94, 0.1)",
+        borderWidth: 3,
+        fill: true,
+        tension: 0.4,
+      },
+    ],
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header with Actions */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">
+            Dashboard Overview
+          </h1>
+          <p className="text-slate-600 mt-1">
+            Real-time library management statistics and trends
+          </p>
+        </div>
+        <div className="flex space-x-2">
+          <Button
+            variant="outline"
+            onClick={handleExportData}
+            className="hover:bg-slate-50"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Export Data
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handlePrintReport}
+            className="hover:bg-slate-50"
+          >
+            <Printer className="w-4 h-4 mr-2" />
+            Print Report
+          </Button>
+        </div>
+      </div>
+
+      {/* Key Metrics */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-slate-700">
+              Total Books
+            </CardTitle>
+            <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+              <BookOpen className="h-4 w-4 text-blue-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">
+              {stats.totalBooks}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              {stats.totalCopies} total copies available
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-slate-700">
+              Active Users
+            </CardTitle>
+            <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+              <Users className="h-4 w-4 text-green-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">
+              {stats.activeUsers}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              {stats.pendingUsers} pending approval
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-slate-700">
+              Borrowed Books
+            </CardTitle>
+            <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+              <Clock className="h-4 w-4 text-orange-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">
+              {stats.borrowedCopies}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              {stats.overdueCopies} overdue copies
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-slate-700">
+              Available Copies
+            </CardTitle>
+            <div className="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center">
+              <TrendingUp className="h-4 w-4 text-emerald-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">
+              {stats.availableCopies}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              {Math.round((stats.availableCopies / stats.totalCopies) * 100)}%
+              of total
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Analytics Tabs */}
+      <Tabs defaultValue="trends" className="space-y-4">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="trends">Weekly Trends</TabsTrigger>
+          <TabsTrigger value="popular">Most Popular</TabsTrigger>
+          <TabsTrigger value="activity">Recent Activity</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="trends" className="space-y-4">
+          <Card className="border-slate-200 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center text-slate-900">
+                <Activity className="w-5 h-5 mr-2 text-blue-600" />
+                Weekly Borrowing & Return Trends
+              </CardTitle>
+              <p className="text-sm text-slate-600">
+                Track book popularity over the last 4 weeks
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="h-80">
+                <Chart
+                  type="line"
+                  data={lineChartData}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: {
+                        position: "top" as const,
+                      },
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        ticks: {
+                          stepSize: 1,
+                        },
+                      },
+                    },
+                  }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="popular" className="space-y-4">
+          <Card className="border-slate-200 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center text-slate-900">
+                <BarChart3 className="w-5 h-5 mr-2 text-blue-600" />
+                Most Borrowed Books
+              </CardTitle>
+              <p className="text-sm text-slate-600">
+                Top 10 most popular books this month
+              </p>
+            </CardHeader>
+            <CardContent>
+              {stats.mostBorrowedBooks.length > 0 ? (
+                <div className="h-80">
+                  <Chart
+                    type="bar"
+                    data={barChartData}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                        legend: {
+                          display: false,
+                        },
+                      },
+                      scales: {
+                        y: {
+                          beginAtZero: true,
+                          ticks: {
+                            stepSize: 1,
+                          },
+                        },
+                      },
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="text-center text-slate-500 py-8">
+                  <BookOpen className="w-12 h-12 mx-auto mb-4 text-slate-300" />
+                  <p>No borrowing data available yet</p>
+                  <p className="text-sm">Start borrowing books to see trends</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="activity" className="space-y-4">
+          <Card className="border-slate-200 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-slate-900">Recent Activity</CardTitle>
+              <p className="text-sm text-slate-600">
+                Latest library transactions and events
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {stats.recentActivity.length > 0 ? (
+                  stats.recentActivity.map((activity, index) => (
+                    <div
+                      key={`${activity.id}-${index}`}
+                      className="flex items-center space-x-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
+                    >
+                      <div
+                        className={`w-2 h-2 rounded-full ${
+                          activity.status === "completed"
+                            ? "bg-green-500"
+                            : "bg-yellow-500"
+                        }`}
+                      />
+                      <div className="flex-1">
+                        <div className="text-sm font-medium text-slate-900">
+                          {activity.description}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {new Date(activity.timestamp).toLocaleString()}
+                        </div>
+                      </div>
+                      <Badge
+                        variant={
+                          activity.status === "completed"
+                            ? "default"
+                            : "secondary"
+                        }
+                        className="text-xs"
+                      >
+                        {activity.status}
+                      </Badge>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center text-slate-500 py-8">
+                    <Activity className="w-12 h-12 mx-auto mb-4 text-slate-300" />
+                    <p>No recent activity</p>
+                    <p className="text-sm">
+                      Activity will appear here as users interact with the
+                      system
+                    </p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

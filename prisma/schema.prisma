@@ -1,0 +1,427 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model book {
+  id                 String                  @id
+  isbn               String                  @unique(map: "Book_isbn_key")
+  title              String
+  subtitle           String?
+  author             String
+  publisher          String
+  year               String
+  edition            String
+  category           String
+  ddcClassification  String
+  callNumber         String
+  shelfLocation      String
+  pages              Int
+  condition          book_condition
+  availabilityStatus book_availabilityStatus
+  qrCode             String                  @unique(map: "Book_qrCode_key")
+  dateAdded          DateTime                @default(now())
+  totalCopies        Int
+  availableCopies    Int
+  deletionDate       DateTime?
+  deletionReason     String?
+  isArchived         Boolean                 @default(false)
+  bookcopy           bookcopy[]
+  bookreservation    bookreservation[]
+  borrowtransaction  borrowtransaction[]
+  return_transaction return_transaction[]
+}
+
+model bookcopy {
+  id                 String               @id
+  bookId             String
+  copyNumber         Int
+  condition          bookcopy_condition
+  status             bookcopy_status
+  location           String
+  qr                 String?              @unique(map: "BookCopy_qr_key")
+  dateAcquired       DateTime             @default(now())
+  lastUpdated        DateTime
+  book               book                 @relation(fields: [bookId], references: [id], map: "BookCopy_bookId_fkey")
+  borrowtransaction  borrowtransaction[]
+  conditionchange    conditionchange[]
+  return_transaction return_transaction[]
+
+  @@index([bookId], map: "BookCopy_bookId_fkey")
+}
+
+model bookrequest {
+  id             String               @id
+  userId         String
+  bookTitle      String
+  author         String
+  isbn           String?
+  publisher      String
+  edition        String?
+  estimatedPrice Float
+  justification  String
+  priority       bookrequest_priority
+  status         bookrequest_status
+  dateRequested  DateTime             @default(now())
+  dateReviewed   DateTime?
+  reviewedBy     String?
+  adminStatus    String?
+  notes          String?
+  user           user                 @relation(fields: [userId], references: [id], map: "BookRequest_userId_fkey")
+
+  @@index([userId], map: "BookRequest_userId_fkey")
+  @@index([userId], map: "idx_book_request_user")
+}
+
+model bookreservation {
+  id                String                 @id
+  bookId            String
+  userId            String
+  reservationDate   DateTime               @default(now())
+  expiryDate        DateTime
+  status            bookreservation_status
+  priority          Int
+  notificationsSent Int                    @default(0)
+  notes             String?
+  book              book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
+  user              user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
+
+  @@index([bookId], map: "BookReservation_bookId_fkey")
+  @@index([userId], map: "BookReservation_userId_fkey")
+  @@index([bookId], map: "idx_book_reservation_book")
+  @@index([userId], map: "idx_book_reservation_user")
+}
+
+model borrowtransaction {
+  id                String                             @id
+  userId            String
+  bookId            String
+  bookCopyId        String
+  borrowDate        DateTime                           @default(now())
+  dueDate           DateTime
+  returnDate        DateTime?
+  initialCondition  borrowtransaction_initialCondition
+  returnCondition   borrowtransaction_returnCondition?
+  status            borrowtransaction_status           @default(ACTIVE)
+  librarianId       String?
+  notes             String?
+  bookcopy          bookcopy                           @relation(fields: [bookCopyId], references: [id], map: "BorrowTransaction_bookCopyId_fkey")
+  book              book                               @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
+  user              user                               @relation(fields: [userId], references: [id], map: "BorrowTransaction_userId_fkey")
+  librarian         user?                              @relation("LibrarianBorrows", fields: [librarianId], references: [id])
+  fine              fine?
+  returnTransaction return_transaction?
+
+  @@index([bookCopyId], map: "BorrowTransaction_bookCopyId_fkey")
+  @@index([bookId], map: "BorrowTransaction_bookId_fkey")
+  @@index([userId], map: "BorrowTransaction_userId_fkey")
+  @@index([bookId], map: "idx_borrow_transaction_book")
+  @@index([userId], map: "idx_borrow_transaction_user")
+  @@index([status], map: "idx_borrow_transaction_status")
+  @@index([librarianId], map: "borrowtransaction_librarianId_fkey")
+}
+
+model conditionchange {
+  id                String                            @id
+  bookCopyId        String
+  date              DateTime                          @default(now())
+  previousCondition conditionchange_previousCondition
+  newCondition      conditionchange_newCondition
+  reason            String
+  librarianId       String
+  bookcopy          bookcopy                          @relation(fields: [bookCopyId], references: [id], map: "ConditionChange_bookCopyId_fkey")
+
+  @@index([bookCopyId], map: "ConditionChange_bookCopyId_fkey")
+}
+
+model fine {
+  id                String            @id
+  transactionId     String            @unique(map: "Fine_transactionId_key")
+  userId            String
+  amount            Float
+  amountPaid        Float             @default(0)
+  amountDue         Float             @default(0)
+  fineType          String            @default("Overdue fine")
+  daysOverdue       Int               @default(0)
+  status            fine_status
+  dateIssued        DateTime          @default(now())
+  datePaid          DateTime?
+  paymentMethod     String?
+  notes             String?
+  borrowtransaction borrowtransaction @relation(fields: [transactionId], references: [id], map: "Fine_transactionId_fkey")
+  user              user              @relation(fields: [userId], references: [id], map: "Fine_userId_fkey")
+  transactionLogs   transaction_log[]
+
+  @@index([userId], map: "Fine_userId_fkey")
+  @@index([userId], map: "idx_fine_user")
+  @@index([status])
+  @@index([amountDue])
+  @@index([dateIssued])
+}
+
+model user {
+  id                    String               @id
+  firstName             String
+  middleInitial         String?
+  lastName              String
+  email                 String               @unique(map: "User_email_key")
+  passwordHash          String?
+  resetToken            String?
+  resetTokenExpiry      DateTime?
+  role                  user_role
+  status                user_status
+  dateCreated           DateTime             @default(now())
+  lastLogin             DateTime?
+  academicLevelType     String?
+  gradeLevel            String?
+  course                String?
+  department            String?
+  librarianRole         String?
+  studentPhoto          String?
+  idPhoto               String?
+  qrCode                String?
+  deactivationReason    String?
+  deactivationDate      DateTime?
+  bookrequest           bookrequest[]
+  bookreservation       bookreservation[]
+  borrowtransaction     borrowtransaction[]
+  librarianBorrows      borrowtransaction[]  @relation("LibrarianBorrows")
+  fine                  fine[]
+  librarianReturns      return_transaction[] @relation("LibrarianReturns")
+  returnTransaction     return_transaction[]
+  librarianTransactions transaction_log[]    @relation("LibrarianTransactions")
+  transactionLogs       transaction_log[]
+}
+
+model return_transaction {
+  id                  String                             @id
+  borrowTransactionId String                             @unique
+  userId              String
+  bookId              String
+  bookCopyId          String
+  returnDate          DateTime                           @default(now())
+  returnCondition     return_transaction_returnCondition
+  librarianId         String
+  notes               String?
+  fineAmount          Float                              @default(0)
+  fineStatus          return_transaction_fineStatus      @default(NONE)
+  createdAt           DateTime                           @default(now())
+  updatedAt           DateTime                           @updatedAt
+  bookcopy            bookcopy                           @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
+  book                book                               @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  borrowtransaction   borrowtransaction                  @relation(fields: [borrowTransactionId], references: [id], onDelete: Cascade)
+  librarian           user                               @relation("LibrarianReturns", fields: [librarianId], references: [id], onDelete: Cascade)
+  user                user                               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_return_transaction_user")
+  @@index([bookId], map: "idx_return_transaction_book")
+  @@index([bookCopyId], map: "idx_return_transaction_bookcopy")
+  @@index([returnDate], map: "idx_return_transaction_date")
+  @@index([librarianId], map: "return_transaction_librarianId_fkey")
+}
+
+model transaction_log {
+  id          String   @id @default(cuid())
+  type        String
+  fineId      String
+  userId      String
+  amount      Float    @default(0)
+  action      String
+  notes       String?
+  librarianId String?
+  timestamp   DateTime @default(now())
+  fine        fine     @relation(fields: [fineId], references: [id], onDelete: Cascade)
+  librarian   user?    @relation("LibrarianTransactions", fields: [librarianId], references: [id])
+  user        user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([fineId])
+  @@index([userId])
+  @@index([timestamp])
+  @@index([librarianId], map: "transaction_log_librarianId_fkey")
+}
+
+model lost_damaged_report {
+  id              String                              @id
+  reportType      lost_damaged_reportType
+  bookId          String
+  bookCopyId      String
+  userId          String
+  transactionId   String
+  reportDate      DateTime?                           @default(now())
+  reportedBy      lost_damaged_reportedBy
+  description     String                              @db.Text
+  replacementCost Decimal?                            @default(0.00) @db.Decimal(10, 2)
+  fineAmount      Decimal?                            @default(0.00) @db.Decimal(10, 2)
+  status          lost_damaged_report_status?         @default(PENDING)
+  resolutionDate  DateTime?
+  resolutionType  lost_damaged_report_resolutionType?
+  resolutionNotes String?                             @db.Text
+  librarianId     String?
+  createdAt       DateTime?                           @default(now())
+  updatedAt       DateTime?                           @default(now()) @updatedAt
+
+  @@index([bookId], map: "idx_lost_damaged_book")
+  @@index([reportDate], map: "idx_lost_damaged_date")
+  @@index([status], map: "idx_lost_damaged_status")
+  @@index([userId], map: "idx_lost_damaged_user")
+}
+
+enum bookcopy_condition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum conditionchange_previousCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum bookcopy_status {
+  AVAILABLE
+  BORROWED
+  RESERVED
+  LOST
+  DAMAGED
+}
+
+enum conditionchange_newCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum fine_status {
+  UNPAID
+  PARTIAL
+  PAID
+  WAIVED
+}
+
+enum bookreservation_status {
+  ACTIVE
+  READY
+  EXPIRED
+  FULFILLED
+  CANCELLED
+}
+
+enum user_role {
+  STUDENT
+  TEACHER
+  LIBRARIAN
+  ADMIN
+}
+
+enum user_status {
+  ACTIVE
+  INACTIVE
+  PENDING
+  GRADUATED
+  TRANSFERRED
+  SUSPENDED
+  TERMINATED
+  RETIRED
+  RESIGNED
+}
+
+enum borrowtransaction_initialCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum borrowtransaction_returnCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum bookrequest_priority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum bookrequest_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum book_condition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum book_availabilityStatus {
+  AVAILABLE
+  BORROWED
+  RESERVED
+  LOST
+  DAMAGED
+}
+
+enum borrowtransaction_status {
+  ACTIVE
+  RETURNED
+  OVERDUE
+  LOST
+}
+
+enum return_transaction_returnCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum return_transaction_fineStatus {
+  NONE
+  PENDING
+  PAID
+  WAIVED
+}
+
+enum lost_damaged_reportType {
+  LOST
+  DAMAGED
+}
+
+enum lost_damaged_reportedBy {
+  BORROWER
+  LIBRARIAN
+}
+
+enum lost_damaged_report_status {
+  PENDING
+  RESOLVED
+  CANCELLED
+}
+
+enum lost_damaged_report_resolutionType {
+  REPLACEMENT
+  FINE_PAID
+  FINE_PAID_COMPLETE
+  WAIVED
+  PARTIAL_PAYMENT
+}

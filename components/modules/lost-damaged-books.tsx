@@ -1,0 +1,1116 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Search,
+  Filter,
+  AlertTriangle,
+  CheckCircle,
+  Eye,
+  DollarSign,
+  Clock,
+  FileCheck,
+} from "lucide-react";
+
+export function LostDamagedBooks() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [selectedReport, setSelectedReport] = useState<any>(null);
+  const [resolution, setResolution] = useState("");
+  const [resolutionNotes, setResolutionNotes] = useState("");
+  const [reports, setReports] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [fineAmount, setFineAmount] = useState("");
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    "resolve" | "payment" | null
+  >(null);
+  const [activeTab, setActiveTab] = useState("pending");
+
+  // Fetch lost/damaged reports from API
+  const fetchReports = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch("/api/lost-damaged-reports");
+      if (response.ok) {
+        const data = await response.json();
+        setReports(data);
+      } else {
+        console.error("Failed to fetch lost/damaged reports");
+      }
+    } catch (error) {
+      console.error("Error fetching lost/damaged reports:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReports();
+  }, []);
+
+  // Listen for fine processing events to refresh reports
+  useEffect(() => {
+    const handleFineProcessed = () => {
+      fetchReports();
+    };
+
+    window.addEventListener("fineProcessed", handleFineProcessed);
+
+    return () => {
+      window.removeEventListener("fineProcessed", handleFineProcessed);
+    };
+  }, []);
+
+  // Derived view states
+  const isOnProcess = (r: any) =>
+    r.status === "RESOLVED" && r.resolutionType === "FINE_PAID";
+  const isResolvedFinal = (r: any) =>
+    r.status === "RESOLVED" &&
+    (r.resolutionType === "REPLACEMENT" || r.resolutionType === "WAIVED");
+
+  const filteredReports = reports.filter((report) => {
+    const matchesSearch =
+      searchTerm === "" ||
+      report.borrowerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.bookTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.bookId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.id.toLowerCase().includes(searchTerm.toLowerCase());
+
+    const effectiveStatus = isOnProcess(report) ? "ON_PROCESS" : report.status;
+
+    const matchesStatus =
+      statusFilter === "all" || effectiveStatus === statusFilter;
+    const matchesType =
+      typeFilter === "all" || report.reportType.toLowerCase() === typeFilter;
+
+    return matchesSearch && matchesStatus && matchesType;
+  });
+
+  const getStatusBadge = (status: string, report: any) => {
+    // For RESOLVED reports with unpaid fines, show as "ON_PROCESS"
+    if (status === "RESOLVED" && report.resolutionType === "FINE_PAID") {
+      return <Badge className="bg-orange-500">On Process</Badge>;
+    }
+
+    // For RESOLVED reports with completed fine payments, show as "Resolved"
+    if (
+      status === "RESOLVED" &&
+      report.resolutionType === "FINE_PAID_COMPLETE"
+    ) {
+      return <Badge className="bg-green-500">Resolved - Fine Paid</Badge>;
+    }
+
+    switch (status) {
+      case "PENDING":
+        return <Badge variant="secondary">Pending Resolution</Badge>;
+      case "ON_PROCESS":
+        return <Badge className="bg-orange-500">On Process</Badge>;
+      case "RESOLVED":
+        return <Badge className="bg-green-500">Resolved</Badge>;
+      case "Resolved - Replacement":
+        return <Badge variant="default">Resolved - Replacement</Badge>;
+      case "Resolved - Fine Paid":
+        return <Badge className="bg-green-500">Resolved - Fine Paid</Badge>;
+      case "Resolved - Waived":
+        return <Badge className="bg-blue-500">Resolved - Waived</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  const getTypeBadge = (type: string) => {
+    switch (type) {
+      case "Lost":
+        return <Badge variant="destructive">Lost</Badge>;
+      case "Damaged":
+        return <Badge className="bg-orange-500">Damaged</Badge>;
+      default:
+        return <Badge variant="outline">{type}</Badge>;
+    }
+  };
+
+  const handleProcessPayment = async () => {
+    if (!fineAmount.trim()) {
+      alert("Please enter a fine amount.");
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `/api/lost-damaged-reports/${selectedReport.id}/process-payment`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            fineAmount: parseFloat(fineAmount),
+            librarianId: "current_librarian", // This should come from auth context
+            notes: resolutionNotes,
+          }),
+        }
+      );
+
+      if (response.ok) {
+        const result = await response.json();
+        alert(
+          "Fine has been set successfully! Report is now RESOLVED. The fine can be managed in the Fine Management module."
+        );
+        setShowPaymentDialog(false);
+        setSelectedReport(null);
+        setFineAmount("");
+        setResolutionNotes("");
+        fetchReports(); // Refresh the list
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to process payment");
+      }
+    } catch (error) {
+      console.error("Error processing payment:", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to process payment. Please try again."
+      );
+    }
+  };
+
+  const handleResolve = async () => {
+    if (!selectedReport) return;
+
+    try {
+      const response = await fetch(
+        `/api/lost-damaged-reports/${selectedReport.id}/resolve`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            librarianId: "current_librarian", // This should come from auth context
+            notes: resolutionNotes,
+          }),
+        }
+      );
+
+      if (response.ok) {
+        const result = await response.json();
+        alert("Report resolved successfully after fine payment!");
+        setShowConfirmDialog(false);
+        setSelectedReport(null);
+        setResolution("");
+        setResolutionNotes("");
+        fetchReports(); // Refresh the list
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to resolve report");
+      }
+    } catch (error) {
+      console.error("Error resolving report:", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to resolve report. Please try again."
+      );
+    }
+  };
+
+  const handleConfirmAction = () => {
+    if (confirmAction === "payment") {
+      setShowPaymentDialog(true);
+    } else if (confirmAction === "resolve") {
+      handleResolve();
+    }
+    setShowConfirmDialog(false);
+    setConfirmAction(null);
+  };
+
+  return (
+    <div className="p-6">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Lost & Damaged Books
+          </h1>
+          <p className="text-gray-600">
+            Track and manage reports of lost or damaged books
+          </p>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Total Reports</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{filteredReports.length}</div>
+            <p className="text-xs text-muted-foreground">All time</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">
+              Pending Resolution
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-orange-600">
+              {filteredReports.filter((r) => r.status === "PENDING").length}
+            </div>
+            <p className="text-xs text-muted-foreground">Need attention</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">On Process</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">
+              {filteredReports.filter((r) => isOnProcess(r)).length}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Fine set, waiting payment
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">
+              Resolved Reports
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">
+              {filteredReports.filter((r) => isResolvedFinal(r)).length}
+            </div>
+            <p className="text-xs text-muted-foreground">Completed cases</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters and Search */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Filter className="w-5 h-5 mr-2" />
+            Filter Reports
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+              <Input
+                placeholder="Search by borrower, book, or report ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="PENDING">Pending Resolution</SelectItem>
+                <SelectItem value="ON_PROCESS">On Process</SelectItem>
+                <SelectItem value="RESOLVED">Resolved</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="Filter by type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                <SelectItem value="lost">Lost</SelectItem>
+                <SelectItem value="damaged">Damaged</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button>
+              <Search className="w-4 h-4 mr-2" />
+              Search
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Reports Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="pending" className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4" />
+            Pending Resolution
+          </TabsTrigger>
+          <TabsTrigger value="on-process" className="flex items-center gap-2">
+            <Clock className="w-4 h-4" />
+            On Process
+          </TabsTrigger>
+          <TabsTrigger value="resolved" className="flex items-center gap-2">
+            <FileCheck className="w-4 h-4" />
+            Resolved Reports
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Pending Resolution Tab */}
+        <TabsContent value="pending" className="mt-6">
+          <div className="bg-white rounded-lg shadow">
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex justify-between items-center">
+                <h3 className="text-lg font-semibold">
+                  Pending Resolution Reports
+                </h3>
+                <p className="text-sm text-gray-600">
+                  {filteredReports.filter((r) => r.status === "PENDING").length}{" "}
+                  reports found
+                </p>
+              </div>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Report ID</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Book</TableHead>
+                  <TableHead>Borrower</TableHead>
+                  <TableHead>Report Date</TableHead>
+                  <TableHead>Replacement Cost</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredReports
+                  .filter((r) => r.status === "PENDING")
+                  .map((report) => (
+                    <TableRow key={report.id}>
+                      <TableCell className="font-medium">{report.id}</TableCell>
+                      <TableCell>{getTypeBadge(report.reportType)}</TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{report.bookTitle}</div>
+                          <div className="text-sm text-gray-600">
+                            {report.author}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {report.bookId}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">
+                            {report.borrowerName}
+                          </div>
+                          <div className="text-sm text-gray-600">
+                            {report.borrowerId}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {report.borrowerType}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>{report.reportDate}</TableCell>
+                      <TableCell>
+                        ₱{report.replacementCost.toFixed(2)}
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(report.status, report)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center space-x-2">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSelectedReport(report)}
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+                              <DialogHeader>
+                                <DialogTitle>
+                                  {selectedReport?.reportType} Book Report
+                                </DialogTitle>
+                                <DialogDescription>
+                                  Report ID: {selectedReport?.id}
+                                </DialogDescription>
+                              </DialogHeader>
+
+                              {selectedReport && (
+                                <div className="space-y-4">
+                                  <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                      <Label className="text-sm font-medium">
+                                        Book Information
+                                      </Label>
+                                      <div className="text-sm space-y-1 mt-1">
+                                        <div>
+                                          <strong>Title:</strong>{" "}
+                                          {selectedReport.bookTitle}
+                                        </div>
+                                        <div>
+                                          <strong>Author:</strong>{" "}
+                                          {selectedReport.author}
+                                        </div>
+                                        <div>
+                                          <strong>Book ID:</strong>{" "}
+                                          {selectedReport.bookId}
+                                        </div>
+                                        <div>
+                                          <strong>ISBN:</strong>{" "}
+                                          {selectedReport.isbn}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <Label className="text-sm font-medium">
+                                        Borrower Information
+                                      </Label>
+                                      <div className="text-sm space-y-1 mt-1">
+                                        <div>
+                                          <strong>Name:</strong>{" "}
+                                          {selectedReport.borrowerName}
+                                        </div>
+                                        <div>
+                                          <strong>ID:</strong>{" "}
+                                          {selectedReport.borrowerId}
+                                        </div>
+                                        <div>
+                                          <strong>Type:</strong>{" "}
+                                          {selectedReport.borrowerType}
+                                        </div>
+                                        <div>
+                                          <strong>Transaction:</strong>{" "}
+                                          {selectedReport.transactionId}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <Label className="text-sm font-medium">
+                                      Report Details
+                                    </Label>
+                                    <div className="text-sm space-y-1 mt-1">
+                                      <div>
+                                        <strong>Type:</strong>{" "}
+                                        {getTypeBadge(
+                                          selectedReport.reportType
+                                        )}
+                                      </div>
+                                      <div>
+                                        <strong>Report Date:</strong>{" "}
+                                        {selectedReport.reportDate}
+                                      </div>
+                                      <div>
+                                        <strong>Reported By:</strong>{" "}
+                                        {selectedReport.reportedBy}
+                                      </div>
+                                      <div>
+                                        <strong>Replacement Cost:</strong> ₱
+                                        {selectedReport.replacementCost.toFixed(
+                                          2
+                                        )}
+                                      </div>
+                                      <div>
+                                        <strong>Fine Amount:</strong> ₱
+                                        {selectedReport.fineAmount.toFixed(2)}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <Label className="text-sm font-medium">
+                                      Description
+                                    </Label>
+                                    <div className="text-sm mt-1 p-3 bg-gray-50 rounded">
+                                      {selectedReport.description}
+                                    </div>
+                                  </div>
+
+                                  {selectedReport.status.includes(
+                                    "Resolved"
+                                  ) && (
+                                    <div>
+                                      <Label className="text-sm font-medium">
+                                        Resolution
+                                      </Label>
+                                      <div className="text-sm space-y-1 mt-1">
+                                        <div>
+                                          <strong>Resolution Type:</strong>{" "}
+                                          {selectedReport.resolutionType}
+                                        </div>
+                                        <div>
+                                          <strong>Resolution Date:</strong>{" "}
+                                          {selectedReport.resolutionDate}
+                                        </div>
+                                        <div>
+                                          <strong>Notes:</strong>{" "}
+                                          {selectedReport.resolutionNotes}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {selectedReport.status ===
+                                    "Pending Resolution" && (
+                                    <div className="space-y-4">
+                                      <div>
+                                        <Label htmlFor="resolution">
+                                          Resolution Type
+                                        </Label>
+                                        <Select
+                                          value={resolution}
+                                          onValueChange={setResolution}
+                                        >
+                                          <SelectTrigger>
+                                            <SelectValue placeholder="Select resolution type" />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            <SelectItem value="replacement">
+                                              Book Replacement
+                                            </SelectItem>
+                                            <SelectItem value="fine-payment">
+                                              Fine Payment
+                                            </SelectItem>
+                                            <SelectItem value="waived">
+                                              Waive Fine
+                                            </SelectItem>
+                                            <SelectItem value="partial-payment">
+                                              Partial Payment
+                                            </SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+
+                                      <div>
+                                        <Label htmlFor="resolutionNotes">
+                                          Resolution Notes
+                                        </Label>
+                                        <Textarea
+                                          id="resolutionNotes"
+                                          placeholder="Add notes about the resolution..."
+                                          value={resolutionNotes}
+                                          onChange={(e) =>
+                                            setResolutionNotes(e.target.value)
+                                          }
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              <DialogFooter>
+                                {selectedReport?.status === "PENDING" && (
+                                  <Button
+                                    onClick={() => {
+                                      setConfirmAction("payment");
+                                      setShowConfirmDialog(true);
+                                    }}
+                                    className="bg-orange-600 hover:bg-orange-700"
+                                  >
+                                    <DollarSign className="w-4 h-4 mr-2" />
+                                    Set Payment
+                                  </Button>
+                                )}
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+
+                          {report.status === "PENDING" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedReport(report);
+                                setFineAmount(
+                                  report.replacementCost.toString()
+                                );
+                                setShowPaymentDialog(true);
+                              }}
+                            >
+                              <DollarSign className="w-4 h-4 mr-2" />
+                              Set Payment
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+
+            {filteredReports.filter((r) => r.status === "PENDING").length ===
+              0 && (
+              <div className="p-8 text-center">
+                <AlertTriangle className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No pending reports found
+                </h3>
+                <p className="text-gray-600">
+                  No pending lost or damaged book reports match your criteria.
+                </p>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* On Process Tab */}
+        <TabsContent value="on-process" className="mt-6">
+          <div className="bg-white rounded-lg shadow">
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex justify-between items-center">
+                <h3 className="text-lg font-semibold">On Process Reports</h3>
+                <p className="text-sm text-gray-600">
+                  {
+                    filteredReports.filter((r) => r.status === "ON_PROCESS")
+                      .length
+                  }{" "}
+                  reports found
+                </p>
+              </div>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Report ID</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Book</TableHead>
+                  <TableHead>Borrower</TableHead>
+                  <TableHead>Report Date</TableHead>
+                  <TableHead>Fine Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredReports
+                  .filter((r) => isOnProcess(r))
+                  .map((report) => (
+                    <TableRow key={report.id}>
+                      <TableCell className="font-medium">{report.id}</TableCell>
+                      <TableCell>{getTypeBadge(report.reportType)}</TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{report.bookTitle}</div>
+                          <div className="text-sm text-gray-600">
+                            {report.author}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {report.bookId}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">
+                            {report.borrowerName}
+                          </div>
+                          <div className="text-sm text-gray-600">
+                            {report.borrowerId}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {report.borrowerType}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>{report.reportDate}</TableCell>
+                      <TableCell>
+                        ₱{report.fineAmount?.toFixed(2) || "0.00"}
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(report.status, report)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center space-x-2">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSelectedReport(report)}
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+                              <DialogHeader>
+                                <DialogTitle>
+                                  {selectedReport?.reportType} Book Report
+                                </DialogTitle>
+                                <DialogDescription>
+                                  Report ID: {selectedReport?.id}
+                                </DialogDescription>
+                              </DialogHeader>
+
+                              {selectedReport && (
+                                <div className="space-y-4">
+                                  <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                      <Label className="text-sm font-medium">
+                                        Book Information
+                                      </Label>
+                                      <div className="text-sm space-y-1 mt-1">
+                                        <div>
+                                          <strong>Title:</strong>{" "}
+                                          {selectedReport.bookTitle}
+                                        </div>
+                                        <div>
+                                          <strong>Author:</strong>{" "}
+                                          {selectedReport.author}
+                                        </div>
+                                        <div>
+                                          <strong>Book ID:</strong>{" "}
+                                          {selectedReport.bookId}
+                                        </div>
+                                        <div>
+                                          <strong>ISBN:</strong>{" "}
+                                          {selectedReport.isbn}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <Label className="text-sm font-medium">
+                                        Borrower Information
+                                      </Label>
+                                      <div className="text-sm space-y-1 mt-1">
+                                        <div>
+                                          <strong>Name:</strong>{" "}
+                                          {selectedReport.borrowerName}
+                                        </div>
+                                        <div>
+                                          <strong>ID:</strong>{" "}
+                                          {selectedReport.borrowerId}
+                                        </div>
+                                        <div>
+                                          <strong>Type:</strong>{" "}
+                                          {selectedReport.borrowerType}
+                                        </div>
+                                        <div>
+                                          <strong>Transaction:</strong>{" "}
+                                          {selectedReport.transactionId}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <Label className="text-sm font-medium">
+                                      Report Details
+                                    </Label>
+                                    <div className="text-sm space-y-1 mt-1">
+                                      <div>
+                                        <strong>Type:</strong>{" "}
+                                        {getTypeBadge(
+                                          selectedReport.reportType
+                                        )}
+                                      </div>
+                                      <div>
+                                        <strong>Report Date:</strong>{" "}
+                                        {selectedReport.reportDate}
+                                      </div>
+                                      <div>
+                                        <strong>Reported By:</strong>{" "}
+                                        {selectedReport.reportedBy}
+                                      </div>
+                                      <div>
+                                        <strong>Fine Amount:</strong> ₱
+                                        {selectedReport.fineAmount?.toFixed(
+                                          2
+                                        ) || "0.00"}
+                                      </div>
+                                      <div>
+                                        <strong>Status:</strong>{" "}
+                                        {getStatusBadge(
+                                          selectedReport.status,
+                                          selectedReport
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div>
+                                    <Label className="text-sm font-medium">
+                                      Description
+                                    </Label>
+                                    <div className="text-sm mt-1 p-3 bg-gray-50 rounded">
+                                      {selectedReport.description}
+                                    </div>
+                                  </div>
+
+                                  {selectedReport.resolutionNotes && (
+                                    <div>
+                                      <Label className="text-sm font-medium">
+                                        Resolution Notes
+                                      </Label>
+                                      <div className="text-sm mt-1 p-3 bg-gray-50 rounded">
+                                        {selectedReport.resolutionNotes}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              <DialogFooter>
+                                <Button
+                                  onClick={() => {
+                                    setConfirmAction("resolve");
+                                    setShowConfirmDialog(true);
+                                  }}
+                                  className="bg-green-600 hover:bg-green-700"
+                                >
+                                  <CheckCircle className="w-4 h-4 mr-2" />
+                                  Mark as Resolved
+                                </Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+
+            {filteredReports.filter((r) => isOnProcess(r)).length === 0 && (
+              <div className="p-8 text-center">
+                <Clock className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No on-process reports found
+                </h3>
+                <p className="text-gray-600">
+                  No reports are currently being processed.
+                </p>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* Resolved Reports Tab */}
+        <TabsContent value="resolved" className="mt-6">
+          <div className="bg-white rounded-lg shadow">
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex justify-between items-center">
+                <h3 className="text-lg font-semibold">Resolved Reports</h3>
+                <p className="text-sm text-gray-600">
+                  {filteredReports.filter((r) => isResolvedFinal(r)).length}{" "}
+                  reports found
+                </p>
+              </div>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Report ID</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Book</TableHead>
+                  <TableHead>Borrower</TableHead>
+                  <TableHead>Report Date</TableHead>
+                  <TableHead>Resolution Date</TableHead>
+                  <TableHead>Resolution Type</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredReports
+                  .filter((r) => isResolvedFinal(r))
+                  .map((report) => (
+                    <TableRow key={report.id}>
+                      <TableCell className="font-medium">{report.id}</TableCell>
+                      <TableCell>{getTypeBadge(report.reportType)}</TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{report.bookTitle}</div>
+                          <div className="text-sm text-gray-600">
+                            {report.author}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {report.bookId}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">
+                            {report.borrowerName}
+                          </div>
+                          <div className="text-sm text-gray-600">
+                            {report.borrowerId}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {report.borrowerType}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>{report.reportDate}</TableCell>
+                      <TableCell>{report.resolutionDate}</TableCell>
+                      <TableCell>{report.resolutionType}</TableCell>
+                      <TableCell>
+                        {getStatusBadge(report.status, report)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+
+            {filteredReports.filter((r) => isResolvedFinal(r)).length === 0 && (
+              <div className="p-8 text-center">
+                <FileCheck className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No resolved reports found
+                </h3>
+                <p className="text-gray-600">
+                  No reports have been resolved yet.
+                </p>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Payment Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Set Payment for Lost/Damaged Book</DialogTitle>
+            <DialogDescription>{selectedReport?.bookTitle}</DialogDescription>
+          </DialogHeader>
+
+          {selectedReport && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Book Title</label>
+                  <div className="text-sm">{selectedReport.bookTitle}</div>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Borrower</label>
+                  <div className="text-sm">{selectedReport.borrowerName}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Report Type</label>
+                  <div className="text-sm">{selectedReport.reportType}</div>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">
+                    Replacement Cost
+                  </label>
+                  <div className="text-sm">
+                    ₱{selectedReport.replacementCost.toFixed(2)}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium">Fine Amount *</label>
+                <Input
+                  type="number"
+                  value={fineAmount}
+                  onChange={(e) => setFineAmount(e.target.value)}
+                  placeholder="Enter fine amount"
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium">Notes</label>
+                <Textarea
+                  className="w-full p-2 border border-gray-300 rounded-md text-sm mt-1"
+                  placeholder="Add notes about the payment..."
+                  value={resolutionNotes}
+                  onChange={(e) => setResolutionNotes(e.target.value)}
+                  rows={3}
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowPaymentDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleProcessPayment}>
+              <DollarSign className="w-4 h-4 mr-2" />
+              Process Payment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmation Dialog */}
+      <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>Confirm Action</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to proceed with this action?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowConfirmDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmAction}>Confirm</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

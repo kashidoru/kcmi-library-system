@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Sidebar } from "@/components/sidebar";
 import { Header } from "@/components/header";
@@ -21,7 +21,7 @@ import { DashboardStats } from "@/components/modules/dashboard-stats";
 import { BookConditionHistory } from "@/components/modules/book-condition-history";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 
-export default function DashboardPage() {
+function DashboardContent() {
   const [activeModule, setActiveModule] = useState("dashboard");
   const [activeSubmodule, setActiveSubmodule] = useState("");
   const searchParams = useSearchParams();
@@ -119,5 +119,13 @@ export default function DashboardPage() {
         </div>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <DashboardContent />
+    </Suspense>
   );
 }

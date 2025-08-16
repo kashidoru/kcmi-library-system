@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     if (!user) {
       console.log("No user found for email:", email);
       return NextResponse.json(
-        { error: "No active librarian or admin account found with this email" },
+        { error: "Email not found in librarian database. Please check your email or contact administrator." },
         { status: 404 }
       );
     }
@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
         message: `OTP sent successfully to ${email}`
       });
     } else {
-      // For testing purposes, still return success but log the OTP
+      // Gmail delivery failed
       console.log("=== OTP FOR TESTING (Gmail failed) ===");
       console.log("Email:", email);
       console.log("OTP Code:", otp);
@@ -187,15 +187,15 @@ export async function POST(request: NextRequest) {
       console.log("=======================");
       
       return NextResponse.json({
-        success: true,
-        message: `OTP generated successfully. Check console for testing code. Gmail delivery failed.`
-      });
+        success: false,
+        error: "Failed to send OTP via email. Please try again or contact administrator if the problem persists."
+      }, { status: 500 });
     }
 
   } catch (error) {
     console.error("Send OTP error:", error);
     return NextResponse.json(
-      { error: "Failed to send OTP" },
+      { error: "An error occurred while processing your request. Please try again." },
       { status: 500 }
     );
   }

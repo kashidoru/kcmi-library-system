@@ -13,14 +13,42 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, CheckCircle, AlertCircle } from "lucide-react";
 
 export default function SetupPage() {
+  const [migrationStatus, setMigrationStatus] = useState<
+    "idle" | "loading" | "success" | "error"
+  >("idle");
   const [adminStatus, setAdminStatus] = useState<
     "idle" | "loading" | "success" | "error"
   >("idle");
   const [importStatus, setImportStatus] = useState<
     "idle" | "loading" | "success" | "error"
   >("idle");
+  const [migrationResult, setMigrationResult] = useState<any>(null);
   const [adminResult, setAdminResult] = useState<any>(null);
   const [importResult, setImportResult] = useState<any>(null);
+
+  const runMigration = async () => {
+    setMigrationStatus("loading");
+    try {
+      const response = await fetch("/api/migrate-db", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      const result = await response.json();
+      setMigrationResult(result);
+
+      if (response.ok) {
+        setMigrationStatus("success");
+      } else {
+        setMigrationStatus("error");
+      }
+    } catch (error) {
+      console.error("Error running migration:", error);
+      setMigrationStatus("error");
+    }
+  };
 
   const createAdmin = async () => {
     setAdminStatus("loading");
@@ -85,8 +113,59 @@ export default function SetupPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-blue-600" />
+              Step 1: Run Database Migration
+            </CardTitle>
+            <CardDescription>
+              Create the database tables and schema
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Button
+              onClick={runMigration}
+              disabled={migrationStatus === "loading"}
+              className="w-full"
+            >
+              {migrationStatus === "loading" && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Run Database Migration
+            </Button>
+
+            {migrationStatus === "success" && (
+              <Alert>
+                <CheckCircle className="h-4 w-4" />
+                <AlertDescription>
+                  Database migration completed successfully! Tables are now
+                  created.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {migrationStatus === "error" && (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  Error running database migration. Please try again.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {migrationResult && (
+              <div className="bg-gray-100 p-4 rounded-lg">
+                <pre className="text-sm overflow-auto">
+                  {JSON.stringify(migrationResult, null, 2)}
+                </pre>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-green-600" />
-              Step 1: Create Admin User
+              Step 2: Create Admin User
             </CardTitle>
             <CardDescription>
               Create a system administrator account to access the library system
@@ -140,7 +219,7 @@ export default function SetupPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-blue-600" />
-              Step 2: Import Data
+              Step 3: Import Data
             </CardTitle>
             <CardDescription>
               Import all your existing data from the local database
@@ -149,7 +228,11 @@ export default function SetupPage() {
           <CardContent className="space-y-4">
             <Button
               onClick={importData}
-              disabled={importStatus === "loading" || adminStatus !== "success"}
+              disabled={
+                importStatus === "loading" ||
+                adminStatus !== "success" ||
+                migrationStatus !== "success"
+              }
               className="w-full"
             >
               {importStatus === "loading" && (

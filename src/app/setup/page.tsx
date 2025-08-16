@@ -77,6 +77,9 @@ export default function SetupPage() {
           <h1 className="text-3xl font-bold text-gray-900">
             KCMI Library System Setup
           </h1>
+          <p className="text-gray-600 text-sm mb-1">
+            Kings College of Marbel Inc.
+          </p>
           <p className="text-gray-600 mt-2">
             Database initialization and data import
           </p>
@@ -149,10 +152,7 @@ export default function SetupPage() {
           <CardContent className="space-y-4">
             <Button
               onClick={importData}
-              disabled={
-                importStatus === "loading" ||
-                adminStatus !== "success"
-              }
+              disabled={importStatus === "loading" || adminStatus !== "success"}
               className="w-full"
             >
               {importStatus === "loading" && (

@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background-color: #f8f9fa; padding: 20px; text-align: center;">
             <h2 style="color: #333; margin: 0;">KCMI Library System</h2>
+            <p style="color: #666; margin: 3px 0 0 0; font-size: 12px;">Kings College of Marbel Inc.</p>
             <p style="color: #666; margin: 10px 0 0 0;">Password Reset Request</p>
           </div>
           

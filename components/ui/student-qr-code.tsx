@@ -229,7 +229,8 @@ export function StudentQRCode({
               Student ID
             </span>
           </div>
-          <div className="text-xs text-gray-500">KCMI Library System</div>
+                        <div className="text-xs text-gray-500">KCMI Library System</div>
+              <div className="text-xs text-gray-400">Kings College of Marbel Inc.</div>
         </div>
 
         {/* QR Code */}

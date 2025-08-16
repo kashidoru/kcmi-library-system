@@ -173,6 +173,9 @@ export function ResetPasswordForm() {
             <h1 className="text-lg font-bold text-gray-900 mb-1">
               KCMI Library System
             </h1>
+            <p className="text-xs text-gray-600 mb-1">
+              Kings College of Marbel Inc.
+            </p>
             <p className="text-xs text-gray-600">
               Knowledge • Christ-Centered • Morally Transformed • Illuminated by
               Faith

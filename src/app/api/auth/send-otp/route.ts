@@ -91,8 +91,9 @@ export async function POST(request: NextRequest) {
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
             <div style="text-align: center; margin-bottom: 30px;">
-              <h1 style="color: #2563eb; margin: 0;">KCMI Library System</h1>
-              <p style="color: #6b7280; margin: 5px 0;">Knowledge • Christ-Centered • Morally Transformed • Illuminated by Faith</p>
+                              <h1 style="color: #2563eb; margin: 0;">KCMI Library System</h1>
+                <p style="color: #6b7280; margin: 3px 0; font-size: 12px;">Kings College of Marbel Inc.</p>
+                <p style="color: #6b7280; margin: 5px 0;">Knowledge • Christ-Centered • Morally Transformed • Illuminated by Faith</p>
             </div>
             
             <div style="background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 30px;">
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest) {
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
               <div style="text-align: center; margin-bottom: 30px;">
                 <h1 style="color: #2563eb; margin: 0;">KCMI Library System</h1>
+                <p style="color: #6b7280; margin: 3px 0; font-size: 12px;">Kings College of Marbel Inc.</p>
                 <p style="color: #6b7280; margin: 5px 0;">Knowledge • Christ-Centered • Morally Transformed • Illuminated by Faith</p>
               </div>
               

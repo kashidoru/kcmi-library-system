@@ -15,6 +15,28 @@ export async function PATCH(
     if (contentType.includes('multipart/form-data')) {
       const form = await request.formData()
       data = Object.fromEntries(form.entries())
+      // If photos are included, upload to Cloudinary first
+      const updates: Record<string, string> = {}
+      const studentPhoto = form.get('studentPhoto') as File | null
+      const idPhoto = form.get('idPhoto') as File | null
+      const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
+      async function upload(file: File, type: 'studentPhoto' | 'idPhoto') {
+        const fd = new FormData()
+        fd.append('file', file)
+        fd.append('type', type)
+        fd.append('userId', id)
+        const res = await fetch(`${baseUrl}/api/upload`, { method: 'POST', body: fd })
+        if (!res.ok) throw new Error(await res.text())
+        const { url } = await res.json()
+        updates[type] = url
+      }
+      const tasks: Promise<void>[] = []
+      if (studentPhoto instanceof File) tasks.push(upload(studentPhoto, 'studentPhoto'))
+      if (idPhoto instanceof File) tasks.push(upload(idPhoto, 'idPhoto'))
+      if (tasks.length) {
+        try { await Promise.all(tasks) } catch (e) { console.error('Photo upload failed on PATCH:', e) }
+      }
+      data = { ...data, ...updates }
     } else {
       data = await request.json()
     }

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from 'crypto';
 
+// Ensure Node.js runtime for Buffer and crypto
+export const runtime = 'nodejs';
+
 export async function GET() {
   return NextResponse.json({
     message: "Upload API is working",

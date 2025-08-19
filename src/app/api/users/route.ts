@@ -152,40 +152,24 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    // Handle both FormData and JSON requests
-    let formData;
-    let body;
-    
-    try {
-      // Try to parse as FormData first
-      formData = await request.formData();
-      body = {
-        firstName: formData.get('firstName') as string,
-        middleInitial: formData.get('middleInitial') as string,
-        lastName: formData.get('lastName') as string,
-        email: formData.get('email') as string,
-        password: formData.get('password') as string,
-        role: formData.get('role') as string,
-        status: formData.get('status') as string,
-        academicLevelType: formData.get('academicLevelType') as string,
-        gradeLevel: formData.get('gradeLevel') as string,
-        course: formData.get('course') as string,
-        department: formData.get('department') as string,
-        librarianRole: formData.get('librarianRole') as string,
-        studentPhoto: formData.get('studentPhoto'),
-        idPhoto: formData.get('idPhoto'),
-      };
-    } catch (formDataError) {
-      // Fallback to JSON parsing
-      try {
-        body = await request.json();
-      } catch (jsonError) {
-        return NextResponse.json(
-          { error: "Invalid request format. Expected FormData or JSON." },
-          { status: 400 }
-        );
-      }
-    }
+    // Parse as FormData (creation path supports file uploads)
+    const formData = await request.formData();
+    const body = {
+      firstName: formData.get('firstName') as string,
+      middleInitial: formData.get('middleInitial') as string,
+      lastName: formData.get('lastName') as string,
+      email: formData.get('email') as string,
+      password: formData.get('password') as string,
+      role: formData.get('role') as string,
+      status: formData.get('status') as string,
+      academicLevelType: formData.get('academicLevelType') as string,
+      gradeLevel: formData.get('gradeLevel') as string,
+      course: formData.get('course') as string,
+      department: formData.get('department') as string,
+      librarianRole: formData.get('librarianRole') as string,
+      studentPhoto: formData.get('studentPhoto') as File | null,
+      idPhoto: formData.get('idPhoto') as File | null,
+    };
     
     const {
       firstName,
@@ -223,8 +207,8 @@ export async function POST(request: NextRequest) {
     // Generate ID because schema uses String @id without default
     const generatedId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    // Create user with basic info (photos can be added later)
-    const user = await prisma.user.create({
+    // Create user with basic info first
+    let user = await prisma.user.create({
       data: {
         id: generatedId,
         firstName,
@@ -238,11 +222,47 @@ export async function POST(request: NextRequest) {
         course,
         department,
         librarianRole,
-        studentPhoto: null, // Will be updated later if needed
-        idPhoto: null, // Will be updated later if needed
+        studentPhoto: null,
+        idPhoto: null,
         dateCreated: new Date(),
       },
     });
+
+    // If photos provided, upload to Cloudinary via internal route and update user
+    const uploads: Array<Promise<void>> = [];
+    async function uploadAndPatch(file: File, type: 'studentPhoto' | 'idPhoto') {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('type', type);
+      fd.append('userId', user.id);
+      const res = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/upload`, {
+        method: 'POST',
+        body: fd,
+      });
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+      const { url } = await res.json();
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: type === 'studentPhoto' ? { studentPhoto: url } : { idPhoto: url },
+      });
+    }
+
+    if (body.studentPhoto instanceof File) {
+      uploads.push(uploadAndPatch(body.studentPhoto, 'studentPhoto'));
+    }
+    if (body.idPhoto instanceof File) {
+      uploads.push(uploadAndPatch(body.idPhoto, 'idPhoto'));
+    }
+    if (uploads.length) {
+      try {
+        await Promise.all(uploads);
+      } catch (e) {
+        console.error('Photo upload failed during user create:', e);
+        // continue without blocking creation
+      }
+    }
 
     return NextResponse.json(user, { status: 201 });
   } catch (error) {

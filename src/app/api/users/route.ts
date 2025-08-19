@@ -222,60 +222,8 @@ export async function POST(request: NextRequest) {
 
     // Generate ID because schema uses String @id without default
     const generatedId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    
 
-
-    // Handle file uploads if present
-    let studentPhotoUrl = null;
-    let idPhotoUrl = null;
-    
-    if (studentPhoto instanceof File) {
-      // Handle student photo upload
-      const formData = new FormData();
-      formData.append('file', studentPhoto);
-      formData.append('folder', 'student-photos');
-      
-      try {
-        const uploadResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/upload`, {
-          method: 'POST',
-          body: formData,
-        });
-        
-        if (uploadResponse.ok) {
-          const uploadResult = await uploadResponse.json();
-          studentPhotoUrl = uploadResult.url;
-        }
-      } catch (uploadError) {
-        console.error('Error uploading student photo:', uploadError);
-      }
-    } else if (typeof studentPhoto === 'string') {
-      studentPhotoUrl = studentPhoto;
-    }
-    
-    if (idPhoto instanceof File) {
-      // Handle ID photo upload
-      const formData = new FormData();
-      formData.append('file', idPhoto);
-      formData.append('folder', 'id-photos');
-      
-      try {
-        const uploadResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/upload`, {
-          method: 'POST',
-          body: formData,
-        });
-        
-        if (uploadResponse.ok) {
-          const uploadResult = await uploadResponse.json();
-          idPhotoUrl = uploadResult.url;
-        }
-      } catch (uploadError) {
-        console.error('Error uploading ID photo:', uploadError);
-      }
-    } else if (typeof idPhoto === 'string') {
-      idPhotoUrl = idPhoto;
-    }
-
-    // Create user
+    // Create user with basic info (photos can be added later)
     const user = await prisma.user.create({
       data: {
         id: generatedId,
@@ -290,8 +238,8 @@ export async function POST(request: NextRequest) {
         course,
         department,
         librarianRole,
-        studentPhoto: studentPhotoUrl,
-        idPhoto: idPhotoUrl,
+        studentPhoto: null, // Will be updated later if needed
+        idPhoto: null, // Will be updated later if needed
         dateCreated: new Date(),
       },
     });

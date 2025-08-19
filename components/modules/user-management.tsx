@@ -261,6 +261,21 @@ export function UserManagement({ type }: UserManagementProps) {
     });
   }, []);
 
+  // Ensure fresh data when viewing a user (fetch latest, including photos)
+  const openViewDialogWithFreshData = async (user: User) => {
+    try {
+      setSelectedUser(user);
+      setIsViewDialogOpen(true);
+      const res = await fetch(`/api/users/${user.id}`);
+      if (res.ok) {
+        const fresh = await res.json();
+        setSelectedUser(fresh);
+      }
+    } catch (e) {
+      console.error("Failed to fetch fresh user data:", e);
+    }
+  };
+
   const getTitle = () => {
     switch (type) {
       case "student":
@@ -1242,10 +1257,7 @@ export function UserManagement({ type }: UserManagementProps) {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => {
-                                setSelectedUser(user);
-                                setIsViewDialogOpen(true);
-                              }}
+                              onClick={() => openViewDialogWithFreshData(user)}
                             >
                               <Eye className="w-4 h-4" />
                             </Button>
@@ -1340,10 +1352,7 @@ export function UserManagement({ type }: UserManagementProps) {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => {
-                                setSelectedUser(user);
-                                setIsViewDialogOpen(true);
-                              }}
+                              onClick={() => openViewDialogWithFreshData(user)}
                             >
                               <Eye className="w-4 h-4" />
                             </Button>
@@ -1457,10 +1466,7 @@ export function UserManagement({ type }: UserManagementProps) {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => {
-                                setSelectedUser(user);
-                                setIsViewDialogOpen(true);
-                              }}
+                              onClick={() => openViewDialogWithFreshData(user)}
                             >
                               <Eye className="w-4 h-4" />
                             </Button>

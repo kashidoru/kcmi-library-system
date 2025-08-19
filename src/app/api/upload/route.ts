@@ -77,19 +77,21 @@ export async function POST(request: NextRequest) {
 
     // Create the upload URL
     const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
-    
+
+    // Prepare consistent publicId and timestamp for signing
+    const publicId = `${userId}_${type}_${Date.now()}`;
+    const timestamp = Math.round((new Date()).getTime() / 1000).toString();
+
     // Create form data for Cloudinary
     const cloudinaryFormData = new FormData();
     cloudinaryFormData.append('file', dataURI);
-    cloudinaryFormData.append('public_id', `${userId}_${type}_${Date.now()}`);
+    cloudinaryFormData.append('public_id', publicId);
     cloudinaryFormData.append('folder', 'library_system');
     cloudinaryFormData.append('api_key', apiKey);
-    
-    const timestamp = Math.round((new Date()).getTime() / 1000).toString();
     cloudinaryFormData.append('timestamp', timestamp);
-    
-    // Generate signature for signed upload
-    const signatureString = `folder=library_system&public_id=${userId}_${type}_${Date.now()}&timestamp=${timestamp}${apiSecret}`;
+
+    // Generate signature for signed upload (must match params exactly)
+    const signatureString = `folder=library_system&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
     const signature = crypto.createHash('sha1').update(signatureString).digest('hex');
     cloudinaryFormData.append('signature', signature);
 
@@ -108,8 +110,9 @@ export async function POST(request: NextRequest) {
       file: file.name,
       type: file.type,
       size: file.size,
-      publicId: `${userId}_${type}_${Date.now()}`,
-      folder: 'library_system'
+      publicId,
+      folder: 'library_system',
+      timestamp,
     });
 
     // Upload to Cloudinary with signed upload

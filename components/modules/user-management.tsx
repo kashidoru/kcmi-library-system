@@ -367,19 +367,78 @@ export function UserManagement({ type }: UserManagementProps) {
         body: formDataToSend,
       });
 
-      if (response.ok) {
-        toast.success(
-          `${
-            type.charAt(0).toUpperCase() + type.slice(1)
-          } account created successfully`
-        );
-        setIsAddDialogOpen(false);
-        resetForm();
-        refreshUsers();
-      } else {
+      if (!response.ok) {
         const errorData = await response.json();
         toast.error(errorData.error || "Failed to create account");
+        return;
       }
+
+      // Created user
+      const createdUser: User = await response.json();
+
+      // If photos were provided, upload to Cloudinary then PATCH user with URLs
+      if (type === "student" && createdUser?.id) {
+        const uploads: Array<Promise<void>> = [];
+
+        if (formData.studentPhoto instanceof File) {
+          const fd = new FormData();
+          fd.append("file", formData.studentPhoto);
+          fd.append("type", "studentPhoto");
+          fd.append("userId", createdUser.id);
+          uploads.push(
+            fetch("/api/upload", { method: "POST", body: fd })
+              .then(async (r) => {
+                if (!r.ok) throw new Error(await r.text());
+                const { url } = await r.json();
+                await fetch(`/api/users/${createdUser.id}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ studentPhoto: url }),
+                });
+              })
+              .catch((e) => {
+                console.error("Student photo upload failed:", e);
+                toast.error("Student photo upload failed");
+              })
+          );
+        }
+
+        if (formData.idPhoto instanceof File) {
+          const fd = new FormData();
+          fd.append("file", formData.idPhoto);
+          fd.append("type", "idPhoto");
+          fd.append("userId", createdUser.id);
+          uploads.push(
+            fetch("/api/upload", { method: "POST", body: fd })
+              .then(async (r) => {
+                if (!r.ok) throw new Error(await r.text());
+                const { url } = await r.json();
+                await fetch(`/api/users/${createdUser.id}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ idPhoto: url }),
+                });
+              })
+              .catch((e) => {
+                console.error("ID photo upload failed:", e);
+                toast.error("ID photo upload failed");
+              })
+          );
+        }
+
+        if (uploads.length) {
+          await Promise.all(uploads);
+        }
+      }
+
+      toast.success(
+        `${
+          type.charAt(0).toUpperCase() + type.slice(1)
+        } account created successfully`
+      );
+      setIsAddDialogOpen(false);
+      resetForm();
+      refreshUsers();
     } catch (error) {
       console.error("Error creating user:", error);
       toast.error("Failed to create account");

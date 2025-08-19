@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { UserStatus } from '@prisma/client'
+import { user_status } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 export async function PATCH(
@@ -9,7 +9,15 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params
-    const data = await request.json()
+    let data: any
+    // Support both JSON and FormData for flexibility
+    const contentType = request.headers.get('content-type') || ''
+    if (contentType.includes('multipart/form-data')) {
+      const form = await request.formData()
+      data = Object.fromEntries(form.entries())
+    } else {
+      data = await request.json()
+    }
     console.log('Updating user:', id, 'with data:', data)
     
     const updateData: any = {}
@@ -29,7 +37,7 @@ export async function PATCH(
     if (data.idPhoto !== undefined) updateData.idPhoto = data.idPhoto
 
     if (data.status) {
-      updateData.status = data.status.toUpperCase() as UserStatus
+      updateData.status = (data.status as string).toUpperCase() as user_status
     }
 
     if (data.deactivationReason) {
@@ -42,7 +50,7 @@ export async function PATCH(
       // First, get the current user to verify the current password
       const currentUser = await prisma.user.findUnique({
         where: { id },
-        select: { password: true }
+        select: { passwordHash: true }
       })
 
       if (!currentUser) {
@@ -50,14 +58,20 @@ export async function PATCH(
       }
 
       // Verify current password
-      const isCurrentPasswordValid = await bcrypt.compare(data.currentPassword, currentUser.password)
+      if (!currentUser.passwordHash) {
+        return NextResponse.json({ error: 'No password set for this account' }, { status: 400 })
+      }
+      const isCurrentPasswordValid = await bcrypt.compare(
+        data.currentPassword,
+        currentUser.passwordHash
+      )
       if (!isCurrentPasswordValid) {
         return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 })
       }
 
       // Hash the new password
       const hashedNewPassword = await bcrypt.hash(data.newPassword, 10)
-      updateData.password = hashedNewPassword
+      updateData.passwordHash = hashedNewPassword
     }
 
     const user = await prisma.user.update({

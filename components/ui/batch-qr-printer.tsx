@@ -199,8 +199,8 @@ export function BatchQRPrinter({ bookCopies, onClose }: BatchQRPrinterProps) {
           Batch Print QR Codes
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden z-[60] flex flex-col">
-        <DialogHeader>
+      <DialogContent className="max-w-6xl w-[90vw] max-h-[90vh] overflow-hidden z-[60] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle>Print QR Codes for Book Copies</DialogTitle>
           <DialogDescription>
             Select book copies to generate and print their QR codes. Each QR
@@ -209,7 +209,7 @@ export function BatchQRPrinter({ bookCopies, onClose }: BatchQRPrinterProps) {
         </DialogHeader>
 
         <div className="space-y-4 flex-1 flex flex-col min-h-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <Search className="w-4 h-4 text-gray-500" />
             <Input
               placeholder="Search by title, author, ISBN, or copy ID..."
@@ -219,12 +219,16 @@ export function BatchQRPrinter({ bookCopies, onClose }: BatchQRPrinterProps) {
             />
           </div>
 
-          <div className="border rounded-lg overflow-hidden flex-1 min-h-0">
-            <div className="h-full overflow-y-auto">
+          {/* Scrollable Table Container */}
+          <div className="border border-slate-200 rounded-lg overflow-hidden flex-1 min-h-0 flex flex-col bg-white">
+            <div
+              className="overflow-y-auto flex-1"
+              style={{ maxHeight: "500px" }}
+            >
               <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">
+                <TableHeader className="sticky top-0 bg-slate-50 z-10">
+                  <TableRow className="border-slate-200">
+                    <TableHead className="w-12 bg-slate-50 text-slate-700 font-semibold">
                       <Checkbox
                         checked={
                           selectedCopies.size === filteredCopies.length &&
@@ -233,18 +237,28 @@ export function BatchQRPrinter({ bookCopies, onClose }: BatchQRPrinterProps) {
                         onCheckedChange={handleSelectAll}
                       />
                     </TableHead>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Copy #</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Condition</TableHead>
-                    <TableHead>Location</TableHead>
+                    <TableHead className="bg-slate-50 text-slate-700 font-semibold">
+                      Title
+                    </TableHead>
+                    <TableHead className="bg-slate-50 text-slate-700 font-semibold">
+                      Copy #
+                    </TableHead>
+                    <TableHead className="bg-slate-50 text-slate-200 font-semibold">
+                      Status
+                    </TableHead>
+                    <TableHead className="bg-slate-50 text-slate-700 font-semibold">
+                      Condition
+                    </TableHead>
+                    <TableHead className="bg-slate-50 text-slate-700 font-semibold">
+                      Location
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredCopies.map((copy) => (
                     <TableRow
                       key={copy.id}
-                      className={`hover:bg-gray-50 cursor-pointer ${
+                      className={`hover:bg-slate-50 cursor-pointer border-slate-200 ${
                         selectedCopies.has(copy.id)
                           ? "bg-blue-50 border-l-4 border-blue-500"
                           : ""
@@ -309,78 +323,88 @@ export function BatchQRPrinter({ bookCopies, onClose }: BatchQRPrinterProps) {
             <span>{filteredCopies.length} copies available</span>
           </div>
 
-          {/* Debug buttons */}
-          <div className="flex gap-2 text-xs">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                console.log("Select all clicked");
-                handleSelectAll(true);
-              }}
-            >
-              Select All
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                console.log("Clear all clicked");
-                handleSelectAll(false);
-              }}
-            >
-              Clear All
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                console.log("Current selection:", Array.from(selectedCopies));
-              }}
-            >
-              Log Selection
-            </Button>
+          {/* Selection Controls */}
+          <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleSelectAll(true)}
+                className="text-xs h-8 px-3 border-slate-300 text-slate-700 hover:bg-slate-100"
+              >
+                Select All
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleSelectAll(false)}
+                className="text-xs h-8 px-3 border-slate-300 text-slate-700 hover:bg-slate-100"
+              >
+                Clear All
+              </Button>
+            </div>
+            <div className="text-xs text-slate-600">
+              <span className="font-medium">{selectedCopies.size}</span> of{" "}
+              <span className="font-medium">{filteredCopies.length}</span>{" "}
+              copies selected
+            </div>
           </div>
 
-          {/* Selection Summary */}
+          {/* Compact Selection Summary */}
           {selectedCopies.size > 0 && (
-            <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-              <div className="text-sm font-medium text-blue-800 mb-2">
-                Selected Copies Summary:
-              </div>
-              <div className="text-xs text-blue-700 space-y-1">
-                {Array.from(selectedCopies)
-                  .slice(0, 5)
-                  .map((copyId) => {
-                    const copy = filteredCopies.find((c) => c.id === copyId);
-                    return copy ? (
-                      <div key={copyId}>
-                        • {copy.book.title} - Copy #{copy.copyNumber} (
-                        {copy.status})
-                      </div>
-                    ) : null;
-                  })}
-                {selectedCopies.size > 5 && (
-                  <div className="text-blue-600">
-                    ... and {selectedCopies.size - 5} more copies
+            <div className="bg-slate-50 border border-slate-200 rounded-lg flex-shrink-0">
+              <div className="px-3 py-2 border-b border-slate-200 bg-slate-100 rounded-t-lg">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-slate-800">
+                    Selected: {selectedCopies.size} copies
+                  </h3>
+                  <div className="flex items-center gap-2 text-xs text-slate-600">
+                    <span className="bg-white px-2 py-1 rounded border">
+                      {Array.from(selectedCopies)
+                        .slice(0, 3)
+                        .map((copyId) => {
+                          const copy = filteredCopies.find(
+                            (c) => c.id === copyId
+                          );
+                          return copy ? (
+                            <span key={copyId} className="inline-block mr-2">
+                              {copy.book.title} #{copy.copyNumber}
+                            </span>
+                          ) : null;
+                        })}
+                      {selectedCopies.size > 3 && (
+                        <span className="text-slate-500">
+                          +{selectedCopies.size - 3} more
+                        </span>
+                      )}
+                    </span>
                   </div>
-                )}
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        <DialogFooter className="border-t pt-4 mt-4">
-          <Button
-            onClick={handlePrintSelected}
-            disabled={selectedCopies.size === 0 || isGenerating}
-            className="gap-2"
-          >
-            <Printer className="w-4 h-4" />
-            {isGenerating
-              ? `Generating ${selectedCopies.size} QR codes...`
-              : `Print ${selectedCopies.size} QR codes (3x3 grid)`}
-          </Button>
+        <DialogFooter className="border-t border-slate-200 pt-4 mt-4 flex-shrink-0">
+          <div className="flex items-center justify-between w-full">
+            <div className="text-sm text-slate-600">
+              <span className="font-semibold text-slate-800">
+                {selectedCopies.size}
+              </span>{" "}
+              copies selected for QR generation
+            </div>
+            <Button
+              onClick={handlePrintSelected}
+              disabled={selectedCopies.size === 0 || isGenerating}
+              className="gap-2"
+              size="lg"
+            >
+              <Printer className="w-4 h-4" />
+              {isGenerating
+                ? `Generating ${selectedCopies.size} QR codes...`
+                : `Generate & Print ${selectedCopies.size} QR Codes`}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

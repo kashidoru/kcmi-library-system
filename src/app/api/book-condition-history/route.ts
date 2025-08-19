@@ -100,68 +100,71 @@ export async function POST(request: Request) {
       )
     }
 
-    // Get the current condition of the book copy
-    const currentCopy = await prisma.$queryRawUnsafe(`
-      SELECT \`condition\` FROM BookCopy WHERE id = ?
-    `, bookCopyId)
+    // Get the current condition of the book copy using Prisma
+    const currentCopy = await prisma.bookcopy.findUnique({
+      where: { id: bookCopyId },
+      select: { condition: true }
+    })
 
-    if (!currentCopy || (currentCopy as any[]).length === 0) {
+    if (!currentCopy) {
       return NextResponse.json(
         { error: 'Book copy not found' },
         { status: 404 }
       )
     }
 
-    const previousCondition = (currentCopy as any[])[0].condition
+    const previousCondition = currentCopy.condition
 
-    // Create condition change record using raw SQL
-    await prisma.$queryRawUnsafe(`
-      INSERT INTO ConditionChange (id, bookCopyId, date, previousCondition, newCondition, reason, librarianId)
-      VALUES (UUID(), ?, NOW(), ?, ?, ?, ?)
-    `, bookCopyId, previousCondition, newCondition, reason, librarianId)
+    // Create condition change record using Prisma
+    const conditionChange = await prisma.conditionchange.create({
+      data: {
+        id: `cc-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        bookCopyId: bookCopyId,
+        date: new Date(),
+        previousCondition: previousCondition as any,
+        newCondition: newCondition as any,
+        reason: reason,
+        librarianId: librarianId,
+      },
+      include: {
+        bookcopy: {
+          include: {
+            book: true,
+          },
+        },
+      },
+    })
+
+    // Get librarian name separately
+    const librarian = await prisma.user.findUnique({
+      where: { id: librarianId },
+      select: { firstName: true, lastName: true }
+    })
 
     // Update the book copy's current condition
-    await prisma.$queryRawUnsafe(`
-      UPDATE BookCopy SET \`condition\` = ?, lastUpdated = NOW() WHERE id = ?
-    `, newCondition, bookCopyId)
-
-    // Get the created record with full details
-    const newRecord = await prisma.$queryRawUnsafe(`
-      SELECT 
-        cc.id,
-        cc.bookCopyId,
-        cc.date,
-        cc.previousCondition,
-        cc.newCondition,
-        cc.reason,
-        cc.librarianId,
-        bc.copyNumber,
-        b.title as bookTitle,
-        b.author as bookAuthor,
-        b.isbn as bookIsbn,
-        CONCAT(u.firstName, ' ', u.lastName) as librarianName
-      FROM ConditionChange cc
-      JOIN BookCopy bc ON cc.bookCopyId = bc.id
-      JOIN Book b ON bc.bookId = b.id
-      LEFT JOIN User u ON cc.librarianId = u.id
-      WHERE cc.bookCopyId = ?
-      ORDER BY cc.date DESC
-      LIMIT 1
-    `, bookCopyId) as any[]
+    await prisma.bookcopy.update({
+      where: { id: bookCopyId },
+      data: {
+        condition: newCondition as any,
+        lastUpdated: new Date(),
+      },
+    })
 
     // Transform the response to match the ConditionChange interface
     const transformedRecord = {
-      id: newRecord[0].id,
-      bookCopyId: newRecord[0].bookCopyId,
-      bookTitle: newRecord[0].bookTitle,
-      copyNumber: newRecord[0].copyNumber,
-      previousCondition: newRecord[0].previousCondition,
-      newCondition: newRecord[0].newCondition,
-      reason: newRecord[0].reason,
-      librarianId: newRecord[0].librarianId,
-      librarianName: newRecord[0].librarianName || 'Unknown',
-      changeDate: newRecord[0].date,
-      severity: getSeverity(newRecord[0].previousCondition, newRecord[0].newCondition)
+      id: conditionChange.id,
+      bookCopyId: conditionChange.bookCopyId,
+      bookTitle: conditionChange.bookcopy.book.title,
+      copyNumber: conditionChange.bookcopy.copyNumber,
+      previousCondition: conditionChange.previousCondition,
+      newCondition: conditionChange.newCondition,
+      reason: conditionChange.reason,
+      librarianId: conditionChange.librarianId,
+      librarianName: librarian ? 
+        `${librarian.firstName} ${librarian.lastName}` : 
+        'Unknown',
+      changeDate: conditionChange.date,
+      severity: getSeverity(conditionChange.previousCondition, conditionChange.newCondition)
     }
 
     return NextResponse.json(transformedRecord, { status: 201 })

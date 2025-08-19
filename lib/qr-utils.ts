@@ -78,6 +78,101 @@ export function generateStudentQRData(
 }
 
 /**
+ * Generate a unique QR code data for a teacher
+ * @param teacherId - The unique teacher identifier
+ * @param firstName - The teacher's first name
+ * @param lastName - The teacher's last name
+ * @param email - The teacher's email
+ * @param department - The teacher's department
+ * @returns QR code data string
+ */
+export function generateTeacherQRData(
+  teacherId: string, 
+  firstName: string, 
+  lastName: string, 
+  email: string,
+  department?: string
+): string {
+  // Create a JSON string with teacher identification data
+  const qrData = {
+    type: 'LIBRARY_USER',
+    userType: 'TEACHER',
+    teacherId,
+    firstName,
+    lastName,
+    email,
+    department,
+    timestamp: new Date().getTime()
+  };
+  
+  return JSON.stringify(qrData);
+}
+
+/**
+ * Generate a unique QR code data for a librarian
+ * @param librarianId - The unique librarian identifier
+ * @param firstName - The librarian's first name
+ * @param lastName - The librarian's last name
+ * @param email - The librarian's email
+ * @param librarianRole - The librarian's role
+ * @returns QR code data string
+ */
+export function generateLibrarianQRData(
+  librarianId: string, 
+  firstName: string, 
+  lastName: string, 
+  email: string,
+  librarianRole?: string
+): string {
+  // Create a JSON string with librarian identification data
+  const qrData = {
+    type: 'LIBRARY_USER',
+    userType: 'LIBRARIAN',
+    librarianId,
+    firstName,
+    lastName,
+    email,
+    librarianRole,
+    timestamp: new Date().getTime()
+  };
+  
+  return JSON.stringify(qrData);
+}
+
+/**
+ * Generate a unique QR code data for any user (generic function)
+ * @param userId - The unique user identifier
+ * @param firstName - The user's first name
+ * @param lastName - The user's last name
+ * @param email - The user's email
+ * @param role - The user's role (STUDENT, TEACHER, LIBRARIAN)
+ * @param additionalData - Additional role-specific data
+ * @returns QR code data string
+ */
+export function generateUserQRData(
+  userId: string, 
+  firstName: string, 
+  lastName: string, 
+  email: string,
+  role: 'STUDENT' | 'TEACHER' | 'LIBRARIAN',
+  additionalData?: Record<string, any>
+): string {
+  // Create a JSON string with user identification data
+  const qrData = {
+    type: 'LIBRARY_USER',
+    userType: role,
+    userId,
+    firstName,
+    lastName,
+    email,
+    ...additionalData,
+    timestamp: new Date().getTime()
+  };
+  
+  return JSON.stringify(qrData);
+}
+
+/**
  * Generate QR code as Data URL (base64)
  * @param data - The data to encode in QR code
  * @param options - QR code generation options
@@ -237,7 +332,40 @@ export function parseStudentQRData(qrData: string): {
 }
 
 /**
- * Parse QR code data to extract either book copy or book information
+ * Parse user QR code data to extract user information (supports all user types)
+ * @param qrData - The scanned QR code data
+ * @returns Parsed user data or null if invalid
+ */
+export function parseUserQRData(qrData: string): {
+  type: string;
+  userType: string;
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  [key: string]: any;
+} | null {
+  try {
+    const parsed = JSON.parse(qrData);
+    
+    if (parsed.type === 'LIBRARY_USER' && 
+        parsed.userType && 
+        parsed.userId && 
+        parsed.firstName && 
+        parsed.lastName && 
+        parsed.email) {
+      return parsed;
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Error parsing user QR code data:', error);
+    return null;
+  }
+}
+
+/**
+ * Parse QR code data to extract either book copy, book, or user information
  * @param qrData - The scanned QR code data
  * @returns Parsed data or null if invalid
  */
@@ -253,6 +381,14 @@ export function parseLibraryQRData(qrData: string): {
   bookId: string;
   isbn: string;
   timestamp: number;
+} | {
+  type: 'LIBRARY_USER';
+  userType: string;
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  [key: string]: any;
 } | null {
   try {
     // Check if it's a data URL (base64 image) instead of JSON
@@ -277,6 +413,10 @@ export function parseLibraryQRData(qrData: string): {
     }
     
     if (parsed.type === 'LIBRARY_BOOK' && parsed.bookId && parsed.isbn) {
+      return parsed;
+    }
+    
+    if (parsed.type === 'LIBRARY_USER' && parsed.userType && parsed.userId && parsed.firstName && parsed.lastName && parsed.email) {
       return parsed;
     }
     

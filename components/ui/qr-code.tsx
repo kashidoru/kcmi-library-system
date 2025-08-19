@@ -85,15 +85,57 @@ export function QRCode({
   const handleDownload = () => {
     if (!qrCodeDataURL) return;
 
-    const link = document.createElement("a");
-    link.href = qrCodeDataURL;
-    const fileName = bookCopyId
-      ? `book-copy-qr-${bookCopyId}.png`
-      : `book-qr-${bookId}.png`;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      // Convert data URL to blob for better download handling
+      const response = fetch(qrCodeDataURL);
+      response
+        .then((res) => res.blob())
+        .then((blob) => {
+          const url = window.URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          const fileName = bookCopyId
+            ? `book-copy-qr-${bookCopyId}.png`
+            : `book-qr-${bookId}.png`;
+          link.download = fileName;
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          // Clean up the blob URL
+          setTimeout(() => {
+            window.URL.revokeObjectURL(url);
+          }, 100);
+        })
+        .catch((error) => {
+          console.error("Download error:", error);
+          // Fallback to direct download
+          const link = document.createElement("a");
+          link.href = qrCodeDataURL;
+          const fileName = bookCopyId
+            ? `book-copy-qr-${bookCopyId}.png`
+            : `book-qr-${bookId}.png`;
+          link.download = fileName;
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        });
+    } catch (error) {
+      console.error("Download error:", error);
+      // Final fallback
+      const link = document.createElement("a");
+      link.href = qrCodeDataURL;
+      const fileName = bookCopyId
+        ? `book-copy-qr-${bookCopyId}.png`
+        : `book-qr-${bookId}.png`;
+      link.download = fileName;
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
   };
 
   const handlePrint = () => {
@@ -138,17 +180,17 @@ export function QRCode({
           align: "center",
         });
 
-        // Generate PDF blob and open in new tab
+        // Generate PDF blob and open in new tab with download button
         const pdfBlob = doc.output("blob");
         const pdfUrl = URL.createObjectURL(pdfBlob);
 
-        // Open PDF in new tab
-        const newWindow = window.open(pdfUrl, "_blank");
+        // Open PDF directly in new tab - browser will handle download
+        window.open(pdfUrl, "_blank");
 
-        // Clean up the URL object after a delay
+        // Clean up the URL object after a longer delay
         setTimeout(() => {
           URL.revokeObjectURL(pdfUrl);
-        }, 1000);
+        }, 30000); // 30 seconds to allow viewing and downloading
       })
       .catch((error) => {
         console.error("Error generating PDF:", error);
@@ -178,11 +220,20 @@ export function QRCode({
                     }
                   </div>
                 </div>
+                <script>
+                  // Auto-print when page loads
+                  window.onload = function() {
+                    window.print();
+                    // Close window after printing
+                    setTimeout(() => {
+                      window.close();
+                    }, 1000);
+                  };
+                </script>
               </body>
             </html>
           `);
           printWindow.document.close();
-          printWindow.print();
         }
       });
   };
@@ -248,9 +299,10 @@ export function QRCode({
             size="sm"
             onClick={handlePrint}
             className="text-xs px-2 py-1"
+            title="Open PDF in new tab"
           >
             <Printer className="w-3 h-3 mr-1" />
-            Print
+            View PDF
           </Button>
         </div>
       )}
@@ -344,17 +396,17 @@ export const handleBatchPrint = (qrCodes: BatchQRPrintProps["qrCodes"]) => {
         currentPage++;
       }
 
-      // Generate PDF blob and open in new tab
+      // Generate PDF blob and open in new tab with download button
       const pdfBlob = doc.output("blob");
       const pdfUrl = URL.createObjectURL(pdfBlob);
 
-      // Open PDF in new tab
-      const newWindow = window.open(pdfUrl, "_blank");
+      // Open PDF directly in new tab - browser will handle download
+      window.open(pdfUrl, "_blank");
 
-      // Clean up the URL object after a delay
+      // Clean up the URL object after a longer delay
       setTimeout(() => {
         URL.revokeObjectURL(pdfUrl);
-      }, 1000);
+      }, 30000); // 30 seconds to allow viewing and downloading
     })
     .catch((error) => {
       console.error("Error generating batch PDF:", error);

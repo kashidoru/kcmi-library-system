@@ -3,6 +3,62 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Prevent flash of unstyled content during theme loading */
+html {
+  visibility: visible;
+}
+
+html[style*="visibility: hidden"] {
+  visibility: visible !important;
+}
+
+/* Table spacing and prevent overlapping */
+.table-cell {
+  padding: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table-cell button {
+  width: 100%;
+  text-align: left;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.table-cell button:hover {
+  color: #2563eb;
+}
+
+/* Ensure proper column spacing */
+.table-header th {
+  padding: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Email cell expansion for full email display */
+.email-cell-expanded {
+  width: 20rem !important;
+  max-width: 20rem !important;
+}
+
+.email-cell-expanded span {
+  word-break: break-all;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.email-cell-collapsed span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;

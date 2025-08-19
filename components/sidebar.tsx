@@ -16,6 +16,7 @@ import {
   Calendar,
   BarChart3,
   Home,
+  User,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -218,6 +219,28 @@ export function Sidebar({
           ))}
         </div>
       </ScrollArea>
+
+      {/* Special Profile Section - Bottom Left */}
+      <div className="border-t border-slate-200 bg-white p-4">
+        <Button
+          variant="ghost"
+          className={`w-full justify-start p-3 h-auto rounded-xl transition-all duration-200 group ${
+            activeModule === "librarian-profile"
+              ? "bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/25"
+              : "text-slate-700 hover:bg-slate-100 hover:text-slate-900 hover:shadow-md"
+          }`}
+          onClick={() => handleModuleClick("librarian-profile")}
+        >
+          <User
+            className={`w-5 h-5 mr-3 ${
+              activeModule === "librarian-profile"
+                ? "text-white"
+                : "text-slate-500 group-hover:text-slate-700"
+            }`}
+          />
+          <span className="flex-1 text-left font-semibold">My Profile</span>
+        </Button>
+      </div>
     </div>
   );
 }

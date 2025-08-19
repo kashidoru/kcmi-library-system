@@ -45,11 +45,13 @@ export function useUsers(type: string) {
       const data: User[] = await response.json()
       
       // Filter users by status
-      const activeUsers = data.filter((user) => user.status !== 'PENDING')
+      const activeUsers = data.filter((user) => user.status === 'ACTIVE')
       const pendingUsers = data.filter((user) => user.status === 'PENDING')
+      const inactiveUsers = data.filter((user) => user.status === 'INACTIVE')
       
       setUsers(activeUsers)
       setPendingUsers(pendingUsers)
+      // Note: inactiveUsers are handled separately in the component
     } catch (err) {
       console.error('Error fetching users:', err)
       setError(err instanceof Error ? err.message : 'An error occurred while fetching users')

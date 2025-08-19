@@ -6,16 +6,41 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    console.log('Rejecting user:', params.id);
+    
+    // First check if user exists
+    const existingUser = await prisma.user.findUnique({
+      where: { id: params.id },
+    });
+    
+    if (!existingUser) {
+      console.error('User not found:', params.id);
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+    
+    console.log('User found, current status:', existingUser.status);
+    
     const user = await prisma.user.update({
       where: { id: params.id },
       data: {
         status: 'INACTIVE',
-        deactivationReason: 'Registration rejected',
-        deactivationDate: new Date(),
+        // Temporarily comment out these fields to test if they're causing the issue
+        // deactivationReason: 'Registration rejected',
+        // deactivationDate: new Date(),
       },
     })
+    
+    console.log('User rejected successfully:', user.id, 'new status:', user.status);
     return NextResponse.json(user)
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to reject user' }, { status: 500 })
+    console.error('Failed to reject user:', error);
+    console.error('Error details:', {
+      message: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : 'No stack trace',
+      name: error instanceof Error ? error.name : 'Unknown error type'
+    });
+    return NextResponse.json({ 
+      error: `Failed to reject user: ${error instanceof Error ? error.message : 'Unknown error'}` 
+    }, { status: 500 })
   }
 }

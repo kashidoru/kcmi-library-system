@@ -19,6 +19,7 @@ import { BookInventoryEnhanced } from "@/components/modules/book-inventory-enhan
 import { BorrowBooksEnhanced } from "@/components/modules/borrow-books-enhanced";
 import { DashboardStats } from "@/components/modules/dashboard-stats";
 import { BookConditionHistory } from "@/components/modules/book-condition-history";
+import { LibrarianProfile } from "@/components/modules/librarian-profile";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 
 function DashboardContent() {
@@ -56,6 +57,8 @@ function DashboardContent() {
         return <UserManagement type="teacher" />;
       case "librarian-accounts":
         return <UserManagement type="librarian" />;
+      case "librarian-profile":
+        return <LibrarianProfile />;
 
       // Books
       case "book-inventory":

@@ -9,28 +9,67 @@ export async function PATCH(
   try {
     const data = await request.json()
     
-    const updateData: any = {
-      isbn: data.isbn,
-      title: data.title,
-      subtitle: data.subtitle || null,
-      author: data.author,
-      publisher: data.publisher,
-      year: data.year || '',
-      edition: data.edition || '',
-      category: data.category || '',
-      ddcClassification: data.ddc || '',
-      callNumber: data.callNumber || '',
-      shelfLocation: data.location || '',
-      pages: parseInt(data.pages) || 0,
+    console.log('API received data:', data)
+    console.log('Book ID being updated:', params.id)
+    
+    const updateData: any = {}
+    
+    // Only include fields that are provided in the request
+    // Note: We exclude system-managed fields like condition, availabilityStatus, qrCode, totalCopies, availableCopies
+    if (data.isbn !== undefined) {
+      updateData.isbn = data.isbn
     }
+    if (data.title !== undefined) {
+      updateData.title = data.title
+    }
+    if (data.subtitle !== undefined) {
+      updateData.subtitle = data.subtitle || null
+    }
+    if (data.author !== undefined) {
+      updateData.author = data.author
+    }
+    if (data.publisher !== undefined) {
+      updateData.publisher = data.publisher
+    }
+    if (data.year !== undefined) {
+      updateData.year = data.year || ''
+    }
+    if (data.edition !== undefined) {
+      updateData.edition = data.edition || ''
+    }
+    if (data.category !== undefined) {
+      updateData.category = data.category || ''
+    }
+    if (data.ddc !== undefined) {
+      updateData.ddcClassification = data.ddc || ''
+    }
+    if (data.callNumber !== undefined) {
+      updateData.callNumber = data.callNumber || ''
+    }
+    if (data.location !== undefined) {
+      updateData.shelfLocation = data.location || ''
+    }
+    if (data.pages !== undefined) {
+      updateData.pages = parseInt(data.pages) || 0
+    }
+    
+    // Ensure we have at least one field to update
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        { error: 'No valid fields to update' }, 
+        { status: 400 }
+      )
+    }
+    
+    console.log('Update data being sent to database:', updateData)
 
     const book = await prisma.book.update({
       where: { id: params.id },
       data: updateData,
       include: {
-        copies: {
+        bookcopy: {
           include: {
-            conditionHistory: {
+            conditionchange: {
               orderBy: {
                 date: 'desc'
               }
@@ -41,8 +80,8 @@ export async function PATCH(
     })
 
     // Transform to include condition history at book level
-    const allConditionChanges = book.copies.flatMap(copy => 
-      copy.conditionHistory.map(change => ({
+    const allConditionChanges = book.bookcopy.flatMap(copy => 
+      copy.conditionchange.map(change => ({
         ...change,
         bookCopyId: copy.id,
         copyNumber: copy.copyNumber
@@ -57,6 +96,49 @@ export async function PATCH(
     return NextResponse.json(bookWithConditionHistory)
   } catch (error) {
     console.error('Failed to update book:', error)
+    
+    // Handle specific database errors
+    if (error instanceof Error) {
+      console.log('Error message:', error.message)
+      console.log('Error stack:', error.stack)
+      
+      // Check for unique constraint violation on ISBN
+      if (error.message.includes('Unique constraint') || 
+          error.message.includes('Book_isbn_key') ||
+          error.message.includes('isbn')) {
+        return NextResponse.json(
+          { error: 'A book with this ISBN already exists' }, 
+          { status: 409 }
+        )
+      }
+      
+      // Check for foreign key constraint violations
+      if (error.message.includes('Foreign key constraint')) {
+        return NextResponse.json(
+          { error: 'Invalid book reference' }, 
+          { status: 400 }
+        )
+      }
+      
+      // Check for null constraint violations
+      if (error.message.includes('null constraint') || 
+          error.message.includes('NOT NULL')) {
+        return NextResponse.json(
+          { error: 'Required field cannot be null' }, 
+          { status: 400 }
+        )
+      }
+      
+      // Check for invalid data type errors
+      if (error.message.includes('Invalid value') || 
+          error.message.includes('type mismatch')) {
+        return NextResponse.json(
+          { error: 'Invalid data type provided' }, 
+          { status: 400 }
+        )
+      }
+    }
+    
     return NextResponse.json(
       { error: 'Failed to update book' }, 
       { status: 500 }

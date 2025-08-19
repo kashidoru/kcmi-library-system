@@ -284,7 +284,10 @@ export function OPAC() {
     switch (status) {
       case "AVAILABLE":
         return (
-          <Badge variant="default" className="bg-green-500 hover:bg-green-600">
+          <Badge
+            variant="default"
+            className="bg-emerald-600 hover:bg-emerald-700"
+          >
             Available
           </Badge>
         );
@@ -292,14 +295,14 @@ export function OPAC() {
         return (
           <Badge
             variant="secondary"
-            className="bg-blue-500 hover:bg-blue-600 text-white"
+            className="bg-slate-600 hover:bg-slate-700 text-white"
           >
             Borrowed
           </Badge>
         );
       case "RESERVED":
         return (
-          <Badge className="bg-purple-500 hover:bg-purple-600 text-white">
+          <Badge className="bg-amber-600 hover:bg-amber-700 text-white">
             Reserved
           </Badge>
         );
@@ -307,7 +310,7 @@ export function OPAC() {
         return <Badge variant="destructive">Lost</Badge>;
       case "DAMAGED":
         return (
-          <Badge className="bg-orange-500 hover:bg-orange-600 text-white">
+          <Badge className="bg-red-600 hover:bg-red-700 text-white">
             Damaged
           </Badge>
         );
@@ -322,37 +325,41 @@ export function OPAC() {
         return (
           <Badge
             variant="default"
-            className="bg-emerald-500 hover:bg-emerald-600"
+            className="bg-emerald-600 hover:bg-emerald-700"
           >
-            🟢 Excellent
+            Excellent
           </Badge>
         );
       case "GOOD":
         return (
           <Badge
             variant="secondary"
-            className="bg-green-500 hover:bg-green-600 text-white"
+            className="bg-slate-600 hover:bg-slate-700 text-white"
           >
-            🟡 Good
+            Good
           </Badge>
         );
       case "FAIR":
         return (
           <Badge
             variant="outline"
-            className="border-yellow-500 text-yellow-700"
+            className="border-amber-500 text-amber-700 bg-amber-50"
           >
-            🟠 Fair
+            Fair
           </Badge>
         );
       case "POOR":
         return (
-          <Badge className="bg-orange-500 hover:bg-orange-600 text-white">
-            🔴 Poor
+          <Badge className="bg-orange-600 hover:bg-orange-700 text-white">
+            Poor
           </Badge>
         );
       case "DAMAGED":
-        return <Badge variant="destructive">⚫ Damaged</Badge>;
+        return (
+          <Badge className="bg-red-600 hover:bg-red-700 text-white">
+            Damaged
+          </Badge>
+        );
       default:
         return <Badge variant="outline">{condition}</Badge>;
     }
@@ -497,38 +504,38 @@ export function OPAC() {
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
+        <h1 className="text-3xl font-bold text-slate-900 mb-2">
           Online Public Access Catalog (OPAC)
         </h1>
-        <p className="text-gray-600 text-lg">
+        <p className="text-slate-600 text-lg">
           Explore our comprehensive collection of books organized by category
         </p>
 
         {/* Quick Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
-            <div className="text-2xl font-bold text-blue-600">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
+            <div className="text-2xl font-bold text-slate-700">
               {books.length}
             </div>
-            <div className="text-sm text-blue-700">Total Books</div>
+            <div className="text-sm text-slate-600">Total Books</div>
           </div>
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
-            <div className="text-2xl font-bold text-green-600">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
+            <div className="text-2xl font-bold text-slate-700">
               {books.filter((book) => book.availableCopies > 0).length}
             </div>
-            <div className="text-sm text-green-700">Available Books</div>
+            <div className="text-sm text-slate-600">Available Books</div>
           </div>
-          <div className="bg-purple-50 border border-purple-200 rounded-lg p-4 text-center">
-            <div className="text-2xl font-bold text-purple-600">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
+            <div className="text-2xl font-bold text-slate-700">
               {books.filter((book) => book.condition === "EXCELLENT").length}
             </div>
-            <div className="text-sm text-purple-700">Excellent Condition</div>
+            <div className="text-sm text-slate-600">Excellent Condition</div>
           </div>
-          <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 text-center">
-            <div className="text-2xl font-bold text-orange-600">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
+            <div className="text-2xl font-bold text-slate-700">
               {books.filter((book) => book.condition === "DAMAGED").length}
             </div>
-            <div className="text-sm text-orange-700">Need Attention</div>
+            <div className="text-sm text-slate-600">Need Attention</div>
           </div>
         </div>
       </div>
@@ -629,7 +636,7 @@ export function OPAC() {
                 <div className="grid gap-2">
                   <Label
                     htmlFor="searchType"
-                    className="text-sm font-medium text-gray-700"
+                    className="text-sm font-medium text-slate-700"
                   >
                     Search In
                   </Label>
@@ -654,7 +661,7 @@ export function OPAC() {
                 <div className="grid gap-2">
                   <Label
                     htmlFor="availability"
-                    className="text-sm font-medium text-gray-700"
+                    className="text-sm font-medium text-slate-700"
                   >
                     Availability
                   </Label>
@@ -676,9 +683,9 @@ export function OPAC() {
                 <div className="grid gap-2">
                   <Label
                     htmlFor="condition"
-                    className="text-sm font-medium text-gray-700 flex items-center gap-2"
+                    className="text-sm font-medium text-slate-700 flex items-center gap-2"
                   >
-                    <span className="w-2 h-2 bg-orange-400 rounded-full"></span>
+                    <span className="w-2 h-2 bg-slate-400 rounded-full"></span>
                     Book Condition
                   </Label>
                   <Select
@@ -702,7 +709,7 @@ export function OPAC() {
                 <div className="grid gap-2">
                   <Label
                     htmlFor="year"
-                    className="text-sm font-medium text-gray-700"
+                    className="text-sm font-medium text-slate-700"
                   >
                     Publication Year
                   </Label>
@@ -724,14 +731,14 @@ export function OPAC() {
       {!selectedCategory && showCategories && (
         <div className="mb-8">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-semibold text-gray-800">
+            <h2 className="text-xl font-semibold text-slate-800">
               Browse by Category
             </h2>
             <Button
               variant="outline"
               size="sm"
               onClick={() => setShowCategories(false)}
-              className="text-gray-600 hover:text-gray-800"
+              className="text-slate-600 hover:text-slate-800"
             >
               <X className="w-4 h-4 mr-2" />
               Hide Categories
@@ -741,38 +748,34 @@ export function OPAC() {
             {CATEGORIES.map((category) => (
               <Card
                 key={category.id}
-                className="cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-105 transform hover:shadow-lg"
+                className="cursor-pointer transition-all duration-300 hover:shadow-lg border-slate-200 hover:border-slate-300"
                 onClick={() => setSelectedCategory(category.id)}
               >
                 <CardContent className="p-6 text-center relative overflow-hidden">
                   {/* Background gradient overlay */}
-                  <div
-                    className={`absolute inset-0 ${category.color} opacity-10 rounded-lg`}
-                  />
+                  <div className="absolute inset-0 bg-slate-50 opacity-50 rounded-lg" />
 
                   {/* Icon with enhanced styling */}
-                  <div
-                    className={`w-16 h-16 ${category.color} rounded-full flex items-center justify-center text-white text-3xl mx-auto mb-4 shadow-lg relative z-10`}
-                  >
+                  <div className="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center text-white text-3xl mx-auto mb-4 shadow-md relative z-10">
                     {category.icon}
                   </div>
 
                   {/* Category name with better typography */}
-                  <h3 className="font-bold text-gray-800 mb-2 text-lg relative z-10">
+                  <h3 className="font-bold text-slate-800 mb-2 text-lg relative z-10">
                     {category.name}
                   </h3>
 
                   {/* Description */}
-                  <p className="text-xs text-gray-600 mb-3 relative z-10 line-clamp-2">
+                  <p className="text-xs text-slate-600 mb-3 relative z-10 line-clamp-2">
                     {category.description}
                   </p>
 
                   {/* Book count with enhanced styling */}
                   <div className="relative z-10">
-                    <span className="text-2xl font-bold text-blue-600">
+                    <span className="text-2xl font-bold text-slate-700">
                       {categoryStats[category.id]}
                     </span>
-                    <p className="text-sm text-gray-600 mt-1">
+                    <p className="text-sm text-slate-600 mt-1">
                       {categoryStats[category.id] === 1 ? "book" : "books"}
                     </p>
                   </div>
@@ -789,7 +792,7 @@ export function OPAC() {
           <Button
             variant="outline"
             onClick={() => setShowCategories(true)}
-            className="text-gray-600 hover:text-gray-800"
+            className="text-slate-600 hover:text-slate-800"
           >
             <Grid3X3 className="w-4 h-4 mr-2" />
             Show Browse by Category
@@ -800,11 +803,11 @@ export function OPAC() {
       {/* Results Section */}
       <div className="mb-6">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-semibold text-gray-800">
+          <h2 className="text-xl font-semibold text-slate-800">
             {selectedCategory ? `${selectedCategory} Books` : "All Books"}
             {searchTerm && ` - Search Results`}
           </h2>
-          <div className="text-sm text-gray-600">
+          <div className="text-sm text-slate-600">
             {filteredBooks.length} of {books.length} books found
           </div>
         </div>
@@ -815,27 +818,27 @@ export function OPAC() {
             {filteredBooks.map((book) => (
               <Card
                 key={book.id}
-                className="group hover:shadow-xl transition-all duration-300 border-gray-200 hover:border-blue-300 overflow-hidden cursor-pointer"
+                className="group hover:shadow-lg transition-all duration-300 border-slate-200 hover:border-slate-300 overflow-hidden cursor-pointer"
                 onClick={() => {
                   setSelectedBook(book);
                   setIsViewDialogOpen(true);
                 }}
               >
-                <CardHeader className="pb-3 bg-gradient-to-br from-gray-50 to-white">
+                <CardHeader className="pb-3 bg-slate-50">
                   <div className="flex justify-between items-start mb-3">
                     <Badge
                       variant="outline"
-                      className="text-xs font-medium border-blue-200 text-blue-700 bg-blue-50"
+                      className="text-xs font-medium border-slate-300 text-slate-700 bg-slate-100"
                     >
                       {book.category}
                     </Badge>
                     {getAvailabilityBadge(book.availabilityStatus)}
                   </div>
-                  <CardTitle className="text-base leading-tight line-clamp-2 text-gray-800 group-hover:text-blue-600 transition-colors">
+                  <CardTitle className="text-base leading-tight line-clamp-2 text-slate-800 group-hover:text-slate-600 transition-colors">
                     {book.title}
                   </CardTitle>
                   {book.subtitle && (
-                    <CardDescription className="text-xs line-clamp-1 text-gray-600">
+                    <CardDescription className="text-xs line-clamp-1 text-slate-600">
                       {book.subtitle}
                     </CardDescription>
                   )}
@@ -843,47 +846,47 @@ export function OPAC() {
                 <CardContent className="pt-0">
                   <div className="space-y-3 text-sm">
                     <div className="flex items-start gap-2">
-                      <span className="font-semibold text-gray-700 min-w-[60px]">
+                      <span className="font-semibold text-slate-700 min-w-[60px]">
                         Author:
                       </span>
-                      <span className="text-gray-800">{book.author}</span>
+                      <span className="text-slate-800">{book.author}</span>
                     </div>
                     <div className="flex items-start gap-2">
-                      <span className="font-semibold text-gray-700 min-w-[60px]">
+                      <span className="font-semibold text-slate-700 min-w-[60px]">
                         Publisher:
                       </span>
-                      <span className="text-gray-800">
+                      <span className="text-slate-800">
                         {book.publisher} ({book.year})
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-gray-700 min-w-[60px]">
+                      <span className="font-semibold text-slate-700 min-w-[60px]">
                         Condition:
                       </span>
                       {getConditionBadge(book.condition)}
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-gray-700 min-w-[60px]">
+                      <span className="font-semibold text-slate-700 min-w-[60px]">
                         Copies:
                       </span>
-                      <span className="text-green-600 font-bold">
+                      <span className="text-emerald-600 font-bold">
                         {book.availableCopies}
                       </span>
-                      <span className="text-gray-400">/</span>
-                      <span className="text-gray-800 font-medium">
+                      <span className="text-slate-400">/</span>
+                      <span className="text-slate-800 font-medium">
                         {book.totalCopies}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
-                      <MapPin className="w-4 h-4 text-blue-500" />
-                      <span className="text-xs text-gray-600 font-medium">
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <MapPin className="w-4 h-4 text-slate-500" />
+                      <span className="text-xs text-slate-600 font-medium">
                         {book.shelfLocation}
                       </span>
                     </div>
                   </div>
 
                   {/* QR Code with enhanced styling */}
-                  <div className="mt-4 flex justify-center p-3 bg-gray-50 rounded-lg border border-gray-200">
+                  <div className="mt-4 flex justify-center p-3 bg-slate-50 rounded-lg border border-slate-200">
                     <QRCode
                       bookId={book.id}
                       isbn={book.isbn}

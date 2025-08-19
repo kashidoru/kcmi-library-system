@@ -195,6 +195,12 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Get the current condition of the book copy before updating
+    const currentCopy = await prisma.bookcopy.findUnique({
+      where: { id: borrowTransaction.bookCopyId },
+      select: { condition: true }
+    });
+
     // Update book copy status to available
     await prisma.bookcopy.update({
       where: { id: borrowTransaction.bookCopyId },
@@ -203,6 +209,21 @@ export async function POST(request: NextRequest) {
         condition: returnCondition,
       },
     });
+
+    // Create condition history record if condition changed
+    if (currentCopy && currentCopy.condition !== returnCondition) {
+      await prisma.conditionchange.create({
+        data: {
+          id: `cc-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          bookCopyId: borrowTransaction.bookCopyId,
+          date: new Date(),
+          previousCondition: currentCopy.condition as any,
+          newCondition: returnCondition as any,
+          reason: `Book returned - ${notes || 'No specific reason provided'}`,
+          librarianId: librarianId,
+        },
+      });
+    }
 
     // Update book availability count
     await prisma.book.update({

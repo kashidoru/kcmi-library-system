@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { UserStatus } from '@prisma/client'
+import bcrypt from 'bcryptjs'
 
 export async function PATCH(
   request: Request,
@@ -22,6 +23,10 @@ export async function PATCH(
     if (data.course !== undefined) updateData.course = data.course || null
     if (data.department !== undefined) updateData.department = data.department || null
     if (data.librarianRole !== undefined) updateData.librarianRole = data.librarianRole || null
+    
+    // Handle photo fields
+    if (data.studentPhoto !== undefined) updateData.studentPhoto = data.studentPhoto
+    if (data.idPhoto !== undefined) updateData.idPhoto = data.idPhoto
 
     if (data.status) {
       updateData.status = data.status.toUpperCase() as UserStatus
@@ -30,6 +35,29 @@ export async function PATCH(
     if (data.deactivationReason) {
       updateData.deactivationReason = data.deactivationReason
       updateData.deactivationDate = new Date()
+    }
+
+    // Handle password change
+    if (data.currentPassword && data.newPassword) {
+      // First, get the current user to verify the current password
+      const currentUser = await prisma.user.findUnique({
+        where: { id },
+        select: { password: true }
+      })
+
+      if (!currentUser) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 })
+      }
+
+      // Verify current password
+      const isCurrentPasswordValid = await bcrypt.compare(data.currentPassword, currentUser.password)
+      if (!isCurrentPasswordValid) {
+        return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 })
+      }
+
+      // Hash the new password
+      const hashedNewPassword = await bcrypt.hash(data.newPassword, 10)
+      updateData.password = hashedNewPassword
     }
 
     const user = await prisma.user.update({

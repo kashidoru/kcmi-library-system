@@ -10,6 +10,40 @@ export async function PATCH(
     const data = await request.json()
     const { reason } = data
 
+    if (!reason) {
+      return NextResponse.json(
+        { error: 'Archive reason is required' },
+        { status: 400 }
+      )
+    }
+
+    // Check if the copy is currently borrowed
+    const copy = await prisma.bookcopy.findUnique({
+      where: { id },
+      include: {
+        borrowtransaction: {
+          where: {
+            returnDate: null // Only active borrows
+          }
+        }
+      }
+    })
+
+    if (!copy) {
+      return NextResponse.json(
+        { error: 'Book copy not found' },
+        { status: 404 }
+      )
+    }
+
+    // Prevent archiving if the copy is currently borrowed
+    if (copy.borrowtransaction.length > 0) {
+      return NextResponse.json(
+        { error: 'Cannot archive a book copy that is currently borrowed. Please return it first.' },
+        { status: 400 }
+      )
+    }
+
     // Archive the copy by setting status to LOST (which effectively archives it)
     const archivedCopy = await prisma.bookcopy.update({
       where: { id },

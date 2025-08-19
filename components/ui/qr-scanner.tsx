@@ -7,14 +7,7 @@ import { Camera, CameraOff } from "lucide-react";
 import { parseLibraryQRData } from "@/lib/qr-utils";
 
 interface QRScannerProps {
-  onScan: (bookData: {
-    type: "LIBRARY_BOOK_COPY" | "LIBRARY_BOOK";
-    bookId: string;
-    isbn: string;
-    timestamp: number;
-    bookCopyId?: string;
-    title?: string;
-  }) => void;
+  onScan: (data: any) => void;
   onError?: (error: string) => void;
   isActive?: boolean;
   className?: string;
@@ -157,7 +150,7 @@ export function QRScanner({
               <div id={elementId} className="w-full"></div>
             </div>
             <p className="text-sm text-gray-600 mt-2 text-center">
-              Point your camera at a book&apos;s QR code to scan
+              Point your camera at a book or user QR code to scan
             </p>
           </div>
         )}
@@ -166,7 +159,8 @@ export function QRScanner({
           <div className="text-center text-gray-500">
             <Camera className="w-12 h-12 mx-auto mb-2 opacity-50" />
             <p className="text-sm">
-              Click &quot;Start Camera Scanner&quot; to scan book QR codes
+              Click &quot;Start Camera Scanner&quot; to scan book and user QR
+              codes
             </p>
           </div>
         )}

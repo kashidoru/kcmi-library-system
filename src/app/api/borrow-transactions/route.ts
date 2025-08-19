@@ -7,6 +7,7 @@ export async function GET(request: Request) {
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status') || 'all'
     const userId = searchParams.get('userId')
+    const bookCopyId = searchParams.get('bookCopyId')
 
     const whereClause: any = {}
 
@@ -46,6 +47,10 @@ export async function GET(request: Request) {
 
     if (userId) {
       whereClause.userId = userId
+    }
+
+    if (bookCopyId) {
+      whereClause.bookCopyId = bookCopyId
     }
 
     const transactions = await prisma.borrowtransaction.findMany({

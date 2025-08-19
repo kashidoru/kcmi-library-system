@@ -13,9 +13,21 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     setMounted(true);
   }, []);
 
+  // Prevent hydration mismatch by not rendering theme provider until mounted
   if (!mounted) {
     return <>{children}</>;
   }
 
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  return (
+    <NextThemesProvider
+      {...props}
+      enableSystem={false}
+      disableTransitionOnChange
+      storageKey="library-theme"
+      attribute="class"
+      defaultTheme="light"
+    >
+      {children}
+    </NextThemesProvider>
+  );
 }

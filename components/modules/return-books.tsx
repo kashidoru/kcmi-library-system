@@ -43,6 +43,11 @@ import {
   CheckCircle,
   Clock,
   DollarSign,
+  RefreshCw,
+  ArrowRight,
+  BookOpen,
+  User,
+  Calendar,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { QRScanner } from "@/components/ui/qr-scanner";
@@ -90,6 +95,10 @@ export function ReturnBooks() {
   const [returnNotes, setReturnNotes] = useState("");
   const [isProcessingReturn, setIsProcessingReturn] = useState(false);
   const [isCameraActive, setIsCameraActive] = useState(false);
+  const [actionType, setActionType] = useState<"return" | "renew">("return");
+  const [canRenew, setCanRenew] = useState(false);
+  const [renewalReason, setRenewalReason] = useState("");
+  const [renewalNotes, setRenewalNotes] = useState("");
 
   // Use hooks for real data
   const {
@@ -133,7 +142,7 @@ export function ReturnBooks() {
       Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24))
     );
     const isOverdue = daysOverdue > 0;
-    
+
     // Calculate fine according to the correct rules
     let fineAmount = 0;
     if (daysOverdue > 0) {
@@ -159,6 +168,60 @@ export function ReturnBooks() {
     };
   };
 
+  // Check if book can be renewed
+  const checkRenewalEligibility = async (borrow: ActiveBorrow) => {
+    try {
+      // Check if the book is reserved
+      const reservationResponse = await fetch(
+        `/api/book-reservations?bookId=${borrow.bookId}&status=ACTIVE`
+      );
+      if (reservationResponse.ok) {
+        const reservations = await reservationResponse.json();
+        if (reservations.length > 0) {
+          return {
+            canRenew: false,
+            reason: "Book is reserved by another user",
+          };
+        }
+      }
+
+      // Check if the book copy is available for renewal
+      const copyResponse = await fetch(
+        `/api/books/copies/${borrow.bookCopyId}`
+      );
+      if (copyResponse.ok) {
+        const copy = await copyResponse.json();
+        if (copy.status !== "BORROWED") {
+          return { canRenew: false, reason: "Book is not currently borrowed" };
+        }
+      }
+
+      return { canRenew: true, reason: "Book can be renewed" };
+    } catch (error) {
+      console.error("Error checking renewal eligibility:", error);
+      return { canRenew: false, reason: "Error checking renewal eligibility" };
+    }
+  };
+
+  // Calculate new due date for renewal
+  const calculateNewDueDate = (userRole: string, currentDueDate: string) => {
+    const currentDue = new Date(currentDueDate);
+    const newDue = new Date(currentDue);
+
+    if (userRole === "STUDENT") {
+      // Extend by 3 days for students
+      newDue.setDate(newDue.getDate() + 3);
+    } else if (userRole === "TEACHER") {
+      // Extend until end of semester (approximately 4 months from now)
+      newDue.setMonth(newDue.getMonth() + 4);
+    } else {
+      // Default: extend by 14 days
+      newDue.setDate(newDue.getDate() + 14);
+    }
+
+    return newDue.toISOString();
+  };
+
   // Filter borrows based on search
   const filteredBorrows = activeBorrows.filter(
     (borrow) =>
@@ -181,6 +244,13 @@ export function ReturnBooks() {
       if (foundBorrow) {
         setSelectedReturn(foundBorrow);
         setBookCondition(foundBorrow.initialCondition);
+        setActionType("return");
+        checkRenewalEligibility(foundBorrow).then((result) => {
+          setCanRenew(result.canRenew);
+          if (!result.canRenew) {
+            setRenewalReason(result.reason);
+          }
+        });
         toast({
           title: "Book Found",
           description: `Found borrowed book: ${foundBorrow.book.title}`,
@@ -200,7 +270,7 @@ export function ReturnBooks() {
     if (!selectedReturn || !bookCondition) {
       toast({
         title: "Error",
-        description: "Please select a book and assess its condition.",
+        description: "Please select a book and condition.",
         variant: "destructive",
       });
       return;
@@ -209,71 +279,114 @@ export function ReturnBooks() {
     setIsProcessingReturn(true);
 
     try {
-      // Get current librarian (for demo, using first librarian found)
-      const currentLibrarian = allUsers.find((u) => u.role === "LIBRARIAN");
-      if (!currentLibrarian) {
-        throw new Error("No librarian found to process return");
+      if (actionType === "return") {
+        // Process return with fine calculation
+        const status = getBorrowStatus(selectedReturn);
+
+        if (status.isOverdue) {
+          toast({
+            title: "Overdue Book",
+            description: `This book is ${
+              status.daysOverdue
+            } days overdue. Fine: ₱${status.fineAmount.toFixed(2)}`,
+            variant: "destructive",
+          });
+        }
+
+        // Get current librarian for condition history
+        const currentLibrarian = allUsers.find((u) => u.role === "LIBRARIAN");
+
+        await createReturnTransaction({
+          borrowTransactionId: selectedReturn.id,
+          returnCondition: bookCondition as any,
+          notes:
+            returnNotes ||
+            `Returned via return books module. Fine: ₱${status.fineAmount.toFixed(
+              2
+            )}`,
+          librarianId: currentLibrarian?.id || "system",
+        });
+
+        toast({
+          title: "Return Processed",
+          description: "Book has been successfully returned.",
+        });
+      } else {
+        // Process renewal
+        const newDueDate = calculateNewDueDate(
+          selectedReturn.user.role,
+          selectedReturn.dueDate
+        );
+
+        const response = await fetch(
+          `/api/borrow-transactions/${selectedReturn.id}`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              dueDate: newDueDate,
+              notes: `Renewed on ${new Date().toISOString()}. Original due date: ${
+                selectedReturn.dueDate
+              }. Reason: ${renewalNotes || "No reason provided"}`,
+            }),
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to renew book");
+        }
+
+        toast({
+          title: "Book Renewed Successfully",
+          description: `Due date extended to ${new Date(
+            newDueDate
+          ).toLocaleDateString()}`,
+        });
       }
 
-      // Create return transaction
-      await createReturnTransaction({
-        borrowTransactionId: selectedReturn.id,
-        returnCondition: bookCondition as
-          | "EXCELLENT"
-          | "GOOD"
-          | "FAIR"
-          | "POOR"
-          | "DAMAGED",
-        librarianId: currentLibrarian.id,
-        notes: `Returned via return module`, // Temporarily using default notes until Prisma connection is fixed
-      });
-
-      // Refresh data
-      await refreshBorrows();
-
-      setIsProcessingReturn(false);
+      // Reset form and refresh data
       setSelectedReturn(null);
       setBookCondition("");
       setReturnNotes("");
-
-      toast({
-        title: "Return Successful",
-        description: "Book has been returned successfully!",
-      });
+      setActionType("return");
+      setCanRenew(false);
+      setRenewalReason("");
+      setRenewalNotes("");
+      await refreshBorrows();
     } catch (error) {
-      setIsProcessingReturn(false);
+      console.error("Error processing action:", error);
       toast({
         title: "Error",
         description:
-          error instanceof Error ? error.message : "Failed to process return",
+          error instanceof Error ? error.message : "Failed to process action",
         variant: "destructive",
       });
+    } finally {
+      setIsProcessingReturn(false);
     }
   };
 
-  // Calculate summary statistics
-  const summaryStats = {
-    booksOut: activeBorrows.length,
-    dueToday: activeBorrows.filter((b) => {
-      const dueDate = new Date(b.dueDate);
-      const today = new Date();
-      return dueDate.toDateString() === today.toDateString();
-    }).length,
-    overdue: activeBorrows.filter((b) => getBorrowStatus(b).isOverdue).length,
-    totalFines: activeBorrows.reduce(
-      (total, b) => total + getBorrowStatus(b).fineAmount,
-      0
-    ),
+  // Handle manual book selection
+  const handleSelectBook = (borrow: ActiveBorrow) => {
+    setSelectedReturn(borrow);
+    setBookCondition(borrow.initialCondition);
+    setActionType("return");
+    checkRenewalEligibility(borrow).then((result) => {
+      setCanRenew(result.canRenew);
+      if (!result.canRenew) {
+        setRenewalReason(result.reason);
+      }
+    });
   };
 
   if (borrowsLoading) {
     return (
-      <div className="p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-            <p className="mt-2 text-gray-600">Loading...</p>
-          </div>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
+          <p className="mt-2 text-gray-600">Loading borrowed books...</p>
         </div>
       </div>
     );
@@ -281,377 +394,394 @@ export function ReturnBooks() {
 
   if (borrowsError) {
     return (
-      <div className="p-6">
+      <div className="flex items-center justify-center h-64">
         <div className="text-center">
-          <AlertTriangle className="w-12 h-12 mx-auto text-red-500 mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">
-            Error Loading Data
-          </h3>
-          <p className="text-gray-600">{borrowsError}</p>
+          <AlertTriangle className="h-8 w-8 text-red-500 mx-auto mb-2" />
+          <p className="text-red-600">Error loading borrowed books</p>
+          <Button onClick={refreshBorrows} className="mt-2">
+            Retry
+          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Return Books</h1>
-        <p className="text-gray-600">
-          Process book returns and manage overdue items
-        </p>
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Return & Renew Books
+          </h1>
+          <p className="text-muted-foreground">
+            Process book returns and renewals with fine calculations
+          </p>
+        </div>
+        <Button
+          onClick={() => setIsCameraActive(!isCameraActive)}
+          variant={isCameraActive ? "destructive" : "default"}
+        >
+          <QrCode className="h-4 w-4 mr-2" />
+          {isCameraActive ? "Stop Scanner" : "Scan QR Code"}
+        </Button>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      {/* QR Scanner */}
+      {isCameraActive && (
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Books Out</CardTitle>
+          <CardHeader>
+            <CardTitle>QR Code Scanner</CardTitle>
+            <CardDescription>
+              Scan the QR code on the book to process return or renewal
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{summaryStats.booksOut}</div>
-            <p className="text-xs text-muted-foreground">Currently borrowed</p>
+            <QRScanner onScan={handleBookScan} />
           </CardContent>
         </Card>
+      )}
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Due Today</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-orange-600">
-              {summaryStats.dueToday}
-            </div>
-            <p className="text-xs text-muted-foreground">Need to be returned</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Overdue</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {summaryStats.overdue}
-            </div>
-            <p className="text-xs text-muted-foreground">Past due date</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Fines</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              ₱{summaryStats.totalFines.toFixed(2)}
-            </div>
-            <p className="text-xs text-muted-foreground">Outstanding fines</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Quick Return with QR Scanner */}
-      <Card className="mb-6">
+      {/* Search and Filter */}
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center">
-            <QrCode className="w-5 h-5 mr-2" />
-            Quick Return
-          </CardTitle>
-          <CardDescription>
-            Scan book QR code or search to process returns quickly
-          </CardDescription>
+          <CardTitle>Search Borrowed Books</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
-            <QRScanner
-              onScan={handleBookScan}
-              onError={(error) => {
-                toast({
-                  title: "QR Scan Error",
-                  description: error,
-                  variant: "destructive",
-                });
-              }}
-              isActive={isCameraActive}
-              className="w-full"
+          <div className="relative">
+            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by borrower name, book title, or transaction ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-8"
             />
-
-            <div className="flex space-x-2">
-              <Button
-                variant="outline"
-                onClick={() => setIsCameraActive(!isCameraActive)}
-              >
-                {isCameraActive ? "Stop Camera" : "Start Camera"}
-              </Button>
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <Input
-                  placeholder="Search by book ID, title, or borrower..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Active Borrows Table */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">Active Borrows</h3>
-            <p className="text-sm text-gray-600">
-              {filteredBorrows.length} books to return
-            </p>
-          </div>
-        </div>
-
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Transaction ID</TableHead>
-              <TableHead>Borrower</TableHead>
-              <TableHead>Book Details</TableHead>
-              <TableHead>Borrow Date</TableHead>
-              <TableHead>Due Date</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Fine Amount</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredBorrows.map((borrow) => {
-              const status = getBorrowStatus(borrow);
-              return (
-                <TableRow key={borrow.id}>
-                  <TableCell className="font-medium">{borrow.id}</TableCell>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">
-                        {borrow.user.firstName} {borrow.user.middleInitial}{" "}
-                        {borrow.user.lastName}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        {borrow.user.id}
-                      </div>
-                      <div className="text-xs text-gray-500 capitalize">
-                        {borrow.user.role}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{borrow.book.title}</div>
-                      <div className="text-sm text-gray-600">
-                        {borrow.book.author}
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        Copy #{borrow.bookcopy.copyNumber} • {borrow.book.id}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {new Date(borrow.borrowDate).toLocaleDateString()}
-                  </TableCell>
-                  <TableCell>
-                    {new Date(borrow.dueDate).toLocaleDateString()}
-                  </TableCell>
-                  <TableCell>
-                    {status.isOverdue ? (
-                      <Badge
-                        variant="destructive"
-                        className="flex items-center w-fit"
-                      >
-                        <AlertTriangle className="w-3 h-3 mr-1" />
-                        {status.daysOverdue} days overdue
-                      </Badge>
-                    ) : (
-                      <Badge variant="default">Active</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {status.fineAmount > 0 ? (
-                      <span className="text-red-600 font-medium">
-                        ₱{status.fineAmount.toFixed(2)}
-                      </span>
-                    ) : (
-                      <span className="text-gray-500">₱0.00</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Dialog>
-                      <DialogTrigger asChild>
-                        <Button
-                          size="sm"
-                          onClick={() => setSelectedReturn(borrow)}
-                        >
-                          Return Book
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-[500px]">
-                        <DialogHeader>
-                          <DialogTitle>Process Book Return</DialogTitle>
-                          <DialogDescription>
-                            Review and confirm the book return details
-                          </DialogDescription>
-                        </DialogHeader>
-
-                        {selectedReturn && (
-                          <div className="space-y-4">
-                            {/* Return Details */}
-                            <div className="grid gap-4">
-                              <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                  <Label className="text-sm font-medium">
-                                    Borrower
-                                  </Label>
-                                  <div className="text-sm">
-                                    {selectedReturn.user.firstName}{" "}
-                                    {selectedReturn.user.middleInitial}{" "}
-                                    {selectedReturn.user.lastName}
-                                  </div>
-                                  <div className="text-xs text-gray-500">
-                                    {selectedReturn.user.id}
-                                  </div>
-                                </div>
-                                <div>
-                                  <Label className="text-sm font-medium">
-                                    Book
-                                  </Label>
-                                  <div className="text-sm">
-                                    {selectedReturn.book.title}
-                                  </div>
-                                  <div className="text-xs text-gray-500">
-                                    Copy #{selectedReturn.bookcopy.copyNumber} •{" "}
-                                    {selectedReturn.book.id}
-                                  </div>
-                                </div>
+      {/* Borrowed Books Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Borrowed Books</CardTitle>
+          <CardDescription>
+            {filteredBorrows.length} book
+            {filteredBorrows.length !== 1 ? "s" : ""} currently borrowed
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Transaction ID</TableHead>
+                  <TableHead>Borrower</TableHead>
+                  <TableHead>Book</TableHead>
+                  <TableHead>Due Date</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Fine</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredBorrows.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={7}
+                      className="text-center text-muted-foreground"
+                    >
+                      No borrowed books found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredBorrows.map((borrow) => {
+                    const status = getBorrowStatus(borrow);
+                    return (
+                      <TableRow key={borrow.id}>
+                        <TableCell className="font-mono text-sm">
+                          {borrow.id}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-muted-foreground" />
+                            {borrow.user.firstName} {borrow.user.lastName}
+                            <Badge variant="outline">{borrow.user.role}</Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <BookOpen className="h-4 w-4 text-muted-foreground" />
+                            <div>
+                              <div className="font-medium">
+                                {borrow.book.title}
                               </div>
-
-                              <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                  <Label className="text-sm font-medium">
-                                    Due Date
-                                  </Label>
-                                  <div className="text-sm">
-                                    {new Date(
-                                      selectedReturn.dueDate
-                                    ).toLocaleDateString()}
-                                  </div>
-                                </div>
-                                <div>
-                                  <Label className="text-sm font-medium">
-                                    Return Date
-                                  </Label>
-                                  <div className="text-sm">
-                                    {new Date().toLocaleDateString()}
-                                  </div>
-                                </div>
-                              </div>
-
-                              {(() => {
-                                const status = getBorrowStatus(selectedReturn);
-                                return status.isOverdue ? (
-                                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                                    <div className="flex items-center text-red-800">
-                                      <AlertTriangle className="w-4 h-4 mr-2" />
-                                      <span className="font-medium">
-                                        Overdue Book
-                                      </span>
-                                    </div>
-                                    <div className="text-sm text-red-700 mt-1">
-                                      This book is {status.daysOverdue} days
-                                      overdue. Fine amount: ₱
-                                      {status.fineAmount.toFixed(2)}
-                                    </div>
-                                  </div>
-                                ) : null;
-                              })()}
-
-                              <div>
-                                <Label htmlFor="condition">
-                                  Book Condition Upon Return
-                                </Label>
-                                <Select
-                                  value={bookCondition}
-                                  onValueChange={setBookCondition}
-                                >
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select book condition" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="EXCELLENT">
-                                      Excellent
-                                    </SelectItem>
-                                    <SelectItem value="GOOD">Good</SelectItem>
-                                    <SelectItem value="FAIR">Fair</SelectItem>
-                                    <SelectItem value="POOR">Poor</SelectItem>
-                                    <SelectItem value="DAMAGED">
-                                      Damaged
-                                    </SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <div className="text-xs text-gray-500 mt-1">
-                                  Original condition:{" "}
-                                  {selectedReturn.initialCondition}
-                                </div>
-                              </div>
-
-                              <div>
-                                <Label htmlFor="return-notes">
-                                  Return Notes (Optional)
-                                </Label>
-                                <Input
-                                  id="return-notes"
-                                  placeholder="Add specific details about the book's condition upon return..."
-                                  value={returnNotes}
-                                  onChange={(e) =>
-                                    setReturnNotes(e.target.value)
-                                  }
-                                />
-                                <div className="text-xs text-gray-500 mt-1">
-                                  Describe any damage, wear, or condition
-                                  changes
-                                </div>
+                              <div className="text-sm text-muted-foreground">
+                                Copy #{borrow.bookcopy.copyNumber}
                               </div>
                             </div>
                           </div>
-                        )}
-
-                        <DialogFooter>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-muted-foreground" />
+                            {new Date(borrow.dueDate).toLocaleDateString()}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {status.isOverdue ? (
+                            <Badge variant="destructive">
+                              {status.daysOverdue} days overdue
+                            </Badge>
+                          ) : (
+                            <Badge variant="default">Active</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {status.fineAmount > 0 ? (
+                            <div className="flex items-center gap-2">
+                              <DollarSign className="h-4 w-4 text-red-500" />
+                              <span className="text-red-600 font-medium">
+                                ₱{status.fineAmount.toFixed(2)}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">
+                              No fine
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           <Button
-                            onClick={handleProcessReturn}
-                            disabled={isProcessingReturn || !bookCondition}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleSelectBook(borrow)}
                           >
-                            {isProcessingReturn
-                              ? "Processing..."
-                              : "Confirm Return"}
+                            <ArrowRight className="h-4 w-4 mr-2" />
+                            Process
                           </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-
-        {filteredBorrows.length === 0 && (
-          <div className="p-8 text-center">
-            <CheckCircle className="w-12 h-12 mx-auto text-green-500 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">
-              No active borrows found
-            </h3>
-            <p className="text-gray-600">
-              All books have been returned or no matches found.
-            </p>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
           </div>
-        )}
-      </div>
+        </CardContent>
+      </Card>
+
+      {/* Return/Renew Dialog */}
+      <Dialog
+        open={!!selectedReturn}
+        onOpenChange={(open) => !open && setSelectedReturn(null)}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {actionType === "return" ? "Return Book" : "Renew Book"}
+            </DialogTitle>
+            <DialogDescription>
+              {actionType === "return"
+                ? "Process the return of this borrowed book"
+                : "Extend the due date for this borrowed book"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedReturn && (
+            <div className="space-y-6">
+              {/* Book Information */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-sm font-medium">Book Title</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedReturn.book.title}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium">Copy Number</Label>
+                  <p className="text-sm text-muted-foreground">
+                    #{selectedReturn.bookcopy.copyNumber}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium">Borrower</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedReturn.user.firstName}{" "}
+                    {selectedReturn.user.lastName} ({selectedReturn.user.role})
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium">
+                    Current Due Date
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    {new Date(selectedReturn.dueDate).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+
+              {/* Action Type Selection */}
+              <div className="space-y-4">
+                <Label className="text-sm font-medium">Action Type</Label>
+                <div className="flex gap-4">
+                  <Button
+                    variant={actionType === "return" ? "default" : "outline"}
+                    onClick={() => setActionType("return")}
+                    className="flex items-center gap-2"
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    Return Book
+                  </Button>
+                  <Button
+                    variant={actionType === "renew" ? "default" : "outline"}
+                    onClick={() => setActionType("renew")}
+                    disabled={!canRenew}
+                    className="flex items-center gap-2"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Renew Book
+                  </Button>
+                </div>
+                {!canRenew && (
+                  <p className="text-sm text-red-600">
+                    Cannot renew: {renewalReason}
+                  </p>
+                )}
+              </div>
+
+              {/* Return-specific fields */}
+              {actionType === "return" && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="condition">Book Condition</Label>
+                    <Select
+                      value={bookCondition}
+                      onValueChange={setBookCondition}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select condition" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="EXCELLENT">Excellent</SelectItem>
+                        <SelectItem value="GOOD">Good</SelectItem>
+                        <SelectItem value="FAIR">Fair</SelectItem>
+                        <SelectItem value="POOR">Poor</SelectItem>
+                        <SelectItem value="DAMAGED">Damaged</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">Return Notes (Optional)</Label>
+                    <Input
+                      id="notes"
+                      value={returnNotes}
+                      onChange={(e) => setReturnNotes(e.target.value)}
+                      placeholder="Add any notes about the return..."
+                    />
+                  </div>
+
+                  {/* Fine Information */}
+                  {(() => {
+                    const status = getBorrowStatus(selectedReturn);
+                    if (status.isOverdue) {
+                      return (
+                        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                          <div className="flex items-center gap-2 text-red-800">
+                            <AlertTriangle className="h-4 w-4" />
+                            <span className="font-medium">Overdue Fine</span>
+                          </div>
+                          <p className="text-sm text-red-700 mt-1">
+                            This book is {status.daysOverdue} days overdue. Fine
+                            amount: ₱{status.fineAmount.toFixed(2)}
+                          </p>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+                </>
+              )}
+
+              {/* Renewal-specific fields */}
+              {actionType === "renew" && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="renewalNotes">
+                      Renewal Notes (Optional)
+                    </Label>
+                    <Input
+                      id="renewalNotes"
+                      value={renewalNotes}
+                      onChange={(e) => setRenewalNotes(e.target.value)}
+                      placeholder="Add any notes about the renewal..."
+                    />
+                  </div>
+
+                  {/* New Due Date Preview */}
+                  <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <div className="flex items-center gap-2 text-blue-800">
+                      <Clock className="h-4 w-4" />
+                      <span className="font-medium">New Due Date</span>
+                    </div>
+                    <p className="text-sm text-blue-700 mt-1">
+                      {(() => {
+                        const newDueDate = calculateNewDueDate(
+                          selectedReturn.user.role,
+                          selectedReturn.dueDate
+                        );
+                        return `Extended to: ${new Date(
+                          newDueDate
+                        ).toLocaleDateString()}`;
+                      })()}
+                    </p>
+                    <p className="text-xs text-blue-600 mt-1">
+                      {selectedReturn.user.role === "STUDENT"
+                        ? "Students: +3 days extension"
+                        : selectedReturn.user.role === "TEACHER"
+                        ? "Teachers: Extended to end of semester"
+                        : "Default: +14 days extension"}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedReturn(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleProcessReturn}
+              disabled={
+                isProcessingReturn ||
+                (actionType === "return" && !bookCondition)
+              }
+            >
+              {isProcessingReturn ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Processing...
+                </>
+              ) : (
+                <>
+                  {actionType === "return" ? (
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Process Return
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Process Renewal
+                    </>
+                  )}
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useUsers } from "@/hooks/use-users";
 import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "@/components/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,9 +61,47 @@ import {
   QrCode,
   Camera,
   IdCard,
+  Pencil,
+  UserMinus,
+  UserPlus,
+  Check,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { StudentQRCode } from "@/components/ui/student-qr-code";
+
+// Email masking function
+const maskEmail = (email: string): string => {
+  if (!email) return "";
+  const [localPart, domain] = email.split("@");
+  if (!domain) return email;
+
+  if (localPart.length <= 2) {
+    return `${localPart}*****@${domain}`;
+  }
+
+  const firstChar = localPart[0];
+  const lastChar = localPart[localPart.length - 1];
+
+  return `${firstChar}*****${lastChar}@${domain}`;
+};
+
+// User ID masking function
+const maskUserId = (userId: string): string => {
+  if (!userId) return "";
+  if (userId.length <= 8) return userId;
+
+  const firstChars = userId.substring(0, 4);
+  const lastChars = userId.substring(userId.length - 4);
+
+  return `${firstChars}*****${lastChars}`;
+};
+
+// Email validation function
+const validateEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
 
 interface User {
   id: string;
@@ -74,22 +113,16 @@ interface User {
   status: "ACTIVE" | "INACTIVE" | "PENDING";
   dateCreated: string;
   lastLogin?: string;
-  // Student specific
   academicLevelType?: "elementary" | "highschool" | "college";
   gradeLevel?: string;
   course?: string;
-  // Teacher specific
   department?: string;
-  // Librarian specific
   librarianRole?: string;
-  // Registration verification
   studentPhoto?: string;
   idPhoto?: string;
   qrCode?: string;
-  // Deactivation
   deactivationReason?: string;
   deactivationDate?: string;
-  // Borrowing information
   currentBorrows?: number;
   maxBorrows?: number;
   hasOverdue?: boolean;
@@ -106,6 +139,7 @@ const toSentenceCase = (str: string) => {
 };
 
 export function UserManagement({ type }: UserManagementProps) {
+  const { user: currentUser } = useAuth();
   const {
     users: initialUsers,
     pendingUsers: initialPendingUsers,
@@ -113,6 +147,7 @@ export function UserManagement({ type }: UserManagementProps) {
     error,
     refreshUsers,
   } = useUsers(type);
+
   const [users, setUsers] = useState<User[]>([]);
   const [pendingUsers, setPendingUsers] = useState<User[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -123,7 +158,12 @@ export function UserManagement({ type }: UserManagementProps) {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState("active");
   const [archivedUsers, setArchivedUsers] = useState<User[]>([]);
-
+  const [isPhotoZoomOpen, setIsPhotoZoomOpen] = useState(false);
+  const [isQRDialogOpen, setIsQRDialogOpen] = useState(false);
+  const [zoomedPhoto, setZoomedPhoto] = useState<{
+    url: string;
+    type: string;
+  } | null>(null);
   const [archiveDateFilter, setArchiveDateFilter] = useState("");
 
   // Form states
@@ -139,9 +179,17 @@ export function UserManagement({ type }: UserManagementProps) {
     course: "",
     department: "",
     librarianRole: "",
-    studentPhoto: null as File | null,
-    idPhoto: null as File | null,
+    studentPhoto: null as File | string | null,
+    idPhoto: null as File | string | null,
     qrCode: "",
+  });
+
+  // Form validation states
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({
+    firstName: "",
+    lastName: "",
+    email: "",
+    password: "",
   });
 
   const fetchArchivedUsers = useCallback(async () => {
@@ -162,6 +210,57 @@ export function UserManagement({ type }: UserManagementProps) {
     fetchArchivedUsers();
   }, [initialUsers, initialPendingUsers, fetchArchivedUsers]);
 
+  // Ensure current librarian is always visible in the list
+  useEffect(() => {
+    if (
+      type === "librarian" &&
+      currentUser &&
+      currentUser.role === "LIBRARIAN"
+    ) {
+      // Check if current user is in the users list
+      const currentUserInList = users.find(
+        (u) => u.email === currentUser.email
+      );
+      if (!currentUserInList) {
+        console.log("Current librarian not found in users list, adding...");
+        // Add current user to the list if not present
+        setUsers((prev) => {
+          const currentUserData = {
+            id: currentUser.id || "current_user",
+            firstName: currentUser.firstName || "",
+            middleInitial: (currentUser as any).middleInitial || "",
+            lastName: currentUser.lastName || "",
+            email: currentUser.email || "",
+            role: "LIBRARIAN" as const,
+            status: "ACTIVE" as const,
+            dateCreated: new Date().toISOString(),
+            lastLogin:
+              (currentUser as any).lastLogin || new Date().toISOString(),
+            department: (currentUser as any).department || "",
+            librarianRole:
+              (currentUser as any).librarianRole || "Library Staff",
+            currentBorrows: 0,
+            maxBorrows: 20,
+            hasOverdue: false,
+            hasFines: false,
+            fineAmount: 0,
+          };
+          return [currentUserData, ...prev];
+        });
+      }
+    }
+  }, [type, currentUser, users]);
+
+  // Initialize form errors when component mounts
+  useEffect(() => {
+    setFormErrors({
+      firstName: "",
+      lastName: "",
+      email: "",
+      password: "",
+    });
+  }, []);
+
   const getTitle = () => {
     switch (type) {
       case "student":
@@ -180,21 +279,13 @@ export function UserManagement({ type }: UserManagementProps) {
       value = toSentenceCase(value);
     }
     if (field === "middleInitial") {
-      value = value.toUpperCase().slice(0, 1);
+      value = value.toUpperCase();
     }
-
-    // Clear grade level and course when academic level type changes
-    if (field === "academicLevelType") {
-      setFormData((prev) => ({
-        ...prev,
-        [field]: value as "elementary" | "highschool" | "college" | "",
-        gradeLevel: "",
-        course: "",
-      }));
-      return;
-    }
-
     setFormData((prev) => ({ ...prev, [field]: value }));
+    // Clear error when user starts typing
+    if (formErrors[field]) {
+      setFormErrors((prev) => ({ ...prev, [field]: "" }));
+    }
   };
 
   const handleFileChange = (
@@ -221,795 +312,340 @@ export function UserManagement({ type }: UserManagementProps) {
       idPhoto: null,
       qrCode: "",
     });
+    setFormErrors({
+      firstName: "",
+      lastName: "",
+      email: "",
+      password: "",
+    });
   };
 
-  // REQ005: Create new student and teacher accounts
   const handleAdd = async () => {
-    // Validate student-specific fields
-    if (type === "student") {
-      if (!formData.academicLevelType) {
-        toast.error("Please select an academic level type");
-        return;
-      }
+    // Basic validation
+    const errors: Record<string, string> = {};
+    if (!formData.firstName.trim()) errors.firstName = "First name is required";
+    if (!formData.lastName.trim()) errors.lastName = "Last name is required";
+    if (!formData.email.trim()) errors.email = "Email is required";
+    if (!validateEmail(formData.email)) errors.email = "Invalid email format";
+    if (!formData.password.trim()) errors.password = "Password is required";
+    if (formData.password.length < 6)
+      errors.password = "Password must be at least 6 characters";
 
-      if (formData.academicLevelType === "college" && !formData.course) {
-        toast.error("Please select a course for college students");
-        return;
-      }
-
-      if (
-        (formData.academicLevelType === "elementary" ||
-          formData.academicLevelType === "highschool") &&
-        !formData.gradeLevel
-      ) {
-        toast.error("Please select a grade level");
-        return;
-      }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
     }
 
     try {
+      const formDataToSend = new FormData();
+      formDataToSend.append("firstName", formData.firstName);
+      formDataToSend.append("middleInitial", formData.middleInitial);
+      formDataToSend.append("lastName", formData.lastName);
+      formDataToSend.append("email", formData.email);
+      formDataToSend.append("password", formData.password);
+      formDataToSend.append("status", formData.status);
+      formDataToSend.append("role", type.toUpperCase());
+
+      if (type === "student") {
+        formDataToSend.append("academicLevelType", formData.academicLevelType);
+        formDataToSend.append("gradeLevel", formData.gradeLevel);
+        formDataToSend.append("course", formData.course);
+        if (formData.studentPhoto instanceof File) {
+          formDataToSend.append("studentPhoto", formData.studentPhoto);
+        }
+        if (formData.idPhoto instanceof File) {
+          formDataToSend.append("idPhoto", formData.idPhoto);
+        }
+      } else if (type === "teacher") {
+        formDataToSend.append("department", formData.department);
+      } else if (type === "librarian") {
+        formDataToSend.append("librarianRole", formData.librarianRole);
+      }
+
       const response = await fetch("/api/users", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          firstName: formData.firstName,
-          middleInitial: formData.middleInitial,
-          lastName: formData.lastName,
-          email: formData.email,
-          password: formData.password,
-          status: formData.status,
-          academicLevelType: formData.academicLevelType,
-          gradeLevel: formData.gradeLevel,
-          course: formData.course,
-          department: formData.department,
-          librarianRole: formData.librarianRole,
-          role: type.toUpperCase(),
-          // File uploads will be handled separately later
-          studentPhoto: null,
-          idPhoto: null,
-        }),
+        body: formDataToSend,
       });
 
-      if (!response.ok) {
+      if (response.ok) {
+        toast.success(
+          `${
+            type.charAt(0).toUpperCase() + type.slice(1)
+          } account created successfully`
+        );
+        setIsAddDialogOpen(false);
+        resetForm();
+        refreshUsers();
+      } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to create user");
+        toast.error(errorData.error || "Failed to create account");
       }
-
-      const newUser = await response.json();
-
-      // Update local state immediately based on status
-      if (newUser.status === "ACTIVE") {
-        setUsers((prevUsers) => [newUser, ...prevUsers]);
-      } else if (newUser.status === "PENDING") {
-        setPendingUsers((prevPending) => [newUser, ...prevPending]);
-      } else if (newUser.status === "INACTIVE") {
-        setArchivedUsers((prevArchived) => [newUser, ...prevArchived]);
-      }
-
-      setIsAddDialogOpen(false);
-      resetForm();
-      toast.success(
-        `${
-          type.charAt(0).toUpperCase() + type.slice(1)
-        } account created successfully.`
-      );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to create account"
-      );
+      console.error("Error creating user:", error);
+      toast.error("Failed to create account");
     }
   };
 
-  // REQ009: Update existing user information
+  // Handle edit user
   const handleEdit = (user: User) => {
     setSelectedUser(user);
+
+    // Determine the user type from the user's role
+    const userType = user.role.toLowerCase();
+
     setFormData({
-      firstName: user.firstName,
+      firstName: user.firstName || "",
       middleInitial: user.middleInitial || "",
-      lastName: user.lastName,
-      email: user.email,
+      lastName: user.lastName || "",
+      email: user.email || "",
       password: "",
-      status: user.status,
+      status: user.status || "ACTIVE",
       academicLevelType: user.academicLevelType || "",
       gradeLevel: user.gradeLevel || "",
       course: user.course || "",
       department: user.department || "",
       librarianRole: user.librarianRole || "",
-      studentPhoto: null,
-      idPhoto: null,
+      studentPhoto: user.studentPhoto || null,
+      idPhoto: user.idPhoto || null,
       qrCode: user.qrCode || "",
     });
+
+    console.log("Editing user:", user);
+    console.log("Form data set to:", {
+      firstName: user.firstName,
+      middleInitial: user.middleInitial,
+      lastName: user.lastName,
+      email: user.email,
+      status: user.status,
+      academicLevelType: user.academicLevelType,
+      gradeLevel: user.gradeLevel,
+      course: user.course,
+      department: user.department,
+      librarianRole: user.librarianRole,
+      studentPhoto: user.studentPhoto,
+      idPhoto: user.idPhoto,
+    });
+
     setIsEditDialogOpen(true);
   };
 
-  // Handle the actual update submission
+  // Handle update user
   const handleUpdate = async () => {
     if (!selectedUser) return;
 
-    // Validate student-specific fields
-    if (type === "student") {
-      if (!formData.academicLevelType) {
-        toast.error("Please select an academic level type");
-        return;
-      }
+    const errors: Record<string, string> = {};
+    if (!formData.firstName.trim()) errors.firstName = "First name is required";
+    if (!formData.lastName.trim()) errors.lastName = "Last name is required";
+    if (!formData.email.trim()) errors.email = "Email is required";
+    if (!validateEmail(formData.email)) errors.email = "Invalid email format";
 
-      if (formData.academicLevelType === "college" && !formData.course) {
-        toast.error("Please select a course for college students");
-        return;
-      }
-
-      if (
-        (formData.academicLevelType === "elementary" ||
-          formData.academicLevelType === "highschool") &&
-        !formData.gradeLevel
-      ) {
-        toast.error("Please select a grade level");
-        return;
-      }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
     }
 
     try {
+      const formDataToSend = new FormData();
+      formDataToSend.append("firstName", formData.firstName);
+      formDataToSend.append("middleInitial", formData.middleInitial);
+      formDataToSend.append("lastName", formData.lastName);
+      formDataToSend.append("email", formData.email);
+      formDataToSend.append("status", formData.status);
+
+      if (type === "student") {
+        formDataToSend.append("academicLevelType", formData.academicLevelType);
+        formDataToSend.append("gradeLevel", formData.gradeLevel);
+        formDataToSend.append("course", formData.course);
+        if (formData.studentPhoto instanceof File) {
+          formDataToSend.append("studentPhoto", formData.studentPhoto);
+        }
+        if (formData.idPhoto instanceof File) {
+          formDataToSend.append("idPhoto", formData.idPhoto);
+        }
+      } else if (type === "teacher") {
+        formDataToSend.append("department", formData.department);
+      } else if (type === "librarian") {
+        formDataToSend.append("librarianRole", formData.librarianRole);
+      }
+
       const response = await fetch(`/api/users/${selectedUser.id}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
+        body: formDataToSend,
       });
 
-      if (!response.ok) {
+      if (response.ok) {
+        toast.success("User updated successfully");
+        setIsEditDialogOpen(false);
+        resetForm();
+        refreshUsers();
+      } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to update user");
+        toast.error(errorData.error || "Failed to update user");
       }
-
-      const updatedUser = await response.json();
-
-      // Update local state immediately based on new status
-      if (updatedUser.status === "ACTIVE") {
-        // Remove from other lists and add to active users
-        setUsers((prevUsers) => {
-          const filtered = prevUsers.filter((u) => u.id !== selectedUser.id);
-          return [updatedUser, ...filtered];
-        });
-        setPendingUsers((prevPending) =>
-          prevPending.filter((u) => u.id !== selectedUser.id)
-        );
-        setArchivedUsers((prevArchived) =>
-          prevArchived.filter((u) => u.id !== selectedUser.id)
-        );
-      } else if (updatedUser.status === "PENDING") {
-        // Remove from other lists and add to pending users
-        setPendingUsers((prevPending) => {
-          const filtered = prevPending.filter((u) => u.id !== selectedUser.id);
-          return [updatedUser, ...filtered];
-        });
-        setUsers((prevUsers) =>
-          prevUsers.filter((u) => u.id !== selectedUser.id)
-        );
-        setArchivedUsers((prevArchived) =>
-          prevArchived.filter((u) => u.id !== selectedUser.id)
-        );
-      } else if (updatedUser.status === "INACTIVE") {
-        // Remove from other lists and add to archived users
-        setArchivedUsers((prevArchived) => {
-          const filtered = prevArchived.filter((u) => u.id !== selectedUser.id);
-          return [updatedUser, ...filtered];
-        });
-        setUsers((prevUsers) =>
-          prevUsers.filter((u) => u.id !== selectedUser.id)
-        );
-        setPendingUsers((prevPending) =>
-          prevPending.filter((u) => u.id !== selectedUser.id)
-        );
-      }
-
-      setIsEditDialogOpen(false);
-      setSelectedUser(null);
-      resetForm();
-      toast.success("User account updated successfully.");
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to update account"
-      );
+      console.error("Error updating user:", error);
+      toast.error("Failed to update user");
     }
   };
 
-  // REQ006: Approve or reject pending user registrations
+  // Handle approve user (for pending registrations)
   const handleApproveUser = async (user: User) => {
     try {
       const response = await fetch(`/api/users/${user.id}/approve`, {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to approve user");
-      }
-
-      // Update local state immediately
-      const approvedUser = {
-        ...user,
-        status: "ACTIVE" as const,
-      };
-
-      setUsers((prevUsers) => [approvedUser, ...prevUsers]);
-      setPendingUsers((prevPending) =>
-        prevPending.filter((u) => u.id !== user.id)
-      );
-
-      toast.success("User Approved", {
-        description: `${user.firstName} ${user.lastName} has been approved and activated.`,
-      });
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to approve user"
-      );
-    }
-  };
-
-  const openViewDialog = (user: User) => {
-    setSelectedUser(user);
-    setIsViewDialogOpen(true);
-  };
-
-  const openEditDialog = (user: User) => {
-    setSelectedUser(user);
-    setFormData({
-      firstName: user.firstName,
-      middleInitial: user.middleInitial || "",
-      lastName: user.lastName,
-      email: user.email,
-      password: "",
-      status: user.status as "ACTIVE" | "INACTIVE" | "PENDING",
-      academicLevelType: user.academicLevelType || "",
-      gradeLevel: user.gradeLevel || "",
-      course: user.course || "",
-      department: user.department || "",
-      librarianRole: user.librarianRole || "",
-      studentPhoto: null,
-      idPhoto: null,
-      qrCode: user.qrCode || "",
-    });
-    setIsEditDialogOpen(true);
-  };
-
-  const handleActivate = async (user: User) => {
-    try {
-      const response = await fetch(`/api/users/${user.id}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ...user,
-          status: "ACTIVE",
-          deactivationReason: null,
-          deactivationDate: null,
-        }),
       });
 
-      if (!response.ok) {
+      if (response.ok) {
+        toast.success(`${user.firstName} ${user.lastName} has been approved`);
+        refreshUsers();
+      } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to activate user");
+        toast.error(errorData.error || "Failed to approve user");
       }
-
-      // Update local state immediately
-      const reactivatedUser = {
-        ...user,
-        status: "ACTIVE" as const,
-        deactivationReason: undefined,
-        deactivationDate: undefined,
-      };
-
-      setUsers((prevUsers) => [reactivatedUser, ...prevUsers]);
-      setArchivedUsers((prevArchived) =>
-        prevArchived.filter((u) => u.id !== user.id)
-      );
-
-      toast.success("Account Reactivated", {
-        description: `${user.firstName} ${user.lastName}'s account has been successfully reactivated.`,
-      });
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to activate user"
-      );
+      console.error("Error approving user:", error);
+      toast.error("Failed to approve user");
     }
   };
 
+  // Handle reject user (for pending registrations)
   const handleRejectUser = async (user: User) => {
     try {
       const response = await fetch(`/api/users/${user.id}/reject`, {
-        method: "POST",
+        method: "DELETE",
       });
 
-      if (!response.ok) {
+      if (response.ok) {
+        toast.success(`${user.firstName} ${user.lastName} has been rejected`);
+        refreshUsers();
+      } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to reject user");
+        toast.error(errorData.error || "Failed to reject user");
       }
-
-      // Update local state immediately
-      setPendingUsers((prevPending) =>
-        prevPending.filter((u) => u.id !== user.id)
-      );
-
-      toast.success("User Rejected", {
-        description: `${user.firstName} ${user.lastName}'s registration has been rejected.`,
-      });
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to reject user"
-      );
+      console.error("Error rejecting user:", error);
+      toast.error("Failed to reject user");
     }
   };
 
-  // Handle permanent deletion of archived users
+  // Handle activate user (for archived users)
+  const handleActivateUser = async (user: User) => {
+    try {
+      const response = await fetch(`/api/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "ACTIVE" }),
+      });
+
+      if (response.ok) {
+        toast.success(
+          `${user.firstName} ${user.lastName} has been reactivated`
+        );
+        refreshUsers();
+        fetchArchivedUsers();
+      } else {
+        const errorData = await response.json();
+        toast.error(errorData.error || "Failed to activate user");
+      }
+    } catch (error) {
+      console.error("Error activating user:", error);
+      toast.error("Failed to activate user");
+    }
+  };
+
+  // Handle permanent delete user
   const handlePermanentDelete = async (user: User) => {
     try {
       const response = await fetch(`/api/users/${user.id}/permanent-delete`, {
         method: "DELETE",
       });
 
-      if (!response.ok) {
+      if (response.ok) {
+        toast.success(
+          `${user.firstName} ${user.lastName} has been permanently deleted`
+        );
+        refreshUsers();
+        fetchArchivedUsers();
+      } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to permanently delete user");
+        toast.error(errorData.error || "Failed to delete user");
       }
-
-      // Remove from archived users list immediately
-      setArchivedUsers((prevArchived) =>
-        prevArchived.filter((u) => u.id !== user.id)
-      );
-
-      toast.success("Account Permanently Deleted", {
-        description: `${user.firstName} ${user.lastName}'s account has been permanently removed.`,
-      });
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to permanently delete user"
-      );
+      console.error("Error deleting user:", error);
+      toast.error("Failed to delete user");
     }
   };
 
-  // Show loading state
-  if (loading) {
-    return (
-      <div className="p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-            <p className="mt-2 text-gray-600">Loading users...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Handle deactivate user
+  const handleDeactivateUser = async (user: User) => {
+    if (
+      !confirm(
+        "Are you sure you want to deactivate this user? They will be moved to the archive tab where you can reactivate them later."
+      )
+    ) {
+      return;
+    }
 
-  // Show error state
-  if (error) {
-    return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <h3 className="text-red-800 font-medium">Error Loading Users</h3>
-          <p className="text-red-600 mt-1">{error}</p>
-          <div className="mt-4 space-y-2">
-            <p className="text-sm text-red-700">
-              <strong>Possible issues:</strong>
-            </p>
-            <ul className="text-sm text-red-600 list-disc list-inside space-y-1">
-              <li>Database server is not running</li>
-              <li>Database connection string is incorrect</li>
-              <li>Database schema is not migrated</li>
-              <li>Network connectivity issues</li>
-            </ul>
-          </div>
-          <button
-            onClick={refreshUsers}
-            className="mt-4 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+    try {
+      const response = await fetch(`/api/users/${user.id}/deactivate`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          deactivationReason: "Deactivated by librarian",
+        }),
+      });
+
+      if (response.ok) {
+        toast.success("User deactivated and moved to archive");
+        refreshUsers();
+        setIsViewDialogOpen(false);
+      } else {
+        const error = await response.json();
+        toast.error(error.error || "Failed to deactivate user");
+      }
+    } catch (error) {
+      console.error("Error deactivating user:", error);
+      toast.error("Failed to deactivate user");
+    }
+  };
 
   const filteredUsers = users.filter((user) => {
     const matchesSearch =
-      searchTerm === "" ||
-      `${user.firstName} ${user.lastName}`
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
+      user.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.id.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesStatus =
-      statusFilter === "all" || user.status.toLowerCase() === statusFilter;
+      statusFilter === "all" ||
+      (statusFilter === "active" && user.status === "ACTIVE") ||
+      (statusFilter === "inactive" && user.status === "INACTIVE");
 
     return matchesSearch && matchesStatus;
   });
 
-  const filteredPendingUsers = pendingUsers.filter((user) => {
-    const matchesSearch =
-      searchTerm === "" ||
-      `${user.firstName} ${user.lastName}`
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
+  const filteredPendingUsers = pendingUsers.filter(
+    (user) =>
+      user.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.id.toLowerCase().includes(searchTerm.toLowerCase());
-
-    return matchesSearch;
-  });
+      user.id.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const filteredArchivedUsers = archivedUsers.filter((user) => {
     const matchesSearch =
-      searchTerm === "" ||
-      `${user.firstName} ${user.lastName}`
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
+      user.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.id.toLowerCase().includes(searchTerm.toLowerCase());
 
-    return matchesSearch;
+    const matchesDateFilter =
+      !archiveDateFilter || user.deactivationDate?.includes(archiveDateFilter);
+
+    return matchesSearch && matchesDateFilter;
   });
-
-  const renderTypeSpecificFields = () => {
-    if (type === "student") {
-      return (
-        <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label>Academic Level Type</Label>
-            <RadioGroup
-              value={formData.academicLevelType}
-              onValueChange={(value: "elementary" | "highschool" | "college") =>
-                handleInputChange("academicLevelType", value)
-              }
-            >
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="elementary" id="elementary" />
-                <Label htmlFor="elementary">Elementary</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="highschool" id="highschool" />
-                <Label htmlFor="highschool">High School</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="college" id="college" />
-                <Label htmlFor="college">College</Label>
-              </div>
-            </RadioGroup>
-          </div>
-
-          {/* Show Grade Level for Elementary and High School */}
-          {(formData.academicLevelType === "elementary" ||
-            formData.academicLevelType === "highschool") && (
-            <div className="grid gap-2">
-              <Label htmlFor="gradeLevel">Grade Level</Label>
-              <Select
-                value={formData.gradeLevel}
-                onValueChange={(value: string) =>
-                  handleInputChange("gradeLevel", value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select grade level" />
-                </SelectTrigger>
-                <SelectContent>
-                  {formData.academicLevelType === "elementary" ? (
-                    <>
-                      <SelectItem value="Kindergarten">Kindergarten</SelectItem>
-                      <SelectItem value="Grade 1">Grade 1</SelectItem>
-                      <SelectItem value="Grade 2">Grade 2</SelectItem>
-                      <SelectItem value="Grade 3">Grade 3</SelectItem>
-                      <SelectItem value="Grade 4">Grade 4</SelectItem>
-                      <SelectItem value="Grade 5">Grade 5</SelectItem>
-                      <SelectItem value="Grade 6">Grade 6</SelectItem>
-                    </>
-                  ) : (
-                    <>
-                      <SelectItem value="Grade 7">Grade 7</SelectItem>
-                      <SelectItem value="Grade 8">Grade 8</SelectItem>
-                      <SelectItem value="Grade 9">Grade 9</SelectItem>
-                      <SelectItem value="Grade 10">Grade 10</SelectItem>
-                      <SelectItem value="Grade 11">Grade 11</SelectItem>
-                      <SelectItem value="Grade 12">Grade 12</SelectItem>
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {/* Show Course for College */}
-          {formData.academicLevelType === "college" && (
-            <div className="grid gap-2">
-              <Label htmlFor="course">Course</Label>
-              <Select
-                value={formData.course}
-                onValueChange={(value: string) =>
-                  handleInputChange("course", value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select course" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Computer Science">
-                    Computer Science
-                  </SelectItem>
-                  <SelectItem value="Information Technology">
-                    Information Technology
-                  </SelectItem>
-                  <SelectItem value="Business Administration">
-                    Business Administration
-                  </SelectItem>
-                  <SelectItem value="Education">Education</SelectItem>
-                  <SelectItem value="Engineering">Engineering</SelectItem>
-                  <SelectItem value="Nursing">Nursing</SelectItem>
-                  <SelectItem value="Psychology">Psychology</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-        </div>
-      );
-    } else if (type === "teacher") {
-      return (
-        <div className="grid gap-2">
-          <Label htmlFor="department">Department</Label>
-          <Select
-            value={formData.department}
-            onValueChange={(value: string) =>
-              handleInputChange("department", value)
-            }
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select department" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Computer Science">Computer Science</SelectItem>
-              <SelectItem value="Mathematics">Mathematics</SelectItem>
-              <SelectItem value="English">English</SelectItem>
-              <SelectItem value="Science">Science</SelectItem>
-              <SelectItem value="History">History</SelectItem>
-              <SelectItem value="Physical Education">
-                Physical Education
-              </SelectItem>
-              <SelectItem value="Arts">Arts</SelectItem>
-              <SelectItem value="Music">Music</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      );
-    } else if (type === "librarian") {
-      return (
-        <div className="grid gap-2">
-          <Label htmlFor="librarianRole">Librarian Role</Label>
-          <Select
-            value={formData.librarianRole}
-            onValueChange={(value: string) =>
-              handleInputChange("librarianRole", value)
-            }
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select role" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Main Librarian">Main Librarian</SelectItem>
-              <SelectItem value="Assistant Librarian">
-                Assistant Librarian
-              </SelectItem>
-              <SelectItem value="Library Aide">Library Aide</SelectItem>
-              <SelectItem value="Technical Services">
-                Technical Services
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  const renderImageUploadFields = () => {
-    if (type === "student" || type === "teacher") {
-      return (
-        <div className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="studentPhoto">
-              {type === "student" ? "Student" : "Teacher"} Photo
-            </Label>
-            <div className="flex items-center space-x-2">
-              <Input
-                id="studentPhoto"
-                type="file"
-                accept="image/*"
-                onChange={(e) =>
-                  handleFileChange("studentPhoto", e.target.files?.[0] || null)
-                }
-                className="flex-1"
-              />
-              <Upload className="w-4 h-4 text-gray-400" />
-            </div>
-            <p className="text-xs text-gray-500">
-              Upload a clear photo of the {type}
-            </p>
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="idPhoto">School ID Photo</Label>
-            <div className="flex items-center space-x-2">
-              <Input
-                id="idPhoto"
-                type="file"
-                accept="image/*"
-                onChange={(e) =>
-                  handleFileChange("idPhoto", e.target.files?.[0] || null)
-                }
-                className="flex-1"
-              />
-              <ImageIcon className="w-4 h-4 text-gray-400" />
-            </div>
-            <p className="text-xs text-gray-500">
-              Upload a photo of the school ID for verification
-            </p>
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  // Fixed Deactivation Component with proper state management
-  const DeactivateButton = ({ user }: { user: User }) => {
-    const [deactivationReason, setDeactivationReason] = useState("");
-    const [isOpen, setIsOpen] = useState(false);
-
-    const handleDeactivateClick = async () => {
-      if (!deactivationReason.trim()) {
-        toast.error("Please select a reason for deactivation.");
-        return;
-      }
-
-      try {
-        const response = await fetch(`/api/users/${user.id}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            status: "INACTIVE",
-            deactivationReason: deactivationReason,
-            deactivationDate: new Date().toISOString(),
-          }),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || "Failed to deactivate user");
-        }
-
-        // Update local state immediately
-        setUsers((prevUsers) => prevUsers.filter((u) => u.id !== user.id));
-        setArchivedUsers((prevArchived) => [
-          {
-            ...user,
-            status: "INACTIVE",
-            deactivationReason: deactivationReason,
-            deactivationDate: new Date().toISOString(),
-          },
-          ...prevArchived,
-        ]);
-
-        setIsOpen(false);
-        setDeactivationReason("");
-
-        toast.success(
-          `Account Deactivated: ${user.firstName} ${user.lastName}'s account has been successfully deactivated.`
-        );
-      } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : "Failed to deactivate user"
-        );
-      }
-    };
-
-    return (
-      <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-        <AlertDialogTrigger asChild>
-          <Button variant="ghost" size="sm">
-            <UserX className="w-4 h-4" />
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Deactivate Account</AlertDialogTitle>
-            <AlertDialogDescription>
-              Please provide a reason for deactivating {user.firstName}{" "}
-              {user.lastName}'s account.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="reason">Reason for Deactivation</Label>
-            <Select
-              value={deactivationReason}
-              onValueChange={setDeactivationReason}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select reason" />
-              </SelectTrigger>
-              <SelectContent>
-                {type === "student" && (
-                  <>
-                    <SelectItem value="Graduated">Graduated</SelectItem>
-                    <SelectItem value="Transferred">Transferred</SelectItem>
-                    <SelectItem value="Unenrolled">Unenrolled</SelectItem>
-                    <SelectItem value="Academic Probation">
-                      Academic Probation
-                    </SelectItem>
-                    <SelectItem value="Disciplinary Action">
-                      Disciplinary Action
-                    </SelectItem>
-                    <SelectItem value="Suspended">Suspended</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </>
-                )}
-                {type === "teacher" && (
-                  <>
-                    <SelectItem value="Retired">Retired</SelectItem>
-                    <SelectItem value="Contract Ended">
-                      Contract Ended
-                    </SelectItem>
-                    <SelectItem value="Department Transfer">
-                      Department Transfer
-                    </SelectItem>
-                    <SelectItem value="Resigned">Resigned</SelectItem>
-                    <SelectItem value="Disciplinary Action">
-                      Disciplinary Action
-                    </SelectItem>
-                    <SelectItem value="Suspended">Suspended</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </>
-                )}
-                {type === "librarian" && (
-                  <>
-                    <SelectItem value="Retired">Retired</SelectItem>
-                    <SelectItem value="Position Eliminated">
-                      Position Eliminated
-                    </SelectItem>
-                    <SelectItem value="Department Restructuring">
-                      Department Restructuring
-                    </SelectItem>
-                    <SelectItem value="Resigned">Resigned</SelectItem>
-                    <SelectItem value="Disciplinary Action">
-                      Disciplinary Action
-                    </SelectItem>
-                    <SelectItem value="Suspended">Suspended</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </>
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => {
-                setDeactivationReason("");
-                setIsOpen(false);
-              }}
-            >
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeactivateClick}>
-              Deactivate Account
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    );
-  };
 
   return (
     <div className="p-6">
@@ -1022,147 +658,366 @@ export function UserManagement({ type }: UserManagementProps) {
         </div>
 
         {/* REQ005: Create new accounts */}
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={resetForm}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add {type.charAt(0).toUpperCase() + type.slice(1)}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>
-                Add New {type.charAt(0).toUpperCase() + type.slice(1)}
-              </DialogTitle>
-              <DialogDescription>
-                Create a new {type} account with required information and
-                verification.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="grid gap-2">
-                  <Label htmlFor="firstName">First Name</Label>
-                  <Input
-                    id="firstName"
-                    placeholder="First name"
-                    value={formData.firstName}
-                    onChange={(e) =>
-                      handleInputChange("firstName", e.target.value)
-                    }
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="middleInitial">M.I.</Label>
-                  <Input
-                    id="middleInitial"
-                    placeholder="M.I."
-                    value={formData.middleInitial}
-                    onChange={(e) =>
-                      handleInputChange("middleInitial", e.target.value)
-                    }
-                    maxLength={1}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="lastName">Last Name</Label>
-                  <Input
-                    id="lastName"
-                    placeholder="Last name"
-                    value={formData.lastName}
-                    onChange={(e) =>
-                      handleInputChange("lastName", e.target.value)
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="email">Email Address</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="Enter email address"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange("email", e.target.value)}
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="Enter password"
-                  value={formData.password}
-                  onChange={(e) =>
-                    handleInputChange("password", e.target.value)
+        <div className="flex gap-3">
+          {/* My Profile Button for Librarians */}
+          {type === "librarian" &&
+            currentUser &&
+            currentUser.role === "LIBRARIAN" && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  // Find current user in the users list and open edit dialog
+                  const currentUserData = users.find(
+                    (u) => u.email === currentUser.email
+                  );
+                  if (currentUserData) {
+                    handleEdit(currentUserData);
+                  } else {
+                    toast.error("Could not find your profile data");
                   }
-                />
-              </div>
+                }}
+                className="border-blue-600 text-blue-600 hover:bg-blue-50"
+              >
+                <UserCheck className="w-4 h-4 mr-2" />
+                My Profile
+              </Button>
+            )}
 
-              {renderTypeSpecificFields()}
-
-              {/* Photo Requirements Note for Students */}
-              {type === "student" && (
-                <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
-                  <div className="flex items-start space-x-2">
-                    <Camera className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <h4 className="text-sm font-medium text-blue-800 mb-1">
-                        Photo Requirements for Student Accounts
-                      </h4>
-                      <ul className="text-xs text-blue-700 space-y-1">
-                        <li>
-                          • <strong>Student Photo:</strong> Clear, professional
-                          photo of the student
-                        </li>
-                        <li>
-                          • <strong>School ID Photo:</strong> Photo of the
-                          student's school ID card
-                        </li>
-                        <li>
-                          • Both photos are required for account approval by
-                          librarians
-                        </li>
-                        <li>
-                          • Photos will be used for identification during
-                          library transactions
-                        </li>
-                      </ul>
-                    </div>
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={resetForm}>
+                <Plus className="w-4 h-4 mr-2" />
+                Add {type.charAt(0).toUpperCase() + type.slice(1)}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>
+                  Add New {type.charAt(0).toUpperCase() + type.slice(1)}
+                </DialogTitle>
+                <DialogDescription>
+                  Create a new {type} account with required information and
+                  verification.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="grid gap-2">
+                    <Label htmlFor="firstName">First Name *</Label>
+                    <Input
+                      id="firstName"
+                      placeholder="First name"
+                      value={formData.firstName}
+                      onChange={(e) =>
+                        handleInputChange("firstName", e.target.value)
+                      }
+                      className={
+                        formErrors.firstName
+                          ? "border-red-500 focus:border-red-500"
+                          : ""
+                      }
+                    />
+                    {formErrors.firstName && (
+                      <p className="text-sm text-red-600 mt-1">
+                        {formErrors.firstName}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="middleInitial">M.I.</Label>
+                    <Input
+                      id="middleInitial"
+                      placeholder="M.I."
+                      value={formData.middleInitial}
+                      onChange={(e) =>
+                        handleInputChange("middleInitial", e.target.value)
+                      }
+                      maxLength={1}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="lastName">Last Name *</Label>
+                    <Input
+                      id="lastName"
+                      placeholder="Last name"
+                      value={formData.lastName}
+                      onChange={(e) =>
+                        handleInputChange("lastName", e.target.value)
+                      }
+                      className={
+                        formErrors.lastName
+                          ? "border-red-500 focus:border-red-500"
+                          : ""
+                      }
+                    />
+                    {formErrors.lastName && (
+                      <p className="text-sm text-red-600 mt-1">
+                        {formErrors.lastName}
+                      </p>
+                    )}
                   </div>
                 </div>
-              )}
 
-              {renderImageUploadFields()}
+                <div className="grid gap-2">
+                  <Label htmlFor="email">Email Address</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="Enter email address (e.g., user@example.com)"
+                    value={formData.email}
+                    onChange={(e) => handleInputChange("email", e.target.value)}
+                    className={
+                      formErrors.email
+                        ? "border-red-500 focus:border-red-500"
+                        : ""
+                    }
+                  />
+                  {formErrors.email && (
+                    <p className="text-sm text-red-600 mt-1">
+                      {formErrors.email}
+                    </p>
+                  )}
+                </div>
 
-              <div className="grid gap-2">
-                <Label htmlFor="status">Status</Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(value: string) =>
-                    handleInputChange("status", value)
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">Active</SelectItem>
-                    <SelectItem value="PENDING">
-                      Pending Verification
-                    </SelectItem>
-                    <SelectItem value="INACTIVE">Inactive</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="grid gap-2">
+                  <Label htmlFor="password">Password *</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="Enter password (min. 6 characters)"
+                    value={formData.password}
+                    onChange={(e) =>
+                      handleInputChange("password", e.target.value)
+                    }
+                    className={
+                      formErrors.password
+                        ? "border-red-500 focus:border-red-500"
+                        : ""
+                    }
+                  />
+                  {formErrors.password && (
+                    <p className="text-sm text-red-600 mt-1">
+                      {formErrors.password}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="status">Status</Label>
+                  <Select
+                    value={formData.status}
+                    onValueChange={(value) =>
+                      handleInputChange("status", value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ACTIVE">Active</SelectItem>
+                      <SelectItem value="PENDING">
+                        Pending Verification
+                      </SelectItem>
+                      <SelectItem value="INACTIVE">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {type === "student" && (
+                  <>
+                    <div className="grid gap-2">
+                      <Label htmlFor="academicLevelType">Academic Level</Label>
+                      <Select
+                        value={formData.academicLevelType}
+                        onValueChange={(value) =>
+                          handleInputChange("academicLevelType", value)
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select academic level" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="elementary">Elementary</SelectItem>
+                          <SelectItem value="highschool">
+                            High School
+                          </SelectItem>
+                          <SelectItem value="college">College</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {formData.academicLevelType === "elementary" && (
+                      <div className="grid gap-2">
+                        <Label htmlFor="gradeLevel">Grade Level</Label>
+                        <Select
+                          value={formData.gradeLevel}
+                          onValueChange={(value) =>
+                            handleInputChange("gradeLevel", value)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select grade level" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Grade 1">Grade 1</SelectItem>
+                            <SelectItem value="Grade 2">Grade 2</SelectItem>
+                            <SelectItem value="Grade 3">Grade 3</SelectItem>
+                            <SelectItem value="Grade 4">Grade 4</SelectItem>
+                            <SelectItem value="Grade 5">Grade 5</SelectItem>
+                            <SelectItem value="Grade 6">Grade 6</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
+                    {formData.academicLevelType === "highschool" && (
+                      <div className="grid gap-2">
+                        <Label htmlFor="gradeLevel">Grade Level</Label>
+                        <Select
+                          value={formData.gradeLevel}
+                          onValueChange={(value) =>
+                            handleInputChange("gradeLevel", value)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select grade level" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Grade 7">Grade 7</SelectItem>
+                            <SelectItem value="Grade 8">Grade 8</SelectItem>
+                            <SelectItem value="Grade 9">Grade 9</SelectItem>
+                            <SelectItem value="Grade 10">Grade 10</SelectItem>
+                            <SelectItem value="Grade 11">Grade 11</SelectItem>
+                            <SelectItem value="Grade 12">Grade 12</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
+                    {formData.academicLevelType === "college" && (
+                      <div className="grid gap-2">
+                        <Label htmlFor="course">Course</Label>
+                        <Input
+                          id="course"
+                          placeholder="Enter course (e.g., Bachelor of Science in Computer Science)"
+                          value={formData.course}
+                          onChange={(e) =>
+                            handleInputChange("course", e.target.value)
+                          }
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {type === "teacher" && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="department">Department</Label>
+                    <Input
+                      id="department"
+                      placeholder="Enter department (e.g., Mathematics, Science)"
+                      value={formData.department}
+                      onChange={(e) =>
+                        handleInputChange("department", e.target.value)
+                      }
+                    />
+                  </div>
+                )}
+
+                {type === "librarian" && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="librarianRole">Role</Label>
+                    <Select
+                      value={formData.librarianRole}
+                      onValueChange={(value) =>
+                        handleInputChange("librarianRole", value)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select librarian role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Head Librarian">
+                          Head Librarian
+                        </SelectItem>
+                        <SelectItem value="Assistant Librarian">
+                          Assistant Librarian
+                        </SelectItem>
+                        <SelectItem value="Library Staff">
+                          Library Staff
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {/* Photo Upload Section */}
+                {type === "student" && (
+                  <>
+                    <div className="grid gap-2">
+                      <Label>2x2 Photo</Label>
+                      <div className="flex items-center space-x-4">
+                        <Input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] || null;
+                            handleFileChange("studentPhoto", file);
+                          }}
+                          className="flex-1"
+                        />
+                        {formData.studentPhoto && (
+                          <div className="w-16 h-16 border rounded-lg overflow-hidden">
+                            <img
+                              src={
+                                formData.studentPhoto instanceof File
+                                  ? URL.createObjectURL(formData.studentPhoto)
+                                  : formData.studentPhoto
+                              }
+                              alt="2x2 Photo"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-2">
+                      <Label>ID Photo</Label>
+                      <div className="flex items-center space-x-4">
+                        <Input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] || null;
+                            handleFileChange("idPhoto", file);
+                          }}
+                          className="flex-1"
+                        />
+                        {formData.idPhoto && (
+                          <div className="w-16 h-16 border rounded-lg overflow-hidden">
+                            <img
+                              src={
+                                formData.idPhoto instanceof File
+                                  ? URL.createObjectURL(formData.idPhoto)
+                                  : formData.idPhoto
+                              }
+                              alt="ID Photo"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
-            </div>
-            <DialogFooter>
-              <Button onClick={handleAdd}>Create Account</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+              <DialogFooter>
+                <Button onClick={handleAdd}>Create Account</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       {/* Search and Filter */}
@@ -1230,176 +1085,133 @@ export function UserManagement({ type }: UserManagementProps) {
                 </p>
               </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>User ID</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>
-                      {type === "student"
-                        ? "Academic Info"
-                        : type === "teacher"
-                        ? "Department"
-                        : "Role"}
-                    </TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Borrowing</TableHead>
-                    {type === "student" && <TableHead>QR Code</TableHead>}
-                    <TableHead>Date Created</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredUsers.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell className="font-medium">{user.id}</TableCell>
-                      <TableCell>
-                        {user.firstName}{" "}
-                        {user.middleInitial && `${user.middleInitial}.`}{" "}
-                        {user.lastName}
-                      </TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>
-                        {type === "student" && (
-                          <div>
-                            {user.academicLevelType && (
-                              <div className="text-xs text-gray-500 capitalize">
-                                {user.academicLevelType}
-                              </div>
-                            )}
-                            {user.course || user.gradeLevel || "Not specified"}
-                          </div>
-                        )}
-                        {type === "teacher" && user.department}
-                        {type === "librarian" && user.librarianRole}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            user.status === "ACTIVE"
-                              ? "default"
-                              : user.status === "PENDING"
-                              ? "secondary"
-                              : "destructive"
-                          }
-                        >
-                          {user.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <div className="text-sm">
-                            <span className="font-medium">
-                              {user.currentBorrows || 0}
-                            </span>
-                            <span className="text-gray-500">
-                              /{user.maxBorrows || 0}
-                            </span>
-                          </div>
-                          {(user.hasOverdue || user.hasFines) && (
-                            <div className="flex flex-wrap gap-1">
-                              {user.hasOverdue && (
-                                <Badge
-                                  variant="destructive"
-                                  className="text-xs"
-                                >
-                                  Overdue
-                                </Badge>
-                              )}
-                              {user.hasFines && (
-                                <Badge
-                                  variant="destructive"
-                                  className="text-xs"
-                                >
-                                  Fines: ₱{(user.fineAmount || 0).toFixed(2)}
-                                </Badge>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-32">ID</TableHead>
+                      <TableHead className="w-40">Name</TableHead>
+                      <TableHead className="w-48">Email</TableHead>
+                      <TableHead className="w-32">
+                        {type === "student"
+                          ? "Academic"
+                          : type === "teacher"
+                          ? "Department"
+                          : "Role"}
+                      </TableHead>
+                      <TableHead className="w-20">Status</TableHead>
+                      <TableHead className="w-24">Borrows</TableHead>
                       {type === "student" && (
-                        <TableCell>
-                          <StudentQRCode
-                            studentId={user.id}
-                            firstName={user.firstName}
-                            lastName={user.lastName}
-                            email={user.email}
-                            academicLevelType={user.academicLevelType}
-                            gradeLevel={user.gradeLevel}
-                            course={user.course}
-                            size={50}
-                            showActions={false}
-                          />
-                        </TableCell>
+                        <TableHead className="w-20">QR</TableHead>
                       )}
-                      <TableCell>{user.dateCreated}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center space-x-2">
-                          {/* REQ008: View user account information */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openViewDialog(user)}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Button>
-
-                          {/* REQ009: Update existing user information */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditDialog(user)}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-
-                          {/* REQ010 & REQ011: Deactivate/Reactivate user accounts */}
-                          {user.status === "ACTIVE" ? (
-                            <DeactivateButton user={user} />
-                          ) : user.status === "INACTIVE" ? (
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="sm">
-                                  <UserCheck className="w-4 h-4" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>
-                                    Reactivate Account
-                                  </AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Are you sure you want to reactivate{" "}
-                                    {user.firstName} {user.lastName}'s account?
-                                    This will restore full access to the system.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    onClick={() => {
-                                      handleActivate(user);
-                                    }}
-                                  >
-                                    Reactivate Account
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          ) : null}
-                        </div>
-                      </TableCell>
+                      <TableHead className="w-28">Created</TableHead>
+                      <TableHead className="w-32">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredUsers.map((user) => (
+                      <TableRow key={user.id}>
+                        <TableCell className="font-mono text-sm">
+                          {maskUserId(user.id)}
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <div className="font-medium">
+                              {user.firstName} {user.middleInitial}{" "}
+                              {user.lastName}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>{maskEmail(user.email)}</TableCell>
+                        <TableCell>
+                          {type === "student"
+                            ? user.academicLevelType
+                              ? `${toSentenceCase(user.academicLevelType)} - ${
+                                  user.gradeLevel || user.course
+                                }`
+                              : "N/A"
+                            : type === "teacher"
+                            ? user.department || "N/A"
+                            : user.librarianRole || "N/A"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              user.status === "ACTIVE"
+                                ? "default"
+                                : user.status === "PENDING"
+                                ? "secondary"
+                                : "destructive"
+                            }
+                          >
+                            {user.status === "ACTIVE"
+                              ? "Active"
+                              : user.status === "PENDING"
+                              ? "Pending"
+                              : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="text-center">
+                            <div className="font-medium">
+                              {user.currentBorrows || 0}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              / {user.maxBorrows || 0}
+                            </div>
+                          </div>
+                        </TableCell>
+                        {type === "student" && (
+                          <TableCell>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setIsQRDialogOpen(true);
+                              }}
+                            >
+                              <QrCode className="w-4 h-4" />
+                            </Button>
+                          </TableCell>
+                        )}
+                        <TableCell className="text-sm text-gray-500">
+                          {new Date(user.dateCreated).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setIsViewDialogOpen(true);
+                              }}
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setIsEditDialogOpen(true);
+                              }}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </div>
         </TabsContent>
 
-        {/* Pending Registrations Tab - REQ006 */}
+        {/* Pending Registrations Tab */}
         <TabsContent value="pending">
           <div className="bg-white rounded-lg shadow">
             {filteredPendingUsers.length === 0 ? (
@@ -1417,170 +1229,98 @@ export function UserManagement({ type }: UserManagementProps) {
                 </p>
               </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>User ID</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>
-                      {type === "student"
-                        ? "Academic Info"
-                        : type === "teacher"
-                        ? "Department"
-                        : "Role"}
-                    </TableHead>
-                    <TableHead>Registration Date</TableHead>
-                    {type === "student" && <TableHead>QR Code</TableHead>}
-                    <TableHead>Verification</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredPendingUsers.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell className="font-medium">{user.id}</TableCell>
-                      <TableCell>
-                        {user.firstName}{" "}
-                        {user.middleInitial && `${user.middleInitial}.`}{" "}
-                        {user.lastName}
-                      </TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>
-                        {type === "student" && (
-                          <div>
-                            {user.academicLevelType && (
-                              <div className="text-xs text-gray-500 capitalize">
-                                {user.academicLevelType}
-                              </div>
-                            )}
-                            {user.course || user.gradeLevel || "Not specified"}
-                          </div>
-                        )}
-                        {type === "teacher" && user.department}
-                        {type === "librarian" && user.librarianRole}
-                      </TableCell>
-                      <TableCell>{user.dateCreated}</TableCell>
-                      {type === "student" && (
-                        <TableCell>
-                          <StudentQRCode
-                            studentId={user.id}
-                            firstName={user.firstName}
-                            lastName={user.lastName}
-                            email={user.email}
-                            academicLevelType={user.academicLevelType}
-                            gradeLevel={user.gradeLevel}
-                            course={user.course}
-                            size={50}
-                            showActions={false}
-                          />
-                        </TableCell>
-                      )}
-                      <TableCell>
-                        <div className="flex space-x-1">
-                          {user.studentPhoto && (
-                            <Badge variant="outline">Photo</Badge>
-                          )}
-                          {user.idPhoto && <Badge variant="outline">ID</Badge>}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center space-x-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openViewDialog(user)}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Button>
-
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="sm">
-                                <CheckCircle className="w-4 h-4 text-green-600" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                  Approve Registration
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to approve this
-                                  registration? The user will be activated and
-                                  can access the system.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleApproveUser(user)}
-                                >
-                                  Approve Registration
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="sm">
-                                <XCircle className="w-4 h-4 text-red-600" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                  Reject Registration
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to reject this
-                                  registration? This action cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleRejectUser(user)}
-                                >
-                                  Reject Registration
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </TableCell>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-32">ID</TableHead>
+                      <TableHead className="w-40">Name</TableHead>
+                      <TableHead className="w-48">Email</TableHead>
+                      <TableHead className="w-32">
+                        {type === "student"
+                          ? "Academic"
+                          : type === "teacher"
+                          ? "Department"
+                          : "Role"}
+                      </TableHead>
+                      <TableHead className="w-28">Created</TableHead>
+                      <TableHead className="w-32">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPendingUsers.map((user) => (
+                      <TableRow key={user.id}>
+                        <TableCell className="font-mono text-sm">
+                          {maskUserId(user.id)}
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <div className="font-medium">
+                              {user.firstName} {user.middleInitial}{" "}
+                              {user.lastName}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>{maskEmail(user.email)}</TableCell>
+                        <TableCell>
+                          {type === "student"
+                            ? user.academicLevelType
+                              ? `${toSentenceCase(user.academicLevelType)} - ${
+                                  user.gradeLevel || user.course
+                                }`
+                              : "N/A"
+                            : type === "teacher"
+                            ? user.department || "N/A"
+                            : user.librarianRole || "N/A"}
+                        </TableCell>
+                        <TableCell className="text-sm text-gray-500">
+                          {new Date(user.dateCreated).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setIsViewDialogOpen(true);
+                              }}
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setIsEditDialogOpen(true);
+                              }}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </div>
         </TabsContent>
 
-        {/* Archive Tab - Deactivated/Removed Accounts */}
+        {/* Archive Tab */}
         <TabsContent value="archive">
           <div className="bg-white rounded-lg shadow">
-            <div className="p-4 border-b">
-              <div className="flex justify-between items-center">
-                <h3 className="text-lg font-semibold">
-                  Archived Accounts ({filteredArchivedUsers.length})
-                </h3>
-                <div className="flex items-center space-x-2">
-                  <Input
-                    type="date"
-                    value={archiveDateFilter}
-                    onChange={(e) => setArchiveDateFilter(e.target.value)}
-                    placeholder="Filter by date"
-                    className="w-40"
-                  />
-                  <Button
-                    variant="outline"
-                    onClick={() => setArchiveDateFilter("")}
-                  >
-                    Clear Filter
-                  </Button>
-                </div>
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex items-center space-x-4">
+                <Input
+                  type="date"
+                  placeholder="Filter by deactivation date"
+                  value={archiveDateFilter}
+                  onChange={(e) => setArchiveDateFilter(e.target.value)}
+                  className="w-48"
+                />
               </div>
             </div>
             {filteredArchivedUsers.length === 0 ? (
@@ -1589,200 +1329,131 @@ export function UserManagement({ type }: UserManagementProps) {
                   <Trash2 className="w-16 h-16 mx-auto" />
                 </div>
                 <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  No Archived Accounts
+                  No Archived Users
                 </h3>
                 <p className="text-gray-500">
                   {searchTerm || archiveDateFilter
-                    ? "Try adjusting your search or date filter criteria."
+                    ? "Try adjusting your search or filter criteria."
                     : `No archived ${type} accounts found.`}
                 </p>
               </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>User ID</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>
-                      {type === "student"
-                        ? "Academic Info"
-                        : type === "teacher"
-                        ? "Department"
-                        : "Role"}
-                    </TableHead>
-                    <TableHead>Deactivation Reason</TableHead>
-                    <TableHead>Deactivation Date</TableHead>
-                    {type === "student" && <TableHead>QR Code</TableHead>}
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredArchivedUsers
-                    .filter((user) => {
-                      if (!archiveDateFilter) return true;
-                      if (!user.deactivationDate) return false;
-                      const userDate = new Date(user.deactivationDate)
-                        .toISOString()
-                        .split("T")[0];
-                      return userDate === archiveDateFilter;
-                    })
-                    .map((user) => (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-32">ID</TableHead>
+                      <TableHead className="w-40">Name</TableHead>
+                      <TableHead className="w-48">Email</TableHead>
+                      <TableHead className="w-32">
+                        {type === "student"
+                          ? "Academic"
+                          : type === "teacher"
+                          ? "Department"
+                          : "Role"}
+                      </TableHead>
+                      <TableHead className="w-32">Deactivated</TableHead>
+                      <TableHead className="w-40">Reason</TableHead>
+                      <TableHead className="w-32">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredArchivedUsers.map((user) => (
                       <TableRow key={user.id}>
-                        <TableCell className="font-medium">{user.id}</TableCell>
-                        <TableCell>
-                          {user.firstName}{" "}
-                          {user.middleInitial && `${user.middleInitial}.`}{" "}
-                          {user.lastName}
+                        <TableCell className="font-mono text-sm">
+                          {maskUserId(user.id)}
                         </TableCell>
-                        <TableCell>{user.email}</TableCell>
                         <TableCell>
-                          {type === "student" && (
-                            <div>
-                              {user.academicLevelType && (
-                                <div className="text-xs text-gray-500 capitalize">
-                                  {user.academicLevelType}
-                                </div>
-                              )}
-                              {user.course ||
-                                user.gradeLevel ||
-                                "Not specified"}
+                          <div>
+                            <div className="font-medium">
+                              {user.firstName} {user.middleInitial}{" "}
+                              {user.lastName}
                             </div>
-                          )}
-                          {type === "teacher" && user.department}
-                          {type === "librarian" && user.librarianRole}
+                          </div>
                         </TableCell>
+                        <TableCell>{maskEmail(user.email)}</TableCell>
                         <TableCell>
-                          <Badge variant="secondary">
-                            {user.deactivationReason || "N/A"}
-                          </Badge>
+                          {type === "student"
+                            ? user.academicLevelType
+                              ? `${toSentenceCase(user.academicLevelType)} - ${
+                                  user.gradeLevel || user.course
+                                }`
+                              : "N/A"
+                            : type === "teacher"
+                            ? user.department || "N/A"
+                            : user.librarianRole || "N/A"}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="text-sm text-gray-500">
                           {user.deactivationDate
                             ? new Date(
                                 user.deactivationDate
                               ).toLocaleDateString()
                             : "N/A"}
                         </TableCell>
-                        {type === "student" && (
-                          <TableCell>
-                            <StudentQRCode
-                              studentId={user.id}
-                              firstName={user.firstName}
-                              lastName={user.lastName}
-                              email={user.email}
-                              academicLevelType={user.academicLevelType}
-                              gradeLevel={user.gradeLevel}
-                              course={user.course}
-                              size={50}
-                              showActions={false}
-                            />
-                          </TableCell>
-                        )}
+                        <TableCell className="text-sm text-gray-500">
+                          {user.deactivationReason || "N/A"}
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center space-x-2">
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              onClick={() => openViewDialog(user)}
+                              onClick={() => {
+                                setSelectedUser(user);
+                                setIsViewDialogOpen(true);
+                              }}
                             >
                               <Eye className="w-4 h-4" />
                             </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="sm">
-                                  <UserCheck className="w-4 h-4 text-green-600" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>
-                                    Restore Account
-                                  </AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Are you sure you want to restore{" "}
-                                    {user.firstName} {user.lastName}'s account?
-                                    This will reactivate their access to the
-                                    system.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    onClick={() => handleActivate(user)}
-                                  >
-                                    Restore Account
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="sm">
-                                  <Trash2 className="w-4 h-4 text-red-600" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>
-                                    Permanently Delete
-                                  </AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Are you sure you want to permanently delete{" "}
-                                    {user.firstName} {user.lastName}'s account?
-                                    This action cannot be undone and will remove
-                                    all associated data.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    onClick={() => handlePermanentDelete(user)}
-                                    className="bg-red-600 hover:bg-red-700"
-                                  >
-                                    Permanently Delete
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
                           </div>
                         </TableCell>
                       </TableRow>
                     ))}
-                </TableBody>
-              </Table>
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </div>
         </TabsContent>
       </Tabs>
 
-      {/* Edit Dialog - REQ009 */}
+      {/* Edit Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              Edit {type.charAt(0).toUpperCase() + type.slice(1)} Account
+              Edit {type.charAt(0).toUpperCase() + type.slice(1)}
             </DialogTitle>
-            <DialogDescription>Update account information.</DialogDescription>
+            <DialogDescription>
+              Update {type} account information.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-3 gap-2">
               <div className="grid gap-2">
-                <Label htmlFor="firstName">First Name</Label>
+                <Label htmlFor="editFirstName">First Name *</Label>
                 <Input
-                  id="firstName"
-                  placeholder="First name"
+                  id="editFirstName"
                   value={formData.firstName}
                   onChange={(e) =>
                     handleInputChange("firstName", e.target.value)
                   }
+                  className={
+                    formErrors.firstName
+                      ? "border-red-500 focus:border-red-500"
+                      : ""
+                  }
                 />
+                {formErrors.firstName && (
+                  <p className="text-sm text-red-600 mt-1">
+                    {formErrors.firstName}
+                  </p>
+                )}
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="middleInitial">M.I.</Label>
+                <Label htmlFor="editMiddleInitial">M.I.</Label>
                 <Input
-                  id="middleInitial"
-                  placeholder="M.I."
+                  id="editMiddleInitial"
                   value={formData.middleInitial}
                   onChange={(e) =>
                     handleInputChange("middleInitial", e.target.value)
@@ -1791,38 +1462,48 @@ export function UserManagement({ type }: UserManagementProps) {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="lastName">Last Name</Label>
+                <Label htmlFor="editLastName">Last Name *</Label>
                 <Input
-                  id="lastName"
-                  placeholder="Last name"
+                  id="editLastName"
                   value={formData.lastName}
                   onChange={(e) =>
                     handleInputChange("lastName", e.target.value)
                   }
+                  className={
+                    formErrors.lastName
+                      ? "border-red-500 focus:border-red-500"
+                      : ""
+                  }
                 />
+                {formErrors.lastName && (
+                  <p className="text-sm text-red-600 mt-1">
+                    {formErrors.lastName}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="email">Email Address</Label>
+              <Label htmlFor="editEmail">Email Address *</Label>
               <Input
-                id="email"
+                id="editEmail"
                 type="email"
-                placeholder="Enter email address"
                 value={formData.email}
                 onChange={(e) => handleInputChange("email", e.target.value)}
+                className={
+                  formErrors.email ? "border-red-500 focus:border-red-500" : ""
+                }
               />
+              {formErrors.email && (
+                <p className="text-sm text-red-600 mt-1">{formErrors.email}</p>
+              )}
             </div>
 
-            {renderTypeSpecificFields()}
-
             <div className="grid gap-2">
-              <Label htmlFor="status">Status</Label>
+              <Label htmlFor="editStatus">Status</Label>
               <Select
                 value={formData.status}
-                onValueChange={(value: string) =>
-                  handleInputChange("status", value)
-                }
+                onValueChange={(value) => handleInputChange("status", value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select status" />
@@ -1834,6 +1515,94 @@ export function UserManagement({ type }: UserManagementProps) {
                 </SelectContent>
               </Select>
             </div>
+
+            {type === "student" && (
+              <>
+                <div className="grid gap-2">
+                  <Label>Academic Level</Label>
+                  <Select
+                    value={formData.academicLevelType}
+                    onValueChange={(value) =>
+                      handleInputChange("academicLevelType", value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select academic level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="elementary">Elementary</SelectItem>
+                      <SelectItem value="highschool">High School</SelectItem>
+                      <SelectItem value="college">College</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {formData.academicLevelType === "college" && (
+                  <div className="grid gap-2">
+                    <Label>Course</Label>
+                    <Input
+                      value={formData.course}
+                      onChange={(e) =>
+                        handleInputChange("course", e.target.value)
+                      }
+                      placeholder="Enter course"
+                    />
+                  </div>
+                )}
+
+                {(formData.academicLevelType === "elementary" ||
+                  formData.academicLevelType === "highschool") && (
+                  <div className="grid gap-2">
+                    <Label>Grade Level</Label>
+                    <Input
+                      value={formData.gradeLevel}
+                      onChange={(e) =>
+                        handleInputChange("gradeLevel", e.target.value)
+                      }
+                      placeholder="Enter grade level"
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            {type === "teacher" && (
+              <div className="grid gap-2">
+                <Label>Department</Label>
+                <Input
+                  value={formData.department}
+                  onChange={(e) =>
+                    handleInputChange("department", e.target.value)
+                  }
+                  placeholder="Enter department"
+                />
+              </div>
+            )}
+
+            {type === "librarian" && (
+              <div className="grid gap-2">
+                <Label>Role</Label>
+                <Select
+                  value={formData.librarianRole}
+                  onValueChange={(value) =>
+                    handleInputChange("librarianRole", value)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Head Librarian">
+                      Head Librarian
+                    </SelectItem>
+                    <SelectItem value="Assistant Librarian">
+                      Assistant Librarian
+                    </SelectItem>
+                    <SelectItem value="Library Staff">Library Staff</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button onClick={handleUpdate}>Update Account</Button>
@@ -1841,48 +1610,62 @@ export function UserManagement({ type }: UserManagementProps) {
         </DialogContent>
       </Dialog>
 
-      {/* View Dialog - REQ008 */}
+      {/* View Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto p-0">
-          <DialogHeader className="p-6 pb-4 border-b border-gray-200">
+          <DialogHeader className="p-6 pb-0">
             <DialogTitle className="flex items-center justify-between">
-              <span className="text-xl font-semibold text-gray-900">
-                Student Profile
-              </span>
+              <div>
+                <span className="text-2xl font-bold text-gray-900">
+                  {selectedUser?.firstName} {selectedUser?.lastName}
+                </span>
+                <p className="text-sm text-gray-500 mt-1">
+                  Complete {selectedUser?.role?.toLowerCase()} profile
+                  information and account status
+                </p>
+              </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setIsViewDialogOpen(false)}
-                className="ml-2"
               >
                 Close
               </Button>
             </DialogTitle>
-            <DialogDescription className="text-gray-600 mt-2">
-              Complete student profile information and account status
-            </DialogDescription>
           </DialogHeader>
+
           {selectedUser && (
             <div className="p-6">
-              {/* Profile Header Section */}
-              <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-                <div className="flex items-start space-x-8">
-                  {/* Profile Photo - Large and Prominent */}
-                  <div className="flex-shrink-0">
-                    <div className="relative">
-                      {selectedUser.studentPhoto ? (
-                        <img
-                          src={selectedUser.studentPhoto}
-                          alt="Student Photo"
-                          className="w-36 h-44 object-cover rounded-lg border border-gray-300"
-                        />
-                      ) : (
-                        <div className="w-36 h-44 bg-gray-100 rounded-lg border border-gray-300 flex items-center justify-center">
-                          <Camera className="w-16 h-16 text-gray-400" />
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 space-y-6">
+                  {/* Main Profile Section */}
+                  <div className="bg-white rounded-lg p-6 border">
+                    <div className="flex items-start space-x-6">
+                      {/* 2x2 Photo - Left Side (where black arrow points) */}
+                      <div className="relative">
+                        <div className="w-32 h-32 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
+                          {selectedUser.studentPhoto ? (
+                            <img
+                              src={selectedUser.studentPhoto}
+                              alt="2x2 Photo"
+                              className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-80"
+                              onClick={() => {
+                                setZoomedPhoto({
+                                  url: selectedUser.studentPhoto!,
+                                  type: "2x2 Photo",
+                                });
+                                setIsPhotoZoomOpen(true);
+                              }}
+                            />
+                          ) : (
+                            <div className="text-center">
+                              <div className="text-4xl text-gray-400 mb-2">
+                                📷
+                              </div>
+                              <p className="text-sm text-gray-500">No photo</p>
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {/* Status Badge Overlay */}
-                      <div className="absolute -bottom-2 -right-2">
                         <Badge
                           variant={
                             selectedUser.status === "ACTIVE"
@@ -1891,297 +1674,478 @@ export function UserManagement({ type }: UserManagementProps) {
                               ? "secondary"
                               : "destructive"
                           }
-                          className="text-xs px-2 py-1"
+                          className="absolute bottom-2 left-2"
                         >
                           {selectedUser.status}
                         </Badge>
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Profile Header Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="mb-6">
-                      <h1 className="text-3xl font-semibold text-gray-900 mb-4">
-                        {selectedUser.firstName}{" "}
-                        {selectedUser.middleInitial &&
-                          `${selectedUser.middleInitial}.`}{" "}
-                        {selectedUser.lastName}
-                      </h1>
-                      <div className="space-y-3">
-                        <div className="flex items-center">
-                          <span className="text-sm font-medium text-gray-700 w-20">Student ID:</span>
-                          <span className="ml-3 font-mono bg-gray-50 px-3 py-2 rounded border text-sm">{selectedUser.id}</span>
+                      {/* User Name and Details */}
+                      <div className="flex-1">
+                        <h2 className="text-3xl font-bold text-gray-900 mb-4">
+                          {selectedUser.firstName} {selectedUser.lastName}
+                        </h2>
+
+                        <div className="grid grid-cols-2 gap-4 mb-4">
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">
+                              Student ID:
+                            </p>
+                            <p className="text-sm text-gray-900 bg-gray-100 px-3 py-1 rounded">
+                              {selectedUser.id}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">
+                              Email:
+                            </p>
+                            <p className="text-sm text-gray-900 bg-gray-100 px-3 py-1 rounded">
+                              {selectedUser.email}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex items-center">
-                          <span className="text-sm font-medium text-gray-700 w-20">Email:</span>
-                          <span className="ml-3 font-mono bg-gray-50 px-3 py-2 rounded border text-sm">{selectedUser.email}</span>
+
+                        <div className="flex space-x-2">
+                          <Badge variant="outline" className="text-sm">
+                            {selectedUser.academicLevelType
+                              ? toSentenceCase(selectedUser.academicLevelType)
+                              : "N/A"}
+                          </Badge>
+                          {selectedUser.course && (
+                            <Badge variant="outline" className="text-sm">
+                              {selectedUser.course}
+                            </Badge>
+                          )}
                         </div>
                       </div>
-                    </div>
 
-                    {/* Academic Info */}
-                    <div className="flex flex-wrap gap-3">
-                      {selectedUser.academicLevelType && (
-                        <span className="inline-flex items-center px-3 py-2 rounded-md text-sm font-medium bg-gray-100 text-gray-800 border border-gray-200">
-                          {selectedUser.academicLevelType.charAt(0).toUpperCase() + selectedUser.academicLevelType.slice(1)}
-                        </span>
-                      )}
-                      {selectedUser.gradeLevel && (
-                        <span className="inline-flex items-center px-3 py-2 rounded-md text-sm font-medium bg-gray-100 text-gray-800 border border-gray-200">
-                          {selectedUser.gradeLevel}
-                        </span>
-                      )}
-                      {selectedUser.course && (
-                        <span className="inline-flex items-center px-3 py-2 rounded-md text-sm font-medium bg-gray-100 text-gray-800 border border-gray-200">
-                          {selectedUser.course}
-                        </span>
+                      {/* QR Code - Right Side (where red arrow points) */}
+                      {type === "student" && (
+                        <div className="flex-shrink-0">
+                          <StudentQRCode
+                            studentId={selectedUser.id}
+                            firstName={selectedUser.firstName}
+                            lastName={selectedUser.lastName}
+                            email={selectedUser.email}
+                            academicLevelType={selectedUser.academicLevelType}
+                            gradeLevel={selectedUser.gradeLevel}
+                            course={selectedUser.course}
+                            size={120}
+                            showActions={false}
+                          />
+                        </div>
                       )}
                     </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Profile Content Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Left Column - Main Information */}
-                <div className="lg:col-span-2 space-y-6">
                   {/* Academic Information */}
-                  <div className="bg-white p-6 rounded-lg border border-gray-200">
-                    <h3 className="text-lg font-semibold mb-4 text-gray-900 border-b border-gray-200 pb-3">
-                      Academic Information
-                    </h3>
-                    <div className="grid grid-cols-2 gap-6">
-                      <div>
-                        <Label className="text-sm font-medium text-gray-700 mb-2 block">Academic Level</Label>
-                        <div className="text-sm bg-gray-50 p-3 rounded border">
-                          {selectedUser.academicLevelType
-                            ? selectedUser.academicLevelType
-                                .charAt(0)
-                                .toUpperCase() +
-                              selectedUser.academicLevelType.slice(1)
-                            : "Not specified"}
+                  {type === "student" && (
+                    <div className="bg-white rounded-lg p-6 border">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                        Academic Information
+                      </h3>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">
+                            Academic Level
+                          </p>
+                          <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
+                            {selectedUser.academicLevelType
+                              ? toSentenceCase(selectedUser.academicLevelType)
+                              : "N/A"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">
+                            Course
+                          </p>
+                          <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
+                            {selectedUser.course ||
+                              selectedUser.gradeLevel ||
+                              "N/A"}
+                          </p>
                         </div>
                       </div>
-                      {selectedUser.academicLevelType === "college" ? (
-                        <div>
-                          <Label className="text-sm font-medium text-gray-700 mb-2 block">
-                            Course
-                          </Label>
-                          <div className="text-sm bg-gray-50 p-3 rounded border">
-                            {selectedUser.course || "Not specified"}
-                          </div>
-                        </div>
-                      ) : (
-                        <div>
-                          <Label className="text-sm font-medium text-gray-700 mb-2 block">
-                            Grade Level
-                          </Label>
-                          <div className="text-sm bg-gray-50 p-3 rounded border">
-                            {selectedUser.gradeLevel || "Not specified"}
-                          </div>
-                        </div>
-                      )}
                     </div>
-                  </div>
+                  )}
 
-                  {/* Borrowing Information */}
-                  <div className="bg-white p-6 rounded-lg border border-gray-200">
-                    <h3 className="text-lg font-semibold mb-4 text-gray-900 border-b border-gray-200 pb-3">
+                  {/* Library Status */}
+                  <div className="bg-white rounded-lg p-6 border">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
                       Library Status
                     </h3>
-                    <div className="grid grid-cols-2 gap-6">
+                    <div className="grid grid-cols-2 gap-4 mb-4">
                       <div>
-                        <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        <p className="text-sm font-medium text-gray-500">
                           Current Borrows
-                        </Label>
-                        <div className="text-3xl font-semibold text-gray-900">
+                        </p>
+                        <p className="text-4xl font-bold text-gray-900">
                           {selectedUser.currentBorrows || 0}
-                          <span className="text-sm font-normal text-gray-500 ml-2">
-                            / {selectedUser.maxBorrows || 0}
+                          <span className="text-lg text-gray-500">
+                            / {selectedUser.maxBorrows || 3}
                           </span>
-                        </div>
+                        </p>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-gray-700 mb-2 block">Status</Label>
-                        <div className="space-y-2">
-                          {selectedUser.hasOverdue && (
-                            <Badge variant="destructive" className="text-xs">
-                              Has Overdue Books
-                            </Badge>
-                          )}
-                          {selectedUser.hasFines && (
-                            <Badge variant="destructive" className="text-xs">
-                              Unpaid Fines: ₱
-                              {(selectedUser.fineAmount || 0).toFixed(2)}
-                            </Badge>
-                          )}
-                          {!selectedUser.hasOverdue &&
-                            !selectedUser.hasFines && (
-                              <Badge variant="default" className="text-xs">
-                                Good Standing
-                              </Badge>
-                            )}
-                        </div>
+                        <p className="text-sm font-medium text-gray-500">
+                          Status
+                        </p>
+                        <Badge
+                          variant={
+                            selectedUser.hasOverdue || selectedUser.hasFines
+                              ? "destructive"
+                              : "default"
+                          }
+                          className="text-sm"
+                        >
+                          {selectedUser.hasOverdue || selectedUser.hasFines
+                            ? "Issues Present"
+                            : "Good Standing"}
+                        </Badge>
                       </div>
                     </div>
-                    <div className="mt-6 p-4 bg-gray-50 rounded border">
-                      <p className="text-sm text-gray-700">
-                        <strong>Borrowing Limits:</strong>{" "}
-                        {selectedUser.role === "STUDENT" &&
-                          "Students can borrow up to 3 books for 3 days"}
+                    <div className="bg-blue-50 p-3 rounded-lg">
+                      <p className="text-sm text-blue-700">
+                        <strong>Borrowing Limits:</strong> Students can borrow
+                        up to 3 books for 3 days
                       </p>
                     </div>
                   </div>
 
                   {/* Account Timeline */}
-                  <div className="bg-white p-6 rounded-lg border border-gray-200">
-                    <h3 className="text-lg font-semibold mb-4 text-gray-900 border-b border-gray-200 pb-3">
+                  <div className="bg-white rounded-lg p-6 border">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
                       Account Timeline
                     </h3>
-                    <div className="grid grid-cols-2 gap-6">
+                    <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        <p className="text-sm font-medium text-gray-500">
                           Date Created
-                        </Label>
-                        <div className="text-sm bg-gray-50 p-3 rounded border">
+                        </p>
+                        <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
                           {new Date(
                             selectedUser.dateCreated
                           ).toLocaleDateString()}
-                        </div>
+                        </p>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                        <p className="text-sm font-medium text-gray-500">
                           Last Login
-                        </Label>
-                        <div className="text-sm bg-gray-50 p-3 rounded border">
+                        </p>
+                        <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
                           {selectedUser.lastLogin
                             ? new Date(
                                 selectedUser.lastLogin
                               ).toLocaleDateString()
                             : "Never logged in"}
-                        </div>
+                        </p>
                       </div>
                     </div>
                   </div>
+
+                  {type === "student" && (
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        Academic Information
+                      </h3>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">
+                            Academic Level
+                          </p>
+                          <p className="text-sm text-gray-900">
+                            {selectedUser.academicLevelType
+                              ? toSentenceCase(selectedUser.academicLevelType)
+                              : "N/A"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">
+                            {selectedUser.academicLevelType === "college"
+                              ? "Course"
+                              : "Grade Level"}
+                          </p>
+                          <p className="text-sm text-gray-900">
+                            {selectedUser.course ||
+                              selectedUser.gradeLevel ||
+                              "N/A"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {type === "teacher" && (
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        Professional Information
+                      </h3>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">
+                          Department
+                        </p>
+                        <p className="text-sm text-gray-900">
+                          {selectedUser.department || "N/A"}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {type === "librarian" && (
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        Professional Information
+                      </h3>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">
+                          Librarian Role
+                        </p>
+                        <p className="text-sm text-gray-900">
+                          {selectedUser.librarianRole || "N/A"}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Right Column - Photos and QR Code */}
-                <div className="space-y-6">
-                  {/* Student Photos */}
-                  <div className="bg-white p-6 rounded-lg border border-gray-200">
-                    <h3 className="text-lg font-semibold mb-4 text-gray-900 border-b border-gray-200 pb-3">
-                      Identification Photos
-                    </h3>
-                    
-                    {/* Photo Requirements Note */}
-                    <div className="bg-gray-50 p-4 rounded border mb-6">
-                      <div className="flex items-start space-x-3">
-                        <Camera className="w-4 h-4 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="text-xs text-gray-700">
-                          <p className="font-medium mb-1">Librarian Approval Required:</p>
-                          <p>Both photos must be uploaded and verified</p>
+                <div className="space-y-4">
+                  {/* Identification Photos */}
+                  {type === "student" && (
+                    <div className="bg-white rounded-lg p-6 border">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                        Identification Photos
+                      </h3>
+
+                      <div className="mb-4 p-3 bg-blue-50 rounded-lg">
+                        <p className="text-sm text-blue-700">
+                          <strong>Librarian Approval Required:</strong>
+                          <br />
+                          Both photos must be uploaded and verified
+                        </p>
+                      </div>
+
+                      <div className="space-y-6">
+                        <div className="text-center">
+                          <p className="text-sm font-medium text-gray-900 mb-2">
+                            Student Photo
+                          </p>
+                          <div className="w-full h-40 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
+                            {selectedUser.studentPhoto ? (
+                              <img
+                                src={selectedUser.studentPhoto}
+                                alt="2x2 Photo"
+                                className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-80"
+                                onClick={() => {
+                                  setZoomedPhoto({
+                                    url: selectedUser.studentPhoto!,
+                                    type: "2x2 Photo",
+                                  });
+                                  setIsPhotoZoomOpen(true);
+                                }}
+                              />
+                            ) : (
+                              <div className="text-center">
+                                <div className="text-4xl text-gray-400 mb-2">
+                                  📷
+                                </div>
+                                <p className="text-sm text-gray-500">
+                                  No photo uploaded
+                                </p>
+                                <p className="text-xs text-red-500">
+                                  Required for approval
+                                </p>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </div>
 
-                    <div className="space-y-6">
-                      {/* Student Photo */}
-                      <div>
-                        <Label className="text-sm font-medium text-gray-700 mb-3 block">
-                          Student Photo
-                        </Label>
-                        {selectedUser.studentPhoto ? (
-                          <div className="text-center">
-                            <img
-                              src={selectedUser.studentPhoto}
-                              alt="Student Photo"
-                              className="w-full h-36 object-cover rounded border"
-                            />
-                            <Badge variant="outline" className="mt-3 text-xs">
-                              ✓ Photo uploaded
-                            </Badge>
-                          </div>
-                        ) : (
-                          <div className="text-center py-10 bg-gray-50 rounded border-2 border-dashed border-gray-300">
-                            <Camera className="w-10 h-10 text-gray-400 mx-auto mb-3" />
-                            <p className="text-sm text-gray-500 mb-1">
-                              No photo uploaded
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              Required for approval
-                            </p>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* School ID Photo */}
-                      <div>
-                        <Label className="text-sm font-medium text-gray-700 mb-3 block">
-                          School ID Photo
-                        </Label>
-                        {selectedUser.idPhoto ? (
-                          <div className="text-center">
-                            <img
-                              src={selectedUser.idPhoto}
-                              alt="School ID Photo"
-                              className="w-full h-36 object-cover rounded border"
-                            />
-                            <Badge variant="outline" className="mt-3 text-xs">
-                              ✓ ID uploaded
-                            </Badge>
-                          </div>
-                        ) : (
-                          <div className="text-center py-10 bg-gray-50 rounded border-2 border-dashed border-gray-300">
-                            <IdCard className="w-10 h-10 text-gray-400 mx-auto mb-3" />
-                            <p className="text-sm text-gray-500 mb-1">
-                              No ID uploaded
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              Required for approval
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Student QR Code */}
-                  <div className="bg-white p-6 rounded-lg border border-gray-200">
-                    <h3 className="text-lg font-semibold mb-4 text-gray-900 border-b border-gray-200 pb-3">
-                      Student QR Code
-                    </h3>
-                    
-                    <div className="text-center">
-                      <StudentQRCode
-                        studentId={selectedUser.id}
-                        firstName={selectedUser.firstName}
-                        lastName={selectedUser.lastName}
-                        email={selectedUser.email}
-                        academicLevelType={selectedUser.academicLevelType}
-                        gradeLevel={selectedUser.gradeLevel}
-                        course={selectedUser.course}
-                        size={140}
-                        showActions={true}
-                      />
-                      
-                      {/* QR Code Benefits Note */}
-                      <div className="mt-6 p-4 bg-gray-50 rounded border">
-                        <div className="flex items-start space-x-3">
-                          <QrCode className="w-4 h-4 text-gray-600 mt-0.5 flex-shrink-0" />
-                          <div className="text-xs text-gray-700">
-                            <p className="font-medium mb-2">Quick Benefits:</p>
-                            <ul className="space-y-1 text-left">
-                              <li>• Fast student identification</li>
-                              <li>• Quick library transactions</li>
-                              <li>• Professional student ID</li>
-                            </ul>
+                        <div className="text-center">
+                          <p className="text-sm font-medium text-gray-900 mb-2">
+                            School ID Photo
+                          </p>
+                          <div className="w-full h-32 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
+                            {selectedUser.idPhoto ? (
+                              <img
+                                src={selectedUser.idPhoto}
+                                alt="ID Photo"
+                                className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-80"
+                                onClick={() => {
+                                  setZoomedPhoto({
+                                    url: selectedUser.idPhoto!,
+                                    type: "ID Photo",
+                                  });
+                                  setIsPhotoZoomOpen(true);
+                                }}
+                              />
+                            ) : (
+                              <div className="text-center">
+                                <div className="text-4xl text-gray-400 mb-2">
+                                  🆔
+                                </div>
+                                <p className="text-sm text-gray-500">
+                                  No ID uploaded
+                                </p>
+                                <p className="text-xs text-red-500">
+                                  Required for approval
+                                </p>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
                     </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="mt-6 p-4 bg-gray-50 rounded-lg border-t">
+                <div className="flex justify-between items-center">
+                  <div className="text-sm text-gray-600">Actions</div>
+                  <div className="flex space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setIsViewDialogOpen(false);
+                        // View action (already viewing)
+                      }}
+                      className="p-2"
+                      title="View Details"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setIsViewDialogOpen(false);
+                        handleEdit(selectedUser);
+                      }}
+                      className="p-2"
+                      title="Edit User"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </Button>
+                    {selectedUser.status === "ACTIVE" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDeactivateUser(selectedUser)}
+                        className="p-2 text-orange-600 border-orange-600 hover:bg-orange-50"
+                        title="Deactivate User"
+                      >
+                        <UserMinus className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {selectedUser.status === "PENDING" && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleApproveUser(selectedUser)}
+                          className="p-2 text-green-600 border-green-600 hover:bg-green-50"
+                          title="Approve User"
+                        >
+                          <Check className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleRejectUser(selectedUser)}
+                          className="p-2 text-red-600 border-red-600 hover:bg-red-50"
+                          title="Reject User"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </>
+                    )}
+                    {selectedUser.status === "INACTIVE" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleActivateUser(selectedUser)}
+                        className="p-2 text-blue-600 border-blue-600 hover:bg-blue-50"
+                        title="Reactivate User"
+                      >
+                        <UserPlus className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* QR Code Dialog */}
+      <Dialog open={isQRDialogOpen} onOpenChange={setIsQRDialogOpen}>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span className="text-xl font-semibold text-gray-900">
+                Student QR Code
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsQRDialogOpen(false)}
+                className="ml-2"
+              >
+                Close
+              </Button>
+            </DialogTitle>
+            <DialogDescription className="text-gray-600 mt-2">
+              Student QR code for identification and library transactions
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedUser && (
+            <div className="p-6">
+              <div className="text-center">
+                <StudentQRCode
+                  studentId={selectedUser.id}
+                  firstName={selectedUser.firstName}
+                  lastName={selectedUser.lastName}
+                  email={selectedUser.email}
+                  academicLevelType={selectedUser.academicLevelType}
+                  gradeLevel={selectedUser.gradeLevel}
+                  course={selectedUser.course}
+                  size={200}
+                  showActions={true}
+                />
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Photo Zoom Dialog */}
+      <Dialog open={isPhotoZoomOpen} onOpenChange={setIsPhotoZoomOpen}>
+        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span className="text-xl font-semibold text-gray-900">
+                {zoomedPhoto?.type}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPhotoZoomOpen(false)}
+              >
+                Close
+              </Button>
+            </DialogTitle>
+          </DialogHeader>
+          {zoomedPhoto && (
+            <div className="p-6">
+              <div className="text-center">
+                <img
+                  src={zoomedPhoto.url}
+                  alt={zoomedPhoto.type}
+                  className="max-w-full max-h-[600px] object-contain mx-auto rounded-lg shadow-lg"
+                />
               </div>
             </div>
           )}

@@ -221,67 +221,79 @@ export function StudentQRCode({
   return (
     <div className={`inline-block ${className}`}>
       <div className="border border-gray-300 rounded-lg p-5 bg-white">
-        {/* Header */}
-        <div className="text-center mb-5">
-          <div className="flex items-center justify-center mb-3">
-            <QrCode className="w-5 h-5 text-gray-600 mr-2" />
-            <span className="text-sm font-semibold text-gray-800">
-              Student ID
-            </span>
-          </div>
-                        <div className="text-xs text-gray-500">KCMI Library System</div>
+        {showActions ? (
+          <>
+            {/* Header */}
+            <div className="text-center mb-5">
+              <div className="flex items-center justify-center mb-3">
+                <QrCode className="w-5 h-5 text-gray-600 mr-2" />
+                <span className="text-sm font-semibold text-gray-800">
+                  Student ID
+                </span>
+              </div>
+              <div className="text-xs text-gray-500">KCMI Library System</div>
               <div className="text-xs text-gray-400">Kings College of Marbel Inc.</div>
-        </div>
-
-        {/* QR Code */}
-        <div className="flex justify-center mb-5">
-          <img
-            src={qrCodeDataURL}
-            alt={`QR Code for student ${studentId}`}
-            className="block border border-gray-200 rounded"
-            style={{ width: size, height: size }}
-          />
-        </div>
-
-        {/* Student Info */}
-        <div className="text-center space-y-2 mb-5">
-          <div className="font-medium text-gray-800 text-sm">
-            {firstName} {lastName}
-          </div>
-          <div className="text-xs text-gray-600 font-mono bg-gray-50 px-2 py-1 rounded border">
-            {studentId}
-          </div>
-          {academicLevelType && (
-            <div className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded border">
-              {academicLevelType.charAt(0).toUpperCase() +
-                academicLevelType.slice(1)}
-              {gradeLevel && ` - ${gradeLevel}`}
-              {course && ` - ${course}`}
             </div>
-          )}
-        </div>
 
-        {/* Actions */}
-        {showActions && (
-          <div className="flex justify-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDownload}
-              className="text-xs px-3 py-2 h-8 border-gray-300 text-gray-700 hover:bg-gray-50"
-            >
-              <Download className="w-3 h-3 mr-1" />
-              Download
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handlePrint}
-              className="text-xs px-3 py-2 h-8 border-gray-300 text-gray-700 hover:bg-gray-50"
-            >
-              <Printer className="w-3 h-3 mr-1" />
-              Print
-            </Button>
+            {/* QR Code */}
+            <div className="flex justify-center mb-5">
+              <img
+                src={qrCodeDataURL}
+                alt={`QR Code for student ${studentId}`}
+                className="block border border-gray-200 rounded"
+                style={{ width: size, height: size }}
+              />
+            </div>
+
+            {/* Student Info */}
+            <div className="text-center space-y-2 mb-5">
+              <div className="font-medium text-gray-800 text-sm">
+                {firstName} {lastName}
+              </div>
+              <div className="text-xs text-gray-600 font-mono bg-gray-50 px-2 py-1 rounded border">
+                {studentId}
+              </div>
+              {academicLevelType && (
+                <div className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded border">
+                  {academicLevelType.charAt(0).toUpperCase() +
+                    academicLevelType.slice(1)}
+                  {gradeLevel && ` - ${gradeLevel}`}
+                  {course && ` - ${course}`}
+                </div>
+              )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDownload}
+                className="text-xs px-3 py-2 h-8 border-gray-300 text-gray-700 hover:bg-gray-50"
+              >
+                <Download className="w-3 h-3 mr-1" />
+                Download
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="text-xs px-3 py-2 h-8 border-gray-300 text-gray-700 hover:bg-gray-50"
+              >
+                <Printer className="w-3 h-3 mr-1" />
+                Print
+              </Button>
+            </div>
+          </>
+        ) : (
+          /* QR Code Only - No extra info */
+          <div className="flex justify-center">
+            <img
+              src={qrCodeDataURL}
+              alt={`QR Code for student ${studentId}`}
+              className="block border border-gray-200 rounded"
+              style={{ width: size, height: size }}
+            />
           </div>
         )}
       </div>

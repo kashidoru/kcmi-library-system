@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Search,
   Filter,
@@ -42,7 +43,10 @@ import {
   BookOpen,
   Clock,
   User,
+  RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
 
 export function BookReservations() {
   const router = useRouter();
@@ -50,6 +54,7 @@ export function BookReservations() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedReservation, setSelectedReservation] = useState<any>(null);
   const [reservations, setReservations] = useState<any[]>([]);
+  const [renewalRequests, setRenewalRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
@@ -58,8 +63,9 @@ export function BookReservations() {
   const [selectedBookForQueue, setSelectedBookForQueue] = useState<any>(null);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
-    "approve" | "reject" | "fulfill" | null
+    "approve" | "reject" | "fulfill" | "renew" | null
   >(null);
+  const [activeTab, setActiveTab] = useState("reservations");
 
   // Fetch reservations from API
   const fetchReservations = async () => {
@@ -83,8 +89,48 @@ export function BookReservations() {
     }
   };
 
+  // Fetch renewal requests from API
+  const fetchRenewalRequests = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await fetch("/api/borrow-transactions?status=ACTIVE");
+      if (!response.ok) {
+        throw new Error("Failed to fetch renewal requests");
+      }
+      const data = await response.json();
+
+      // Filter for books that can be renewed (not reserved, not overdue)
+      const today = new Date();
+      const renewalRequests = data.filter((borrow: any) => {
+        const dueDate = new Date(borrow.dueDate);
+        const daysUntilDue = Math.ceil(
+          (dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+        );
+
+        // Can renew if due within 3 days and not overdue
+        return (
+          daysUntilDue <= 3 && daysUntilDue >= 0 && borrow.status === "ACTIVE"
+        );
+      });
+
+      setRenewalRequests(renewalRequests);
+    } catch (error) {
+      console.error("Error fetching renewal requests:", error);
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Failed to fetch renewal requests"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchReservations();
+    fetchRenewalRequests();
   }, []);
 
   const filteredReservations = reservations.filter((reservation) => {
@@ -102,6 +148,21 @@ export function BookReservations() {
       reservation.status.toLowerCase().includes(statusFilter.toLowerCase());
 
     return matchesSearch && matchesStatus;
+  });
+
+  const filteredRenewalRequests = renewalRequests.filter((request) => {
+    const matchesSearch =
+      searchTerm === "" ||
+      request.user?.firstName
+        ?.toLowerCase()
+        .includes(searchTerm.toLowerCase()) ||
+      request.user?.lastName
+        ?.toLowerCase()
+        .includes(searchTerm.toLowerCase()) ||
+      request.book?.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.id.toLowerCase().includes(searchTerm.toLowerCase());
+
+    return matchesSearch;
   });
 
   const getStatusBadge = (status: string) => {
@@ -123,6 +184,134 @@ export function BookReservations() {
 
   const getPriorityBadge = (priority: number) => {
     return <Badge variant="outline">#{priority}</Badge>;
+  };
+
+  const getDaysUntilDue = (dueDate: string) => {
+    const today = new Date();
+    const due = new Date(dueDate);
+    const daysUntilDue = Math.ceil(
+      (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    return daysUntilDue;
+  };
+
+  const getRenewalStatusBadge = (request: any) => {
+    const daysUntilDue = getDaysUntilDue(request.dueDate);
+
+    if (daysUntilDue === 0) {
+      return <Badge variant="destructive">Due Today</Badge>;
+    } else if (daysUntilDue === 1) {
+      return <Badge className="bg-orange-500">Due Tomorrow</Badge>;
+    } else {
+      return <Badge className="bg-yellow-500">{daysUntilDue} Days Left</Badge>;
+    }
+  };
+
+  const checkIfBookCanBeRenewed = async (bookCopyId: string) => {
+    try {
+      // Check if the book is reserved
+      const reservationResponse = await fetch(
+        `/api/book-reservations?bookId=${bookCopyId}&status=ACTIVE`
+      );
+      if (reservationResponse.ok) {
+        const reservations = await reservationResponse.json();
+        if (reservations.length > 0) {
+          return {
+            canRenew: false,
+            reason: "Book is reserved by another user",
+          };
+        }
+      }
+
+      // Check if the book copy is available for renewal
+      const copyResponse = await fetch(`/api/books/copies/${bookCopyId}`);
+      if (copyResponse.ok) {
+        const copy = await copyResponse.json();
+        if (copy.status !== "BORROWED") {
+          return { canRenew: false, reason: "Book is not currently borrowed" };
+        }
+      }
+
+      return { canRenew: true, reason: "Book can be renewed" };
+    } catch (error) {
+      console.error("Error checking renewal eligibility:", error);
+      return { canRenew: false, reason: "Error checking renewal eligibility" };
+    }
+  };
+
+  const calculateNewDueDate = (userRole: string, currentDueDate: string) => {
+    const currentDue = new Date(currentDueDate);
+    const newDue = new Date(currentDue);
+
+    if (userRole === "STUDENT") {
+      // Extend by 3 days for students
+      newDue.setDate(newDue.getDate() + 3);
+    } else if (userRole === "TEACHER") {
+      // Extend until end of semester (approximately 4 months from now)
+      newDue.setMonth(newDue.getMonth() + 4);
+    } else {
+      // Default: extend by 14 days
+      newDue.setDate(newDue.getDate() + 14);
+    }
+
+    return newDue.toISOString();
+  };
+
+  const handleRenewBook = async (request: any) => {
+    try {
+      // Check if book can be renewed
+      const renewalCheck = await checkIfBookCanBeRenewed(request.bookCopyId);
+      if (!renewalCheck.canRenew) {
+        toast({
+          title: "Cannot Renew",
+          description: renewalCheck.reason,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Calculate new due date
+      const newDueDate = calculateNewDueDate(
+        request.user.role,
+        request.dueDate
+      );
+
+      // Update the borrow transaction with new due date
+      const response = await fetch(`/api/borrow-transactions/${request.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          dueDate: newDueDate,
+          notes: `Renewed on ${new Date().toISOString()}. Original due date: ${
+            request.dueDate
+          }`,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to renew book");
+      }
+
+      toast({
+        title: "Book Renewed Successfully",
+        description: `Due date extended to ${new Date(
+          newDueDate
+        ).toLocaleDateString()}`,
+      });
+
+      // Refresh the renewal requests
+      fetchRenewalRequests();
+    } catch (error) {
+      console.error("Error renewing book:", error);
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to renew book",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleApproveReservation = async () => {
@@ -198,7 +387,7 @@ export function BookReservations() {
       );
 
       if (response.ok) {
-        alert("Reservation rejected successfully!");
+        alert("Reservation rejected successfully.");
         setSelectedReservation(null);
         setReviewNotes("");
         fetchReservations(); // Refresh the list
@@ -211,86 +400,59 @@ export function BookReservations() {
     }
   };
 
-  const handleFulfillReservation = () => {
-    if (!selectedReservation) return;
-
-    console.log("🚀 Fulfilling reservation:", selectedReservation);
-
-    // Store reservation data in sessionStorage for pre-filling borrow form
-    const reservationData = {
-      borrowerId: selectedReservation.borrowerId,
-      borrowerName: selectedReservation.borrowerName,
-      bookId: selectedReservation.bookId,
-      bookTitle: selectedReservation.bookTitle,
-      author: selectedReservation.bookAuthor,
-      isbn: selectedReservation.bookIsbn,
-      reservationId: selectedReservation.id,
-      fromReservation: true,
-    };
-
-    console.log(
-      "💾 Storing reservation data in sessionStorage:",
-      reservationData
-    );
-    sessionStorage.setItem("reservationData", JSON.stringify(reservationData));
-
-    // Navigate to dashboard with borrow-books module active
-    console.log("🧭 Navigating to /dashboard?module=borrow-books");
-    router.push("/dashboard?module=borrow-books");
-
-    // Close the dialog
-    setSelectedReservation(null);
-  };
-
-  const handleCancelReservation = () => {
-    alert("Reservation cancelled!");
-    setSelectedReservation(null);
-  };
-
-  const handleViewQueue = async (bookId: string, bookTitle: string) => {
+  const handleFulfillReservation = async () => {
     try {
-      const response = await fetch(`/api/book-reservations/queue/${bookId}`);
+      const response = await fetch(
+        `/api/book-reservations/${selectedReservation.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            status: "FULFILLED",
+            notes: "Reservation fulfilled",
+            librarianId: "current_librarian", // This should come from auth context
+          }),
+        }
+      );
+
       if (response.ok) {
-        const queueData = await response.json();
-        setSelectedBookQueue(queueData);
-        setSelectedBookForQueue({ id: bookId, title: bookTitle });
-        setShowQueueDialog(true);
+        alert("Reservation fulfilled successfully.");
+        setSelectedReservation(null);
+        fetchReservations(); // Refresh the list
       } else {
-        throw new Error("Failed to fetch queue data");
+        throw new Error("Failed to fulfill reservation");
       }
     } catch (error) {
-      console.error("Error fetching queue:", error);
-      alert("Failed to fetch reservation queue. Please try again.");
+      console.error("Error fulfilling reservation:", error);
+      alert("Failed to fulfill reservation. Please try again.");
     }
   };
 
-  const handleNotifyBorrower = (reservationId: string) => {
-    alert("Notification sent to borrower!");
-  };
-
-  const getDaysUntilExpiry = (expiryDate: string) => {
-    const expiry = new Date(expiryDate);
-    const today = new Date();
-    const diffTime = expiry.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays < 0) {
-      return `Expired ${Math.abs(diffDays)} days ago`;
-    } else if (diffDays === 0) {
-      return "Expires today";
-    } else {
-      return `${diffDays} days remaining`;
+  const handleViewQueue = async (bookId: string) => {
+    try {
+      const response = await fetch(`/api/book-reservations/queue/${bookId}`);
+      if (response.ok) {
+        const queue = await response.json();
+        setSelectedBookQueue(queue);
+        setSelectedBookForQueue(reservations.find((r) => r.bookId === bookId));
+        setShowQueueDialog(true);
+      } else {
+        throw new Error("Failed to fetch queue");
+      }
+    } catch (error) {
+      console.error("Error fetching queue:", error);
+      alert("Failed to fetch queue. Please try again.");
     }
   };
 
   if (loading) {
     return (
-      <div className="p-6">
-        <div className="flex justify-center items-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-            <p className="mt-2 text-gray-600">Loading reservations...</p>
-          </div>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
+          <p className="mt-2 text-gray-600">Loading...</p>
         </div>
       </div>
     );
@@ -298,683 +460,377 @@ export function BookReservations() {
 
   if (error) {
     return (
-      <div className="p-6">
-        <div className="flex justify-center items-center h-64">
-          <div className="text-center">
-            <p className="text-red-600 mb-4">Error: {error}</p>
-            <Button onClick={fetchReservations}>Retry</Button>
-          </div>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <AlertTriangle className="h-8 w-8 text-red-500 mx-auto mb-2" />
+          <p className="text-red-600">{error}</p>
+          <Button
+            onClick={() => {
+              fetchReservations();
+              fetchRenewalRequests();
+            }}
+            className="mt-2"
+          >
+            Retry
+          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Book Reservations
+          <h1 className="text-3xl font-bold tracking-tight">
+            Book Reservations & Renewals
           </h1>
-          <p className="text-gray-600">
-            Manage book reservations and pickup notifications
+          <p className="text-muted-foreground">
+            Manage book reservations and renewal requests
           </p>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Reservations
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">28</div>
-            <p className="text-xs text-muted-foreground">All time</p>
-          </CardContent>
-        </Card>
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="space-y-4"
+      >
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="reservations" className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4" />
+            Reservations
+          </TabsTrigger>
+          <TabsTrigger value="renewals" className="flex items-center gap-2">
+            <RefreshCw className="h-4 w-4" />
+            Renewal Requests
+          </TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">
-              Active Reservations
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">12</div>
-            <p className="text-xs text-muted-foreground">Currently waiting</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">
-              Ready for Pickup
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">3</div>
-            <p className="text-xs text-muted-foreground">Need notification</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Expiring Soon</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-orange-600">2</div>
-            <p className="text-xs text-muted-foreground">Within 2 days</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Filters and Search */}
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <Filter className="w-5 h-5 mr-2" />
-            Filter Reservations
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <Input
-                placeholder="Search by borrower, book, or reservation ID..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="ready">Ready for Pickup</SelectItem>
-                <SelectItem value="expired">Expired</SelectItem>
-                <SelectItem value="fulfilled">Fulfilled</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select>
-              <SelectTrigger>
-                <SelectValue placeholder="Borrower type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="student">Students</SelectItem>
-                <SelectItem value="teacher">Teachers</SelectItem>
-                <SelectItem value="librarian">Librarians</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button>
-              <Search className="w-4 h-4 mr-2" />
-              Search
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Reservations Table */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">Book Reservations</h3>
-            <p className="text-sm text-gray-600">
-              {filteredReservations.length} reservations found
-            </p>
-          </div>
-        </div>
-
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Reservation ID</TableHead>
-              <TableHead>Book</TableHead>
-              <TableHead>Borrower</TableHead>
-              <TableHead>Priority</TableHead>
-              <TableHead>Reservation Date</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Expiry</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredReservations.map((reservation) => (
-              <TableRow key={reservation.id}>
-                <TableCell className="font-medium">{reservation.id}</TableCell>
-                <TableCell>
-                  <div>
-                    <div className="font-medium">{reservation.bookTitle}</div>
-                    <div className="text-sm text-gray-600">
-                      {reservation.bookAuthor}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {reservation.bookId}
-                    </div>
+        <TabsContent value="reservations" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5" />
+                Book Reservations
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-4 mb-4">
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search reservations..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-8"
+                    />
                   </div>
-                </TableCell>
-                <TableCell>
-                  <div>
-                    <div className="font-medium">
-                      {reservation.borrowerName}
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      {reservation.borrowerId}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {reservation.borrowerRole}
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>{getPriorityBadge(reservation.priority)}</TableCell>
-                <TableCell>{reservation.reservationDate}</TableCell>
-                <TableCell>{getStatusBadge(reservation.status)}</TableCell>
-                <TableCell>
-                  <div className="text-sm">
-                    <div>{reservation.expiryDate}</div>
-                    <div
-                      className={`text-xs ${
-                        reservation.status === "Expired"
-                          ? "text-red-600"
-                          : getDaysUntilExpiry(reservation.expiryDate).includes(
-                              "today"
-                            )
-                          ? "text-orange-600"
-                          : "text-gray-500"
-                      }`}
-                    >
-                      {getDaysUntilExpiry(reservation.expiryDate)}
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center space-x-2">
-                    <Dialog>
-                      <DialogTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedReservation(reservation)}
-                        >
-                          <Eye className="w-4 h-4" />
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-[500px]">
-                        <DialogHeader>
-                          <DialogTitle>Reservation Details</DialogTitle>
-                          <DialogDescription>
-                            Reservation ID: {reservation.id}
-                          </DialogDescription>
-                        </DialogHeader>
-
-                        {selectedReservation && (
-                          <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <h4 className="font-medium mb-2">
-                                  Book Information
-                                </h4>
-                                <div className="text-sm space-y-1">
-                                  <div>
-                                    <strong>Title:</strong>{" "}
-                                    {selectedReservation.bookTitle}
-                                  </div>
-                                  <div>
-                                    <strong>Author:</strong>{" "}
-                                    {selectedReservation.bookAuthor}
-                                  </div>
-                                  <div>
-                                    <strong>Book ID:</strong>{" "}
-                                    {selectedReservation.bookId}
-                                  </div>
-                                  <div>
-                                    <strong>ISBN:</strong>{" "}
-                                    {selectedReservation.bookIsbn}
-                                  </div>
-                                </div>
-                              </div>
-                              <div>
-                                <h4 className="font-medium mb-2">
-                                  Borrower Information
-                                </h4>
-                                <div className="text-sm space-y-1">
-                                  <div>
-                                    <strong>Name:</strong>{" "}
-                                    {selectedReservation.borrowerName}
-                                  </div>
-                                  <div>
-                                    <strong>ID:</strong>{" "}
-                                    {selectedReservation.borrowerId}
-                                  </div>
-                                  <div>
-                                    <strong>Type:</strong>{" "}
-                                    {selectedReservation.borrowerRole}
-                                  </div>
-                                  <div>
-                                    <strong>Email:</strong>{" "}
-                                    {selectedReservation.borrowerEmail}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div>
-                              <h4 className="font-medium mb-2">
-                                Reservation Details
-                              </h4>
-                              <div className="text-sm space-y-1">
-                                <div>
-                                  <strong>Status:</strong>{" "}
-                                  {getStatusBadge(selectedReservation.status)}
-                                </div>
-                                <div>
-                                  <strong>Priority:</strong>{" "}
-                                  {getPriorityBadge(
-                                    selectedReservation.priority
-                                  )}
-                                </div>
-                                <div>
-                                  <strong>Reservation Date:</strong>{" "}
-                                  {selectedReservation.reservationDate}
-                                </div>
-                                <div>
-                                  <strong>Expiry Date:</strong>{" "}
-                                  {selectedReservation.expiryDate}
-                                </div>
-                                <div>
-                                  <strong>Notifications Sent:</strong>{" "}
-                                  {selectedReservation.notificationsSent}
-                                </div>
-                              </div>
-                            </div>
-
-                            {selectedReservation.currentBorrowerId && (
-                              <div>
-                                <h4 className="font-medium mb-2">
-                                  Current Borrower
-                                </h4>
-                                <div className="text-sm space-y-1">
-                                  <div>
-                                    <strong>Name:</strong>{" "}
-                                    {selectedReservation.currentBorrowerName}
-                                  </div>
-                                  <div>
-                                    <strong>ID:</strong>{" "}
-                                    {selectedReservation.currentBorrowerId}
-                                  </div>
-                                  <div>
-                                    <strong>Expected Return:</strong>{" "}
-                                    {selectedReservation.expectedReturnDate}
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-
-                            {selectedReservation.notes && (
-                              <div>
-                                <h4 className="font-medium mb-2">Notes</h4>
-                                <div className="text-sm p-3 bg-gray-50 rounded">
-                                  {selectedReservation.notes}
-                                </div>
-                              </div>
-                            )}
-
-                            {selectedReservation?.status === "ACTIVE" && (
-                              <div>
-                                <h4 className="font-medium mb-2">
-                                  Review Notes *
-                                </h4>
-                                <textarea
-                                  className="w-full p-2 border border-gray-300 rounded-md text-sm"
-                                  placeholder="Add your review comments (required)..."
-                                  value={reviewNotes}
-                                  onChange={(e) =>
-                                    setReviewNotes(e.target.value)
-                                  }
-                                  rows={3}
-                                  required
-                                />
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        <DialogFooter>
-                          <div className="flex space-x-2">
-                            {selectedReservation?.status === "ACTIVE" && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  onClick={() => {
-                                    setConfirmAction("reject");
-                                    setShowConfirmDialog(true);
-                                  }}
-                                >
-                                  <XCircle className="w-4 h-4 mr-2" />
-                                  Reject
-                                </Button>
-                                <Button
-                                  onClick={() => {
-                                    setConfirmAction("approve");
-                                    setShowConfirmDialog(true);
-                                  }}
-                                >
-                                  <CheckCircle className="w-4 h-4" />
-                                  Approve
-                                </Button>
-                              </>
-                            )}
-                            {selectedReservation?.status === "READY" && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  onClick={() =>
-                                    handleNotifyBorrower(selectedReservation.id)
-                                  }
-                                >
-                                  <Bell className="w-4 h-4 mr-2" />
-                                  Notify
-                                </Button>
-                                <Button
-                                  onClick={() => {
-                                    setConfirmAction("fulfill");
-                                    setShowConfirmDialog(true);
-                                  }}
-                                >
-                                  <CheckCircle className="w-4 h-4 mr-2" />
-                                  Fulfill
-                                </Button>
-                              </>
-                            )}
-                            {(selectedReservation?.status === "EXPIRED" ||
-                              selectedReservation?.status === "CANCELLED") && (
-                              <Button
-                                variant="outline"
-                                onClick={handleCancelReservation}
-                              >
-                                <XCircle className="w-4 h-4 mr-2" />
-                                Cancel
-                              </Button>
-                            )}
-                          </div>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-
-                    {reservation.status === "READY" && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedReservation(reservation);
-                          setConfirmAction("fulfill");
-                          setShowConfirmDialog(true);
-                        }}
-                        className="text-green-600 hover:text-green-700"
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                      </Button>
-                    )}
-
-                    {reservation.status === "Ready for Pickup" && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleNotifyBorrower(reservation.id)}
-                      >
-                        <Bell className="w-4 h-4" />
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        handleViewQueue(
-                          reservation.bookId,
-                          reservation.bookTitle
-                        )
-                      }
-                    >
-                      <Users className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-
-        {filteredReservations.length === 0 && (
-          <div className="p-8 text-center">
-            <Calendar className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">
-              No reservations found
-            </h3>
-            <p className="text-gray-600">
-              No book reservations match your search criteria.
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Queue Dialog */}
-      <Dialog open={showQueueDialog} onOpenChange={setShowQueueDialog}>
-        <DialogContent className="sm:max-w-[800px] max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <BookOpen className="w-5 h-5" />
-              Reservation Queue Management
-            </DialogTitle>
-            <DialogDescription className="text-base">
-              <div className="flex items-center gap-2">
-                <span className="font-medium">Book:</span>
-                <span className="text-blue-600">
-                  {selectedBookForQueue?.title}
-                </span>
+                </div>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="ready">Ready</SelectItem>
+                    <SelectItem value="expired">Expired</SelectItem>
+                    <SelectItem value="fulfilled">Fulfilled</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-            </DialogDescription>
-          </DialogHeader>
 
-          {selectedBookQueue.length > 0 ? (
-            <div className="space-y-6">
-              {/* Queue Summary */}
-              <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-blue-100 rounded-full">
-                        <Users className="w-5 h-5 text-blue-600" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-blue-900">
-                          Queue Summary
-                        </h3>
-                        <p className="text-sm text-blue-700">
-                          {selectedBookQueue.length} active reservation
-                          {selectedBookQueue.length !== 1 ? "s" : ""} in queue
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-2xl font-bold text-blue-600">
-                        {selectedBookQueue.length}
-                      </div>
-                      <div className="text-xs text-blue-600">
-                        Total in Queue
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Queue Table */}
-              <div className="border rounded-lg overflow-hidden">
+              <div className="rounded-md border">
                 <Table>
-                  <TableHeader className="bg-gray-50">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-gray-700">
-                        Queue Position
-                      </TableHead>
-                      <TableHead className="font-semibold text-gray-700">
-                        Borrower Information
-                      </TableHead>
-                      <TableHead className="font-semibold text-gray-700">
-                        Role
-                      </TableHead>
-                      <TableHead className="font-semibold text-gray-700">
-                        Priority Level
-                      </TableHead>
-                      <TableHead className="font-semibold text-gray-700">
-                        Status
-                      </TableHead>
-                      <TableHead className="font-semibold text-gray-700">
-                        Reservation Date
-                      </TableHead>
-                      <TableHead className="font-semibold text-gray-700">
-                        Actions
-                      </TableHead>
+                      <TableHead>Reservation ID</TableHead>
+                      <TableHead>Borrower</TableHead>
+                      <TableHead>Book</TableHead>
+                      <TableHead>Priority</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Reservation Date</TableHead>
+                      <TableHead>Expiry Date</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {selectedBookQueue.map((queueItem, index) => (
-                      <TableRow
-                        key={queueItem.id}
-                        className={`${
-                          index === 0
-                            ? "bg-green-50 border-l-4 border-green-500"
-                            : "hover:bg-gray-50"
-                        }`}
-                      >
-                        <TableCell className="font-bold">
-                          <div className="flex items-center gap-2">
-                            {index === 0 && (
-                              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                            )}
-                            <span
-                              className={
-                                index === 0 ? "text-green-700" : "text-gray-700"
-                              }
-                            >
-                              #{queueItem.queuePosition}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <div className="font-medium text-gray-900">
-                              {queueItem.borrowerName}
-                            </div>
-                            <div className="text-sm text-gray-600 flex items-center gap-1">
-                              <User className="w-3 h-3" />
-                              {queueItem.borrowerEmail}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="capitalize">
-                            {queueItem.borrowerRole}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {getPriorityBadge(queueItem.priority)}
-                        </TableCell>
-                        <TableCell>
-                          {getStatusBadge(queueItem.status)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm">
-                            <div className="font-medium">
-                              {new Date(
-                                queueItem.reservationDate
-                              ).toLocaleDateString()}
-                            </div>
-                            <div className="text-gray-500">
-                              {new Date(
-                                queueItem.reservationDate
-                              ).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {index === 0 &&
-                            queueItem.status === "Ready for Pickup" && (
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedReservation(queueItem);
-                                  setShowQueueDialog(false);
-                                  setConfirmAction("fulfill");
-                                  setShowConfirmDialog(true);
-                                }}
-                                className="bg-green-600 hover:bg-green-700"
-                              >
-                                <CheckCircle className="w-4 h-4 mr-1" />
-                                Fulfill
-                              </Button>
-                            )}
+                    {filteredReservations.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={8}
+                          className="text-center text-muted-foreground"
+                        >
+                          No reservations found
                         </TableCell>
                       </TableRow>
-                    ))}
+                    ) : (
+                      filteredReservations.map((reservation) => (
+                        <TableRow key={reservation.id}>
+                          <TableCell className="font-mono text-sm">
+                            {reservation.id}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-muted-foreground" />
+                              {reservation.borrowerName}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <BookOpen className="h-4 w-4 text-muted-foreground" />
+                              {reservation.bookTitle}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {getPriorityBadge(reservation.priority)}
+                          </TableCell>
+                          <TableCell>
+                            {getStatusBadge(reservation.status)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-muted-foreground" />
+                              {new Date(
+                                reservation.reservationDate
+                              ).toLocaleDateString()}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Clock className="h-4 w-4 text-muted-foreground" />
+                              {new Date(
+                                reservation.expiryDate
+                              ).toLocaleDateString()}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedReservation(reservation);
+                                  setReviewNotes("");
+                                }}
+                              >
+                                <Eye className="h-4 w-4" />
+                                Review
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  handleViewQueue(reservation.bookId)
+                                }
+                              >
+                                <Users className="h-4 w-4" />
+                                Queue
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
                   </TableBody>
                 </Table>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-              {/* Queue Legend */}
-              <Card className="bg-gray-50">
-                <CardContent className="p-4">
-                  <h4 className="font-medium text-gray-700 mb-3">
-                    Queue Legend
-                  </h4>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                      <span>First in queue (Ready for pickup)</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                      <span>Waiting in queue</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                      <span>Pending approval</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
-                      <span>Expired or cancelled</span>
-                    </div>
+        <TabsContent value="renewals" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <RefreshCw className="h-5 w-5" />
+                Renewal Requests
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-4 mb-4">
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search renewal requests..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-8"
+                    />
                   </div>
-                </CardContent>
-              </Card>
-            </div>
-          ) : (
-            <div className="text-center py-12">
-              <div className="p-4 bg-gray-100 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                <Users className="w-8 h-8 text-gray-400" />
+                </div>
               </div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                No Active Reservations
-              </h3>
-              <p className="text-gray-600 max-w-md mx-auto">
-                There are currently no active reservations for this book. The
-                queue is empty.
-              </p>
-            </div>
-          )}
 
-          <DialogFooter className="border-t pt-4">
-            <Button variant="outline" onClick={() => setShowQueueDialog(false)}>
-              Close Queue View
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Transaction ID</TableHead>
+                      <TableHead>Borrower</TableHead>
+                      <TableHead>Book</TableHead>
+                      <TableHead>Current Due Date</TableHead>
+                      <TableHead>Days Left</TableHead>
+                      <TableHead>User Role</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredRenewalRequests.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={7}
+                          className="text-center text-muted-foreground"
+                        >
+                          No renewal requests found
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredRenewalRequests.map((request) => (
+                        <TableRow key={request.id}>
+                          <TableCell className="font-mono text-sm">
+                            {request.id}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-muted-foreground" />
+                              {request.user?.firstName} {request.user?.lastName}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <BookOpen className="h-4 w-4 text-muted-foreground" />
+                              {request.book?.title}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-muted-foreground" />
+                              {new Date(request.dueDate).toLocaleDateString()}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {getRenewalStatusBadge(request)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">
+                              {request.user?.role}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleRenewBook(request)}
+                              className="flex items-center gap-2"
+                            >
+                              <RefreshCw className="h-4 w-4" />
+                              Renew
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Review Reservation Dialog */}
+      <Dialog
+        open={!!selectedReservation}
+        onOpenChange={(open) => !open && setSelectedReservation(null)}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Review Reservation</DialogTitle>
+            <DialogDescription>
+              Review and take action on this book reservation
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">Reservation ID</label>
+                <p className="text-sm text-muted-foreground">
+                  {selectedReservation?.id}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Borrower</label>
+                <p className="text-sm text-muted-foreground">
+                  {selectedReservation?.borrowerName}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Book Title</label>
+                <p className="text-sm text-muted-foreground">
+                  {selectedReservation?.bookTitle}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Priority</label>
+                <p className="text-sm text-muted-foreground">
+                  {selectedReservation?.priority}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Status</label>
+                <p className="text-sm text-muted-foreground">
+                  {selectedReservation?.status}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Reservation Date</label>
+                <p className="text-sm text-muted-foreground">
+                  {selectedReservation?.reservationDate
+                    ? new Date(
+                        selectedReservation.reservationDate
+                      ).toLocaleDateString()
+                    : "N/A"}
+                </p>
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Review Notes</label>
+              <textarea
+                value={reviewNotes}
+                onChange={(e) => setReviewNotes(e.target.value)}
+                className="w-full mt-1 p-2 border rounded-md"
+                rows={3}
+                placeholder="Add your review notes here..."
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setSelectedReservation(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setConfirmAction("reject");
+                setShowConfirmDialog(true);
+              }}
+            >
+              Reject
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirmAction("approve");
+                setShowConfirmDialog(true);
+              }}
+            >
+              Approve
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -982,11 +838,17 @@ export function BookReservations() {
 
       {/* Confirmation Dialog */}
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Confirm Action</DialogTitle>
             <DialogDescription>
-              Are you sure you want to proceed with this action?
+              Are you sure you want to{" "}
+              {confirmAction === "approve"
+                ? "approve"
+                : confirmAction === "reject"
+                ? "reject"
+                : "fulfill"}{" "}
+              this reservation?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -997,6 +859,58 @@ export function BookReservations() {
               Cancel
             </Button>
             <Button onClick={handleConfirmAction}>Confirm</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Queue Dialog */}
+      <Dialog open={showQueueDialog} onOpenChange={setShowQueueDialog}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Reservation Queue</DialogTitle>
+            <DialogDescription>
+              Current reservation queue for {selectedBookForQueue?.bookTitle}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Borrower</TableHead>
+                    <TableHead>Reservation Date</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {selectedBookQueue.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={4}
+                        className="text-center text-muted-foreground"
+                      >
+                        No reservations in queue
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    selectedBookQueue.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell>{getPriorityBadge(item.priority)}</TableCell>
+                        <TableCell>{item.borrowerName}</TableCell>
+                        <TableCell>
+                          {new Date(item.reservationDate).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>{getStatusBadge(item.status)}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowQueueDialog(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

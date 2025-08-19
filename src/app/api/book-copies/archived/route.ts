@@ -1,0 +1,102 @@
+import { NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const search = searchParams.get('search') || ''
+    const dateFilter = searchParams.get('date') || ''
+
+    const whereClause: any = {
+      OR: [
+        { status: 'LOST' }, // Currently using LOST as archived status
+        { status: 'DAMAGED' } // Also include damaged copies
+      ],
+      OR: [
+        {
+          book: {
+            title: { contains: search }
+          }
+        },
+        {
+          book: {
+            author: { contains: search }
+          }
+        },
+        {
+          book: {
+            isbn: { contains: search }
+          }
+        },
+        {
+          id: { contains: search }
+        }
+      ]
+    }
+
+    // Add date filter if provided
+    if (dateFilter) {
+      whereClause.lastUpdated = {
+        gte: new Date(dateFilter),
+        lt: new Date(new Date(dateFilter).getTime() + 24 * 60 * 60 * 1000), // Next day
+      }
+    }
+
+    const archivedCopies = await prisma.bookcopy.findMany({
+      where: whereClause,
+      orderBy: {
+        lastUpdated: 'desc',
+      },
+      include: {
+        book: {
+          select: {
+            id: true,
+            title: true,
+            author: true,
+            isbn: true,
+            qrCode: true
+          }
+        },
+        borrowtransaction: {
+          where: {
+            returnDate: null // Only active borrows
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true
+              }
+            }
+          },
+          take: 1,
+          orderBy: {
+            borrowDate: 'desc'
+          }
+        }
+      }
+    })
+
+    // Transform copies to include borrower info
+    const transformedCopies = archivedCopies.map(copy => ({
+      ...copy,
+      borrowerId: copy.borrowtransaction[0]?.user?.id || null,
+      borrowerName: copy.borrowtransaction[0]?.user ? 
+        `${copy.borrowtransaction[0].user.firstName} ${copy.borrowtransaction[0].user.lastName}` : null,
+      dueDate: copy.borrowtransaction[0]?.dueDate || null,
+      // Map status to archive reason for now
+      archiveReason: copy.status === 'LOST' ? 'Archived (Lost)' : 
+                    copy.status === 'DAMAGED' ? 'Archived (Damaged)' : 'Archived',
+      archiveDate: copy.lastUpdated
+    }))
+
+    return NextResponse.json(transformedCopies)
+  } catch (error) {
+    console.error('Failed to fetch archived book copies:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch archived book copies' },
+      { status: 500 }
+    )
+  }
+}

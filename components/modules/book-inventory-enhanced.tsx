@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Plus,
@@ -53,6 +55,9 @@ import {
   Download,
   MapPin,
   QrCode,
+  Filter,
+  History,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { QRCode } from "@/components/ui/qr-code";
@@ -105,7 +110,13 @@ interface BookCopy {
   bookId: string;
   copyNumber: number;
   condition: "EXCELLENT" | "GOOD" | "FAIR" | "POOR" | "DAMAGED";
-  status: "AVAILABLE" | "BORROWED" | "RESERVED" | "LOST" | "DAMAGED";
+  status:
+    | "AVAILABLE"
+    | "BORROWED"
+    | "RESERVED"
+    | "LOST"
+    | "DAMAGED"
+    | "ARCHIVED";
   location: string;
   qr?: string;
   dateAcquired: string;
@@ -113,17 +124,24 @@ interface BookCopy {
   borrowerId?: string;
   borrowerName?: string;
   dueDate?: string;
+  isArchived?: boolean;
+  archiveReason?: string;
+  archiveDate?: string;
+  book?: {
+    id: string;
+    title: string;
+    author: string;
+    isbn: string;
+    qrCode: string;
+  };
 }
 
 export function BookInventoryEnhanced() {
+  const router = useRouter();
   const [deletionReason, setDeletionReason] = useState("");
-  const [removedBooks, setRemovedBooks] = useState<
-    (Book & { removalReason: string; removalDate: string })[]
-  >([]);
-  const [showRemovedBooks, setShowRemovedBooks] = useState(false);
   const [books, setBooks] = useState<Book[]>([]);
   const [archivedBooks, setArchivedBooks] = useState<Book[]>([]);
-  const [showArchivedBooks, setShowArchivedBooks] = useState(false);
+  const [archivedBookCopies, setArchivedBookCopies] = useState<BookCopy[]>([]);
   const [archiveDateFilter, setArchiveDateFilter] = useState("");
   const [bookCopies, setBookCopies] = useState<BookCopy[]>([]);
   const [users, setUsers] = useState<any[]>([]);
@@ -171,6 +189,11 @@ export function BookInventoryEnhanced() {
     // Remove hyphens and spaces
     const cleanISBN = isbn.replace(/[-\s]/g, "");
 
+    // Only allow exactly 10 or 13 digits
+    if (cleanISBN.length !== 10 && cleanISBN.length !== 13) {
+      return false;
+    }
+
     // Check if it's ISBN-10 (10 digits, last can be X)
     if (cleanISBN.length === 10) {
       const pattern = /^[0-9]{9}[0-9X]$/;
@@ -179,7 +202,7 @@ export function BookInventoryEnhanced() {
 
     // Check if it's ISBN-13 (13 digits, starts with 978 or 979)
     if (cleanISBN.length === 13) {
-      const pattern = /^[97][89][0-9]{11}$/;
+      const pattern = /^97[89][0-9]{10}$/;
       return pattern.test(cleanISBN);
     }
 
@@ -310,6 +333,38 @@ export function BookInventoryEnhanced() {
     }
   };
 
+  // Fetch archived book copies from API
+  const fetchArchivedBookCopies = async () => {
+    try {
+      const response = await fetch("/api/book-copies/archived");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(
+          errorData.error || "Failed to fetch archived book copies"
+        );
+      }
+      const data = await response.json();
+      setArchivedBookCopies(data);
+    } catch (err) {
+      console.error("Error fetching archived book copies:", err);
+    }
+  };
+
+  // Fetch book copies from API
+  const fetchBookCopies = async () => {
+    try {
+      const response = await fetch("/api/book-copies");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to fetch book copies");
+      }
+      const data = await response.json();
+      setBookCopies(data);
+    } catch (err) {
+      console.error("Error fetching book copies:", err);
+    }
+  };
+
   // Fetch users from API
   const fetchUsers = async () => {
     try {
@@ -381,7 +436,9 @@ export function BookInventoryEnhanced() {
 
   useEffect(() => {
     fetchBooks();
+    fetchBookCopies();
     fetchArchivedBooks();
+    fetchArchivedBookCopies();
     fetchUsers();
   }, []);
 
@@ -521,6 +578,24 @@ export function BookInventoryEnhanced() {
         return;
       }
 
+      // Validate middle initials
+      for (let i = 0; i < bookFormData.authors.length; i++) {
+        const author = bookFormData.authors[i];
+        if (
+          author.middleInitial &&
+          !validateMiddleInitial(author.middleInitial)
+        ) {
+          toast({
+            title: "Error",
+            description: `Author ${
+              i + 1
+            }: Middle initial must be a single letter.`,
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+
       // Format the data for the API
       const apiData = {
         ...bookFormData,
@@ -545,7 +620,9 @@ export function BookInventoryEnhanced() {
         // Handle specific error cases
         if (
           response.status === 409 &&
-          errorMessage.includes("ISBN already exists")
+          (errorMessage.includes("ISBN already exists") ||
+            errorMessage.includes("Unique constraint") ||
+            errorMessage.includes("Book_isbn_key"))
         ) {
           throw new Error(
             "A book with this ISBN already exists. Please use a different ISBN."
@@ -581,17 +658,193 @@ export function BookInventoryEnhanced() {
     if (!selectedBook) return;
 
     try {
+      // Validate ISBN before submitting
+      if (!validateISBN(bookFormData.isbn)) {
+        toast({
+          title: "Error",
+          description: "Please enter a valid ISBN (10 or 13 digits).",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate DDC before submitting
+      if (!validateDDC(bookFormData.ddc)) {
+        toast({
+          title: "Error",
+          description:
+            "Please enter a valid DDC classification (000-999 with optional decimal).",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate middle initials
+      for (let i = 0; i < bookFormData.authors.length; i++) {
+        const author = bookFormData.authors[i];
+        if (
+          author.middleInitial &&
+          !validateMiddleInitial(author.middleInitial)
+        ) {
+          toast({
+            title: "Error",
+            description: `Author ${
+              i + 1
+            }: Middle initial must be a single letter.`,
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+
+      // Check if ISBN is being changed - normalize both ISBNs for comparison
+      const formattedISBN = formatISBN(bookFormData.isbn);
+      const normalizedOriginalISBN = selectedBook.isbn.replace(/[-\s]/g, "");
+      const normalizedFormattedISBN = formattedISBN.replace(/[-\s]/g, "");
+      const isISBNChanged = normalizedOriginalISBN !== normalizedFormattedISBN;
+
+      console.log("ISBN Debug Info:");
+      console.log("Selected Book ID:", selectedBook.id);
+      console.log("Selected Book ISBN:", selectedBook.isbn);
+      console.log("Form Data ISBN:", bookFormData.isbn);
+      console.log("Formatted ISBN:", formattedISBN);
+      console.log("Normalized Original ISBN:", normalizedOriginalISBN);
+      console.log("Normalized Formatted ISBN:", normalizedFormattedISBN);
+      console.log("Is ISBN Changed:", isISBNChanged);
+      console.log("Selected Book Data:", selectedBook);
+
+      // If ISBN is being changed, check if it already exists in another book
+      if (isISBNChanged) {
+        console.log("Checking for duplicate ISBNs...");
+        const existingBook = books?.find(
+          (book) => book.id !== selectedBook.id && book.isbn === formattedISBN
+        );
+
+        console.log("Existing book found:", existingBook);
+
+        if (existingBook) {
+          toast({
+            title: "Error",
+            description: `ISBN ${formattedISBN} is already used by "${existingBook.title}". Please use a different ISBN.`,
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+
+      // Only include fields that have actually changed
+      const requestData: any = {};
+
+      // Only include ISBN if it's actually being changed
+      console.log("ISBN comparison details:");
+      console.log("  Original ISBN:", selectedBook.isbn);
+      console.log("  Formatted ISBN:", formattedISBN);
+      console.log("  Normalized Original:", normalizedOriginalISBN);
+      console.log("  Normalized Formatted:", normalizedFormattedISBN);
+      console.log(
+        "  Are they equal?",
+        normalizedOriginalISBN === normalizedFormattedISBN
+      );
+      console.log("  Is ISBN changed?", isISBNChanged);
+
+      if (isISBNChanged) {
+        console.log("  Adding ISBN to request data");
+        requestData.isbn = formattedISBN;
+      } else {
+        console.log("  ISBN not changed, not including in request");
+      }
+
+      // Only include other fields if they've changed from the original book
+      if (bookFormData.title !== selectedBook.title) {
+        requestData.title = bookFormData.title;
+      }
+      if (bookFormData.subtitle !== selectedBook.subtitle) {
+        requestData.subtitle = bookFormData.subtitle;
+      }
+      if (getAuthorsString() !== selectedBook.author) {
+        requestData.author = getAuthorsString();
+      }
+      if (bookFormData.publisher !== selectedBook.publisher) {
+        requestData.publisher = bookFormData.publisher;
+      }
+      if (bookFormData.year !== selectedBook.year) {
+        requestData.year = bookFormData.year;
+      }
+      if (formatEdition(bookFormData.edition) !== selectedBook.edition) {
+        requestData.edition = formatEdition(bookFormData.edition);
+      }
+      if (bookFormData.category !== selectedBook.category) {
+        requestData.category = bookFormData.category;
+      }
+      if (bookFormData.ddc !== selectedBook.ddcClassification) {
+        requestData.ddc = bookFormData.ddc;
+      }
+      if (bookFormData.callNumber !== selectedBook.callNumber) {
+        requestData.callNumber = bookFormData.callNumber;
+      }
+      if (bookFormData.location !== selectedBook.shelfLocation) {
+        requestData.location = bookFormData.location;
+      }
+      if (parseInt(bookFormData.pages) !== selectedBook.pages) {
+        requestData.pages = bookFormData.pages;
+      }
+
+      // Check if there are any changes to update
+      if (Object.keys(requestData).length === 0) {
+        toast({
+          title: "Info",
+          description:
+            "No changes detected. The book information remains the same.",
+        });
+        return;
+      }
+
+      console.log("Sending update request for book ID:", selectedBook.id);
+      console.log("Request data:", requestData);
+      console.log("Fields being updated:", Object.keys(requestData));
+      console.log("Is ISBN in request data?", "isbn" in requestData);
+      console.log("ISBN value in request:", requestData.isbn);
+
       const response = await fetch(`/api/books/${selectedBook.id}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(bookFormData),
+        body: JSON.stringify(requestData),
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to update book");
+        let errorMessage = "Failed to update book";
+
+        console.log("Response not OK - Status:", response.status);
+        console.log("Response Status Text:", response.statusText);
+
+        try {
+          const errorData = await response.json();
+          console.log("API Error Response:", errorData);
+          console.log("Response Status:", response.status);
+          errorMessage = errorData.error || errorMessage;
+        } catch (parseError) {
+          // If we can't parse the error response, use the status text
+          console.log("Could not parse error response:", parseError);
+          console.log("Response Status:", response.status);
+          console.log("Response Status Text:", response.statusText);
+          errorMessage = response.statusText || errorMessage;
+        }
+
+        // Handle specific error cases
+        if (
+          response.status === 409 &&
+          (errorMessage.includes("ISBN already exists") ||
+            errorMessage.includes("Unique constraint") ||
+            errorMessage.includes("Book_isbn_key"))
+        ) {
+          throw new Error(
+            "A book with this ISBN already exists. Please use a different ISBN."
+          );
+        }
+
+        throw new Error(errorMessage);
       }
 
       const updatedBook = await response.json();
@@ -667,6 +920,28 @@ export function BookInventoryEnhanced() {
 
       const newCopy = await response.json();
 
+      // Create condition history record for new copy
+      const currentLibrarian = users.find((u) => u.role === "LIBRARIAN");
+      try {
+        await fetch("/api/book-condition-history", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            bookCopyId: newCopy.id,
+            newCondition: copyFormData.condition,
+            reason: "New copy added to inventory",
+            librarianId: currentLibrarian?.id || "system",
+          }),
+        });
+      } catch (error) {
+        console.error(
+          "Failed to create condition history for new copy:",
+          error
+        );
+      }
+
       // Refresh the entire data to ensure consistency
       await fetchBooks();
 
@@ -714,20 +989,50 @@ export function BookInventoryEnhanced() {
     }
 
     try {
-      const response = await fetch(`/api/books/copies/${selectedCopy.id}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(copyFormData),
-      });
+      // Check if we're changing from BORROWED to AVAILABLE (return process)
+      const isReturning =
+        selectedCopy.status === "BORROWED" &&
+        copyFormData.status === "AVAILABLE";
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to update copy");
+      // Check if we're changing to BORROWED or RESERVED (borrow process)
+      const isBorrowing =
+        (selectedCopy.status !== "BORROWED" &&
+          copyFormData.status === "BORROWED") ||
+        (selectedCopy.status !== "RESERVED" &&
+          copyFormData.status === "RESERVED");
+
+      if (isReturning) {
+        // Process return with fine calculation
+        await processReturnWithFines(selectedCopy);
+      } else {
+        if (isBorrowing) {
+          // Create borrow transaction
+          await createBorrowTransaction(selectedCopy);
+        }
+
+        // Get current librarian for condition history
+        const currentLibrarian = users.find((u) => u.role === "LIBRARIAN");
+
+        // Regular copy update
+        const response = await fetch(`/api/book-copies/${selectedCopy.id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ...copyFormData,
+            librarianId: currentLibrarian?.id || "system",
+            reason: `Condition updated via book inventory management - ${copyFormData.condition}`,
+          }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Failed to update copy");
+        }
+
+        const updatedCopy = await response.json();
       }
-
-      const updatedCopy = await response.json();
 
       // Refresh the entire data to ensure consistency
       await fetchBooks();
@@ -737,7 +1042,11 @@ export function BookInventoryEnhanced() {
       resetCopyForm();
       toast({
         title: "Success",
-        description: "Copy information updated successfully.",
+        description: isReturning
+          ? "Book returned successfully with fine calculation."
+          : isBorrowing
+          ? "Book borrowed successfully with transaction created."
+          : "Copy information updated successfully.",
       });
     } catch (error) {
       console.error("Error updating copy:", error);
@@ -750,7 +1059,437 @@ export function BookInventoryEnhanced() {
     }
   };
 
+  // Check borrowing eligibility for a user
+  const checkBorrowingEligibility = async (userId: string) => {
+    try {
+      const user = users.find((u) => u.id === userId);
+      if (!user) {
+        return { eligible: false, reason: "User not found" };
+      }
+
+      // Check if user account is active
+      if (user.status !== "ACTIVE") {
+        return { eligible: false, reason: "User account is not active" };
+      }
+
+      // Get user's current active borrows
+      const response = await fetch(
+        `/api/borrow-transactions?userId=${userId}&status=ACTIVE`
+      );
+      if (!response.ok) {
+        return {
+          eligible: false,
+          reason: "Failed to fetch user's borrow history",
+        };
+      }
+
+      const activeBorrows = await response.json();
+      const currentBorrows = activeBorrows.filter(
+        (borrow: any) => borrow.status === "ACTIVE"
+      );
+
+      // Check for overdue books
+      const overdueBorrows = currentBorrows.filter(
+        (borrow: any) => new Date(borrow.dueDate) < new Date()
+      );
+
+      if (overdueBorrows.length > 0) {
+        return {
+          eligible: false,
+          reason: `User has ${overdueBorrows.length} overdue book(s) and cannot borrow new ones`,
+          currentBorrows: currentBorrows.length,
+          overdueCount: overdueBorrows.length,
+        };
+      }
+
+      // Note: Fines check would be implemented here if we had fines data
+      // For now, we rely on the API to handle fines validation
+
+      if (user.role === "TEACHER") {
+        // Teachers have no book limit but semester-based due dates
+        return {
+          eligible: true,
+          maxBooks: -1, // No limit
+          maxDays: 120, // End of semester (approximately 4 months)
+          currentBorrows: currentBorrows.length,
+          reason: "Teacher - unlimited books, semester due date",
+        };
+      } else if (user.role === "STUDENT") {
+        // Students: max 3 books, 3 days each
+        const maxBooks = 3;
+        const maxDays = 3;
+
+        if (currentBorrows.length >= maxBooks) {
+          return {
+            eligible: false,
+            reason: `Student limit reached. Maximum ${maxBooks} books allowed.`,
+            maxBooks,
+            maxDays,
+            currentBorrows: currentBorrows.length,
+          };
+        }
+
+        return {
+          eligible: true,
+          maxBooks,
+          maxDays,
+          currentBorrows: currentBorrows.length,
+          reason: `Student - ${maxBooks} books max, ${maxDays} days each`,
+        };
+      } else {
+        return { eligible: false, reason: "Invalid user role" };
+      }
+    } catch (error) {
+      console.error("Error checking borrowing eligibility:", error);
+      return { eligible: false, reason: "Error checking eligibility" };
+    }
+  };
+
+  // Calculate due date based on user role
+  const calculateDueDate = (userRole: string) => {
+    const today = new Date();
+
+    if (userRole === "TEACHER") {
+      // End of semester (approximately 4 months from now)
+      const endOfSemester = new Date(today);
+      endOfSemester.setMonth(endOfSemester.getMonth() + 4);
+      return endOfSemester.toISOString().split("T")[0];
+    } else if (userRole === "STUDENT") {
+      // 3 days from now
+      const dueDate = new Date(today);
+      dueDate.setDate(dueDate.getDate() + 3);
+      return dueDate.toISOString().split("T")[0];
+    }
+
+    return today.toISOString().split("T")[0];
+  };
+
+  // Create borrow transaction
+  const createBorrowTransaction = async (copy: BookCopy) => {
+    try {
+      // Validate user can borrow
+      const eligibility = await checkBorrowingEligibility(copyFormData.userId);
+      if (!eligibility.eligible) {
+        throw new Error(eligibility.reason);
+      }
+
+      // Overdue check is already handled in checkBorrowingEligibility function
+      // No additional check needed here since the API will also validate this
+
+      // Get current librarian (for demo, using first librarian found)
+      const currentLibrarian = users.find((u) => u.role === "LIBRARIAN");
+      if (!currentLibrarian) {
+        throw new Error("No librarian found to process borrow");
+      }
+
+      // Create borrow transaction
+      const response = await fetch("/api/borrow-transactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          userId: copyFormData.userId,
+          bookCopyId: copy.id,
+          initialCondition: copyFormData.condition,
+          librarianId: currentLibrarian.id,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(
+          errorData.error || "Failed to create borrow transaction"
+        );
+      }
+    } catch (error) {
+      console.error("Error creating borrow transaction:", error);
+      throw error;
+    }
+  };
+
+  // User Borrowing Info Component
+  const UserBorrowingInfo = ({ userId }: { userId: string }) => {
+    const [eligibility, setEligibility] = useState<any>(null);
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+      const fetchEligibility = async () => {
+        setLoading(true);
+        try {
+          const result = await checkBorrowingEligibility(userId);
+          setEligibility(result);
+        } catch (error) {
+          console.error("Error fetching eligibility:", error);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      if (userId) {
+        fetchEligibility();
+      }
+    }, [userId]);
+
+    if (loading) {
+      return (
+        <div className="p-2 bg-slate-50 rounded text-xs text-slate-600">
+          Loading user information...
+        </div>
+      );
+    }
+
+    if (!eligibility) {
+      return null;
+    }
+
+    const user = users.find((u) => u.id === userId);
+    if (!user) return null;
+
+    return (
+      <div
+        className={`p-3 rounded-lg text-xs ${
+          eligibility.eligible
+            ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+            : "bg-red-50 border border-red-200 text-red-800"
+        }`}
+      >
+        <div className="font-medium mb-1">
+          {user.firstName} {user.lastName} ({user.role})
+        </div>
+        <div className="space-y-1">
+          {eligibility.eligible ? (
+            <>
+              <div>✅ {eligibility.reason}</div>
+              <div>Current borrows: {eligibility.currentBorrows}</div>
+              {user.role === "STUDENT" && (
+                <div>
+                  Available slots:{" "}
+                  {eligibility.maxBooks - eligibility.currentBorrows}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div>❌ {eligibility.reason}</div>
+              <div>Current borrows: {eligibility.currentBorrows}</div>
+              {user.role === "STUDENT" && (
+                <div>Limit: {eligibility.maxBooks} books</div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // Process return with fine calculation
+  const processReturnWithFines = async (copy: BookCopy) => {
+    try {
+      console.log("Processing return for copy:", copy.id);
+
+      // Find the active borrow transaction for this copy
+      const response = await fetch(
+        `/api/borrow-transactions?bookCopyId=${copy.id}&status=ACTIVE`
+      );
+      console.log("API response status:", response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("API error response:", errorText);
+        throw new Error(
+          `Failed to fetch borrow transaction: ${response.status} ${errorText}`
+        );
+      }
+
+      const borrowTransactions = await response.json();
+      console.log("Found borrow transactions:", borrowTransactions);
+
+      const activeBorrow = borrowTransactions.find(
+        (t: any) => t.bookCopyId === copy.id && t.status === "ACTIVE"
+      );
+      console.log("Active borrow found:", activeBorrow);
+
+      if (!activeBorrow) {
+        // Try alternative approach - search without status filter
+        console.log("No active borrow found, trying without status filter...");
+        const altResponse = await fetch(
+          `/api/borrow-transactions?bookCopyId=${copy.id}`
+        );
+        if (altResponse.ok) {
+          const allTransactions = await altResponse.json();
+          console.log("All transactions for copy:", allTransactions);
+
+          // Look for any transaction with this copy that might be active
+          const anyBorrow = allTransactions.find(
+            (t: any) =>
+              t.bookCopyId === copy.id &&
+              (t.status === "ACTIVE" || t.status === "OVERDUE")
+          );
+
+          if (anyBorrow) {
+            console.log("Found alternative borrow transaction:", anyBorrow);
+            // Use this transaction for return processing
+            await processReturnTransaction(anyBorrow, copy);
+            return;
+          }
+        }
+
+        throw new Error(
+          "No active borrow transaction found for this copy. Please check if the copy was properly borrowed."
+        );
+      }
+
+      // Process the main transaction
+      await processReturnTransaction(activeBorrow, copy);
+    } catch (error) {
+      console.error("Error processing return:", error);
+      throw error;
+    }
+  };
+
+  // Helper function to process return transaction
+  const processReturnTransaction = async (borrow: any, copy: BookCopy) => {
+    // Calculate overdue status and fines
+    const getBorrowStatus = (borrow: any) => {
+      const dueDate = new Date(borrow.dueDate);
+      const today = new Date();
+      const daysOverdue = Math.max(
+        Math.ceil(
+          (today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)
+        ),
+        0
+      );
+      const isOverdue = daysOverdue > 0;
+
+      let fineAmount = 0;
+      if (daysOverdue > 0) {
+        if (daysOverdue === 1) {
+          fineAmount = 2; // Day 1: ₱2
+        } else if (daysOverdue <= 25) {
+          fineAmount = 2 + (daysOverdue - 1); // ₱2 for first day + ₱1 for each additional day
+        } else {
+          // After 25 days, fine doubles
+          const doubledAmount = 2 + 24; // ₱2 + ₱24 = ₱26
+          const additionalDays = daysOverdue - 25;
+          const additionalAmount = additionalDays * 2; // ₱2 per day after 25 days
+          fineAmount = doubledAmount + additionalAmount;
+        }
+      }
+
+      return {
+        daysOverdue,
+        isOverdue,
+        fineAmount,
+        status: isOverdue ? "OVERDUE" : "ACTIVE",
+      };
+    };
+
+    const status = getBorrowStatus(borrow);
+
+    // Show fine notification if overdue
+    if (status.isOverdue) {
+      toast({
+        title: "Overdue Book Returned",
+        description: `Book is ${
+          status.daysOverdue
+        } days overdue. Fine amount: ₱${status.fineAmount.toFixed(
+          2
+        )}. User will be notified of the fine.`,
+        variant: "destructive",
+      });
+    }
+
+    // Validate borrow transaction has required fields
+    if (!borrow.userId || !borrow.bookId || !borrow.bookCopyId) {
+      throw new Error(
+        "Borrow transaction missing required fields (userId, bookId, or bookCopyId)"
+      );
+    }
+
+    // Get current librarian (for demo, using first librarian found)
+    const currentLibrarian = users.find((u) => u.role === "LIBRARIAN");
+    if (!currentLibrarian) {
+      throw new Error("No librarian found to process return");
+    }
+
+    // Create return transaction
+    const returnResponse = await fetch("/api/return-transactions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        borrowTransactionId: borrow.id,
+        userId: borrow.userId, // Add the user ID from the borrow transaction
+        bookId: borrow.bookId, // Add the book ID from the borrow transaction
+        bookCopyId: borrow.bookCopyId, // Add the book copy ID from the borrow transaction
+        returnCondition: copyFormData.condition || "GOOD", // Default to GOOD if not specified
+        librarianId: currentLibrarian.id,
+        notes: `Returned via copy management. Fine: ₱${status.fineAmount.toFixed(
+          2
+        )}`,
+      }),
+    });
+
+    if (!returnResponse.ok) {
+      const errorText = await returnResponse.text();
+      console.error(
+        "Return transaction creation failed:",
+        returnResponse.status,
+        errorText
+      );
+      throw new Error(
+        `Failed to create return transaction: ${returnResponse.status} ${errorText}`
+      );
+    }
+
+    // Update copy status to AVAILABLE
+    const copyResponse = await fetch(`/api/book-copies/${copy.id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        ...copyFormData,
+        status: "AVAILABLE",
+      }),
+    });
+
+    if (!copyResponse.ok) {
+      const errorText = await copyResponse.text();
+      console.error(
+        "Copy status update failed:",
+        copyResponse.status,
+        errorText
+      );
+      throw new Error(
+        `Failed to update copy status: ${copyResponse.status} ${errorText}`
+      );
+    }
+
+    // Return transaction created successfully - navigate to return books module
+    toast({
+      title: "Return Processed Successfully",
+      description: "Redirecting to return books module...",
+    });
+
+    // Navigate to return books module after a short delay
+    setTimeout(() => {
+      router.push("/dashboard?module=return-books");
+    }, 1500);
+  };
+
   const handleDeleteCopy = async (copy: BookCopy) => {
+    if (!copy.archiveReason) {
+      toast({
+        title: "Error",
+        description: "Please select a reason for archiving this copy.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       const response = await fetch(`/api/book-copies/${copy.id}/archive`, {
         method: "PATCH",
@@ -758,7 +1497,7 @@ export function BookInventoryEnhanced() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          reason: "Archived by librarian",
+          reason: copy.archiveReason,
         }),
       });
 
@@ -768,10 +1507,15 @@ export function BookInventoryEnhanced() {
       }
 
       // Refresh the data to get updated copy status and book counts
-      await fetchBooks();
+      await Promise.all([
+        fetchBooks(),
+        fetchBookCopies(),
+        fetchArchivedBookCopies(),
+      ]);
       toast({
         title: "Success",
-        description: "Book copy archived successfully.",
+        description:
+          "Book copy archived successfully. You can view it in the Archived tab.",
       });
     } catch (error) {
       console.error("Error archiving copy:", error);
@@ -807,15 +1551,45 @@ export function BookInventoryEnhanced() {
     setIsEditBookDialogOpen(true);
   };
 
-  const openEditCopyDialog = (copy: BookCopy) => {
+  const openEditCopyDialog = async (copy: BookCopy) => {
     setSelectedCopy(copy);
-    setCopyFormData({
+
+    // Initialize form data
+    let formData = {
       condition: copy.condition,
       status: copy.status,
       location: copy.location,
-      userId: copy.borrowerId || "",
-      dueDate: copy.dueDate || "",
-    });
+      userId: "",
+      dueDate: "",
+    };
+
+    // If copy is borrowed or reserved, try to get the associated user and due date
+    if (copy.status === "BORROWED" || copy.status === "RESERVED") {
+      try {
+        // Fetch the active borrow transaction for this copy
+        const response = await fetch(
+          `/api/borrow-transactions?bookCopyId=${copy.id}&status=ACTIVE`
+        );
+        if (response.ok) {
+          const borrowTransactions = await response.json();
+          const activeBorrow = borrowTransactions.find(
+            (t: any) => t.bookCopyId === copy.id && t.status === "ACTIVE"
+          );
+
+          if (activeBorrow) {
+            formData.userId = activeBorrow.userId || "";
+            formData.dueDate = activeBorrow.dueDate
+              ? new Date(activeBorrow.dueDate).toISOString().split("T")[0]
+              : "";
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching borrow transaction:", error);
+        // Continue with empty user/due date if fetch fails
+      }
+    }
+
+    setCopyFormData(formData);
     setIsEditCopyDialogOpen(true);
   };
 
@@ -849,6 +1623,38 @@ export function BookInventoryEnhanced() {
 
     return matchesSearch && matchesStatus && matchesCondition;
   });
+
+  const filteredArchivedBooks = (archivedBooks || []).filter((book) => {
+    const matchesSearch =
+      searchTerm === "" ||
+      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      book.isbn.includes(searchTerm) ||
+      book.callNumber.toLowerCase().includes(searchTerm.toLowerCase());
+
+    const matchesDate =
+      archiveDateFilter === "" ||
+      (book.deletionDate && book.deletionDate.includes(archiveDateFilter));
+
+    return matchesSearch && matchesDate;
+  });
+
+  const filteredArchivedBookCopies = (archivedBookCopies || []).filter(
+    (copy) => {
+      const matchesSearch =
+        searchTerm === "" ||
+        copy.book?.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        copy.book?.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        copy.book?.isbn.includes(searchTerm) ||
+        copy.id.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesDate =
+        archiveDateFilter === "" ||
+        (copy.archiveDate && copy.archiveDate.includes(archiveDateFilter));
+
+      return matchesSearch && matchesDate;
+    }
+  );
 
   const getStatusBadge = (status: BookCopy["status"]) => {
     switch (status) {
@@ -934,54 +1740,53 @@ export function BookInventoryEnhanced() {
     const [localDeletionReason, setLocalDeletionReason] = useState("");
     const [isOpen, setIsOpen] = useState(false);
 
-    const handleDeleteClick = () => {
+    const handleDeleteClick = async () => {
       if (!localDeletionReason.trim()) {
         toast({
           title: "Error",
-          description: "Please select a reason for removing this book.",
+          description: "Please select a reason for archiving this book.",
           variant: "destructive",
         });
         return;
       }
 
-      // Add to removed books list
-      const removedBook = {
-        ...book,
-        removalReason: localDeletionReason,
-        removalDate: new Date().toISOString().split("T")[0],
-      };
-      setRemovedBooks((prev) => [...prev, removedBook]);
+      try {
+        // Call the archive API
+        const response = await fetch(`/api/books/${book.id}/archive`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            reason: localDeletionReason,
+          }),
+        });
 
-      // Remove book from active books
-      const updatedBooks = books.filter((b) => b.id !== book.id);
-      setBooks(updatedBooks);
-
-      // Remove all copies of this book
-      const updatedCopies = bookCopies.filter((c) => c.bookId !== book.id);
-      setBookCopies(updatedCopies);
-
-      // Update global data stores
-      const globalBookIndex = books.findIndex((b) => b.id === book.id);
-      if (globalBookIndex !== -1) {
-        books.splice(globalBookIndex, 1);
-      }
-
-      // Remove copies from global store
-      for (let i = bookCopies.length - 1; i >= 0; i--) {
-        if (bookCopies[i].bookId === book.id) {
-          bookCopies.splice(i, 1);
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Failed to archive book");
         }
+
+        // Refresh both active and archived books
+        await Promise.all([fetchBooks(), fetchArchivedBooks()]);
+
+        // Close dialog and reset
+        setIsOpen(false);
+        setLocalDeletionReason("");
+
+        // Show success message
+        toast({
+          title: "Success",
+          description: `"${book.title}" has been successfully archived. You can view it in the Archived Books tab.`,
+        });
+      } catch (error) {
+        toast({
+          title: "Error",
+          description:
+            error instanceof Error ? error.message : "Failed to archive book",
+          variant: "destructive",
+        });
       }
-
-      // Close dialog and reset
-      setIsOpen(false);
-      setLocalDeletionReason("");
-
-      // Show success message
-      toast({
-        title: "Book Removed",
-        description: `"${book.title}" has been successfully removed from the inventory.`,
-      });
     };
 
     return (
@@ -1150,6 +1955,76 @@ export function BookInventoryEnhanced() {
     }
   };
 
+  // Recover archived book copy
+  const handleRecoverBookCopy = async (archivedCopy: BookCopy) => {
+    try {
+      const response = await fetch(
+        `/api/book-copies/${archivedCopy.id}/restore`,
+        {
+          method: "PATCH",
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to restore book copy");
+      }
+
+      // Refresh both active and archived book copies
+      await Promise.all([fetchBookCopies(), fetchArchivedBookCopies()]);
+
+      toast({
+        title: "Success",
+        description: "Book copy restored successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to restore book copy",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Permanently delete archived book copy
+  const handlePermanentlyDeleteBookCopy = async (archivedCopy: BookCopy) => {
+    try {
+      const response = await fetch(
+        `/api/book-copies/${archivedCopy.id}/permanent-delete`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(
+          errorData.error || "Failed to permanently delete book copy"
+        );
+      }
+
+      // Refresh archived book copies
+      await fetchArchivedBookCopies();
+
+      toast({
+        title: "Success",
+        description: "Book copy permanently deleted",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to permanently delete book copy",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
@@ -1164,30 +2039,35 @@ export function BookInventoryEnhanced() {
 
         <div className="flex space-x-2">
           <BatchQRPrinter
-            bookCopies={(books || []).flatMap((book) =>
-              (book.copies || []).map((copy) => ({
-                ...copy,
-                book: {
-                  id: book.id,
-                  title: book.title,
-                  author: book.author,
-                  isbn: book.isbn,
-                },
-              }))
-            )}
+            bookCopies={
+              (books || []).flatMap((book) =>
+                (book.copies || [])
+                  .filter((copy) => copy.status !== "ARCHIVED")
+                  .map((copy) => ({
+                    id: copy.id,
+                    bookId: copy.bookId,
+                    copyNumber: copy.copyNumber,
+                    condition: copy.condition,
+                    status: (copy.status === "ARCHIVED"
+                      ? "LOST"
+                      : copy.status) as
+                      | "AVAILABLE"
+                      | "BORROWED"
+                      | "RESERVED"
+                      | "LOST"
+                      | "DAMAGED",
+                    location: copy.location,
+                    book: {
+                      id: book.id,
+                      title: book.title,
+                      author: book.author,
+                      isbn: book.isbn,
+                    },
+                  }))
+              ) as any
+            }
           />
-          <Button
-            {...({ variant: "outline" } as any)}
-            onClick={() => setShowRemovedBooks(true)}
-          >
-            View Removed Books ({removedBooks.length})
-          </Button>
-          <Button
-            {...({ variant: "outline" } as any)}
-            onClick={() => setShowArchivedBooks(true)}
-          >
-            View Archived Books ({archivedBooks.length})
-          </Button>
+
           <Dialog
             open={isAddBookDialogOpen}
             onOpenChange={setIsAddBookDialogOpen}
@@ -1221,18 +2101,23 @@ export function BookInventoryEnhanced() {
                         value={bookFormData.isbn}
                         onChange={(e) => {
                           const value = e.target.value;
-                          handleBookInputChange("isbn", value);
-                          // Auto-format ISBN as user type
-                          if (value.length >= 10) {
-                            const formatted = formatISBN(value);
-                            if (formatted !== value) {
-                              // Update with formatted version
-                              setTimeout(() => {
-                                setBookFormData((prev) => ({
-                                  ...prev,
-                                  isbn: formatted,
-                                }));
-                              }, 100);
+                          // Only allow digits, hyphens, spaces, and X for ISBN-10
+                          const cleanValue = value.replace(/[^0-9\-\sX]/gi, "");
+                          // Limit to reasonable length (13 digits + formatting)
+                          if (cleanValue.replace(/[-\s]/g, "").length <= 13) {
+                            handleBookInputChange("isbn", cleanValue);
+                            // Auto-format ISBN as user type
+                            if (cleanValue.replace(/[-\s]/g, "").length >= 10) {
+                              const formatted = formatISBN(cleanValue);
+                              if (formatted !== cleanValue) {
+                                // Update with formatted version
+                                setTimeout(() => {
+                                  setBookFormData((prev) => ({
+                                    ...prev,
+                                    isbn: formatted,
+                                  }));
+                                }, 100);
+                              }
                             }
                           }
                         }}
@@ -1379,7 +2264,11 @@ export function BookInventoryEnhanced() {
                                 value={author.middleInitial}
                                 onChange={(e) => {
                                   const value = e.target.value.toUpperCase();
-                                  if (value.length <= 1) {
+                                  // Only allow single letters
+                                  if (
+                                    value.length <= 1 &&
+                                    /^[A-Za-z]*$/.test(value)
+                                  ) {
                                     updateAuthor(index, "middleInitial", value);
                                   }
                                 }}
@@ -1719,6 +2608,10 @@ export function BookInventoryEnhanced() {
             <Copy className="w-4 h-4 mr-2" />
             Copies ({bookCopies.length})
           </TabsTrigger>
+          <TabsTrigger value="archived" className="flex items-center">
+            <History className="w-4 h-4 mr-2" />
+            Archived ({archivedBookCopies.length})
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="books">
@@ -1893,7 +2786,9 @@ export function BookInventoryEnhanced() {
                           />
                           <Button
                             {...({ variant: "ghost", size: "sm" } as any)}
-                            onClick={() => openEditCopyDialog(copy)}
+                            onClick={() =>
+                              openEditCopyDialog(copy).catch(console.error)
+                            }
                           >
                             <Edit className="w-4 h-4" />
                           </Button>
@@ -1911,15 +2806,53 @@ export function BookInventoryEnhanced() {
                                   Archive Copy
                                 </AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Are you sure you want to archive this book
-                                  copy? The copy will be marked as lost and
+                                  Please provide a reason for archiving this
+                                  book copy. The copy will be marked as lost and
                                   removed from circulation.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
+                              <div className="grid gap-2 py-4">
+                                <Label htmlFor="archiveReason">
+                                  Reason for Archiving
+                                </Label>
+                                <Select
+                                  value={copy.archiveReason || ""}
+                                  onValueChange={(value) => {
+                                    setSelectedCopy({
+                                      ...copy,
+                                      archiveReason: value,
+                                    });
+                                  }}
+                                >
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select reason" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="Damaged Beyond Repair">
+                                      Damaged Beyond Repair
+                                    </SelectItem>
+                                    <SelectItem value="Lost">Lost</SelectItem>
+                                    <SelectItem value="Outdated Content">
+                                      Outdated Content
+                                    </SelectItem>
+                                    <SelectItem value="Duplicate Copy">
+                                      Duplicate Copy
+                                    </SelectItem>
+                                    <SelectItem value="Low Circulation">
+                                      Low Circulation
+                                    </SelectItem>
+                                    <SelectItem value="Space Constraints">
+                                      Space Constraints
+                                    </SelectItem>
+                                    <SelectItem value="Other">Other</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                                 <AlertDialogAction
                                   onClick={() => handleDeleteCopy(copy)}
+                                  disabled={!copy.archiveReason}
                                 >
                                   Archive Copy
                                 </AlertDialogAction>
@@ -1931,6 +2864,156 @@ export function BookInventoryEnhanced() {
                     </TableRow>
                   );
                 })}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        {/* Archived Book Copies Tab */}
+        <TabsContent value="archived" className="space-y-6">
+          {/* Archive Search and Filter */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <Filter className="w-5 h-5 mr-2" />
+                Search and Filter Archived Book Copies
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <Input
+                    placeholder="Search archived copies..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Input
+                    type="date"
+                    placeholder="Filter by archive date"
+                    value={archiveDateFilter}
+                    onChange={(e) => setArchiveDateFilter(e.target.value)}
+                  />
+                </div>
+                <Button>
+                  <Search className="w-4 h-4 mr-2" />
+                  Search
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Archived Book Copies Table */}
+          <div className="bg-white rounded-lg shadow">
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex justify-between items-center">
+                <h3 className="text-lg font-semibold">Archived Book Copies</h3>
+                <p className="text-sm text-gray-600">
+                  {filteredArchivedBookCopies.length} archived copies found
+                </p>
+              </div>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Copy ID</TableHead>
+                  <TableHead>Book Title & Author</TableHead>
+                  <TableHead>Copy #</TableHead>
+                  <TableHead>Archive Reason</TableHead>
+                  <TableHead>Archive Date</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredArchivedBookCopies.map((copy) => (
+                  <TableRow key={copy.id}>
+                    <TableCell className="font-medium">{copy.id}</TableCell>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">
+                          {copy.book?.title || "Unknown Book"}
+                        </div>
+                        <div className="text-sm text-gray-600">
+                          {copy.book?.author || "Unknown Author"}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          ISBN: {copy.book?.isbn || "N/A"}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-xs">
+                        Copy #{copy.copyNumber}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-xs">
+                        {copy.archiveReason || "No reason provided"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {copy.archiveDate
+                        ? new Date(copy.archiveDate).toLocaleDateString()
+                        : "N/A"}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRecoverBookCopy(copy)}
+                        >
+                          Restore
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="destructive" size="sm">
+                              Delete Permanently
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>
+                                Permanently Delete Book Copy
+                              </AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This action cannot be undone. The book copy will
+                                be permanently removed from the system.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() =>
+                                  handlePermanentlyDeleteBookCopy(copy)
+                                }
+                                className="bg-red-600 hover:bg-red-700"
+                              >
+                                Delete Permanently
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {filteredArchivedBookCopies.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8">
+                      <div className="text-gray-400 mb-4">
+                        <Copy className="w-16 h-16 mx-auto" />
+                      </div>
+                      <p className="text-sm text-gray-500">
+                        {searchTerm || archiveDateFilter
+                          ? "Try adjusting your search criteria."
+                          : "Book copies that are archived will appear here."}
+                      </p>
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </div>
@@ -1963,18 +3046,23 @@ export function BookInventoryEnhanced() {
                     value={bookFormData.isbn}
                     onChange={(e) => {
                       const value = e.target.value;
-                      handleBookInputChange("isbn", value);
-                      // Auto-format ISBN as user types
-                      if (value.length >= 10) {
-                        const formatted = formatISBN(value);
-                        if (formatted !== value) {
-                          // Update with formatted version
-                          setTimeout(() => {
-                            setBookFormData((prev) => ({
-                              ...prev,
-                              isbn: formatted,
-                            }));
-                          }, 100);
+                      // Only allow digits, hyphens, spaces, and X for ISBN-10
+                      const cleanValue = value.replace(/[^0-9\-\sX]/gi, "");
+                      // Limit to reasonable length (13 digits + formatting)
+                      if (cleanValue.replace(/[-\s]/g, "").length <= 13) {
+                        handleBookInputChange("isbn", cleanValue);
+                        // Auto-format ISBN as user types
+                        if (cleanValue.replace(/[-\s]/g, "").length >= 10) {
+                          const formatted = formatISBN(cleanValue);
+                          if (formatted !== cleanValue) {
+                            // Update with formatted version
+                            setTimeout(() => {
+                              setBookFormData((prev) => ({
+                                ...prev,
+                                isbn: formatted,
+                              }));
+                            }, 100);
+                          }
                         }
                       }
                     }}
@@ -2117,7 +3205,11 @@ export function BookInventoryEnhanced() {
                             value={author.middleInitial}
                             onChange={(e) => {
                               const value = e.target.value.toUpperCase();
-                              if (value.length <= 1) {
+                              // Only allow single letters
+                              if (
+                                value.length <= 1 &&
+                                /^[A-Za-z]*$/.test(value)
+                              ) {
                                 updateAuthor(index, "middleInitial", value);
                               }
                             }}
@@ -2802,7 +3894,7 @@ export function BookInventoryEnhanced() {
         open={isEditCopyDialogOpen}
         onOpenChange={setIsEditCopyDialogOpen}
       >
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Edit Copy</DialogTitle>
             <DialogDescription>
@@ -2863,152 +3955,67 @@ export function BookInventoryEnhanced() {
                 }
               />
             </div>
+
+            {/* User selection for borrowed/reserved status */}
+            {(copyFormData.status === "BORROWED" ||
+              copyFormData.status === "RESERVED") && (
+              <>
+                <div className="grid gap-2">
+                  <Label htmlFor="userId">User</Label>
+                  <Select
+                    value={copyFormData.userId}
+                    onValueChange={(value: string) =>
+                      handleCopyInputChange("userId", value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select user" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {users.map((user) => (
+                        <SelectItem key={user.id} value={user.id}>
+                          {user.firstName} {user.middleInitial} {user.lastName}{" "}
+                          ({user.role})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {copyFormData.status === "BORROWED" && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="dueDate">Due Date</Label>
+                    <Input
+                      id="dueDate"
+                      type="date"
+                      value={copyFormData.dueDate}
+                      onChange={(e) =>
+                        handleCopyInputChange("dueDate", e.target.value)
+                      }
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Return notification for BORROWED to AVAILABLE transition */}
+            {selectedCopy?.status === "BORROWED" &&
+              copyFormData.status === "AVAILABLE" && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <div className="flex items-center gap-2 text-amber-800">
+                    <AlertTriangle className="w-4 h-4" />
+                    <span className="text-sm font-medium">Return Process</span>
+                  </div>
+                  <p className="text-xs text-amber-700 mt-1">
+                    Changing status from BORROWED to AVAILABLE will process a
+                    return with overdue fine calculation.
+                  </p>
+                </div>
+              )}
           </div>
           <DialogFooter>
             <Button onClick={handleEditCopy}>Update Copy</Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Removed Books Dialog */}
-      <Dialog open={showRemovedBooks} onOpenChange={setShowRemovedBooks}>
-        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Removed Books</DialogTitle>
-            <DialogDescription>
-              Books that have been removed from the inventory
-            </DialogDescription>
-          </DialogHeader>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Book ID</TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead>Author</TableHead>
-                <TableHead>Removal Reason</TableHead>
-                <TableHead>Removal Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(removedBooks || []).map((book) => (
-                <TableRow key={book.id}>
-                  <TableCell>{book.id}</TableCell>
-                  <TableCell>{book.title}</TableCell>
-                  <TableCell>{book.author}</TableCell>
-                  <TableCell>{book.removalReason}</TableCell>
-                  <TableCell>{book.removalDate}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </DialogContent>
-      </Dialog>
-
-      {/* Archived Books Dialog */}
-      <Dialog open={showArchivedBooks} onOpenChange={setShowArchivedBooks}>
-        <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Archived Books</DialogTitle>
-            <DialogDescription>
-              Books that have been archived and can be recovered or permanently
-              deleted
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Date Filter */}
-          <div className="flex items-center space-x-4 mb-4">
-            <div className="flex items-center space-x-2">
-              <Label htmlFor="archiveDateFilter">Filter by Date:</Label>
-              <Input
-                id="archiveDateFilter"
-                type="date"
-                value={archiveDateFilter}
-                onChange={(e) => setArchiveDateFilter(e.target.value)}
-                className="w-40"
-              />
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setArchiveDateFilter("")}
-            >
-              Clear Filter
-            </Button>
-          </div>
-
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Book ID</TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead>Author</TableHead>
-                <TableHead>ISBN</TableHead>
-                <TableHead>Removal Reason</TableHead>
-                <TableHead>Removal Date</TableHead>
-                <TableHead>Archived By</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(archivedBooks || [])
-                .filter((book) => {
-                  if (!archiveDateFilter) return true;
-                  const deletionDate = book.deletionDate
-                    ? new Date(book.deletionDate).toISOString().split("T")[0]
-                    : null;
-                  return deletionDate === archiveDateFilter;
-                })
-                .map((book) => (
-                  <TableRow key={book.id}>
-                    <TableCell className="font-mono text-sm">
-                      {book.id}
-                    </TableCell>
-                    <TableCell className="font-medium">{book.title}</TableCell>
-                    <TableCell>{book.author}</TableCell>
-                    <TableCell className="font-mono text-sm">
-                      {book.isbn}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-xs">
-                        {book.deletionReason || "No reason provided"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {book.deletionDate
-                        ? new Date(book.deletionDate).toLocaleDateString()
-                        : "Unknown"}
-                    </TableCell>
-                    <TableCell className="text-sm">System</TableCell>
-                    <TableCell>
-                      <div className="flex space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleRecoverBook(book)}
-                        >
-                          <Eye className="w-4 h-4 mr-1" />
-                          Restore
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => handlePermanentlyDeleteBook(book)}
-                        >
-                          <Trash2 className="w-4 h-4 mr-1" />
-                          Delete
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-            </TableBody>
-          </Table>
-
-          {archivedBooks.length === 0 && (
-            <div className="text-center text-gray-500 py-8">
-              No archived books found
-            </div>
-          )}
         </DialogContent>
       </Dialog>
     </div>

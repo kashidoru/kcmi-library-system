@@ -19,62 +19,57 @@ export async function GET(request: Request) {
     const bookCopyId = searchParams.get('bookCopyId')
     const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : 100
 
-    let whereClause = ''
-    
+    // Fetch using Prisma to avoid case-sensitive table name issues in production
+    const where: any = {}
+    if (bookCopyId) {
+      where.bookCopyId = bookCopyId
+    }
     if (bookId) {
-      // Get condition history for all copies of a specific book
-      whereClause = 'WHERE bc.bookId = ?'
-    } else if (bookCopyId) {
-      // Get condition history for a specific copy
-      whereClause = 'WHERE cc.bookCopyId = ?'
+      // Filter by related book id via relation
+      where.bookcopy = { bookId }
     }
 
-    // Build the query dynamically to avoid array parameter issues
-    let query = `
-      SELECT 
-        cc.id,
-        cc.bookCopyId,
-        cc.date,
-        cc.previousCondition,
-        cc.newCondition,
-        cc.reason,
-        cc.librarianId,
-        bc.copyNumber,
-        b.title as bookTitle,
-        b.author as bookAuthor,
-        b.isbn as bookIsbn,
-        CONCAT(u.firstName, ' ', u.lastName) as librarianName
-      FROM ConditionChange cc
-      JOIN BookCopy bc ON cc.bookCopyId = bc.id
-      JOIN Book b ON bc.bookId = b.id
-      LEFT JOIN User u ON cc.librarianId = u.id
-      ${whereClause}
-      ORDER BY cc.date DESC
-      LIMIT ?
-    `
+    const records = await prisma.conditionchange.findMany({
+      where,
+      include: {
+        bookcopy: {
+          include: {
+            book: true,
+          },
+        },
+      },
+      orderBy: { date: 'desc' },
+      take: limit,
+    })
 
-    let conditionHistory
-    if (bookId) {
-      conditionHistory = await prisma.$queryRawUnsafe(query, bookId, limit)
-    } else if (bookCopyId) {
-      conditionHistory = await prisma.$queryRawUnsafe(query, bookCopyId, limit)
-    } else {
-      conditionHistory = await prisma.$queryRawUnsafe(query, limit)
-    }
+    // Batch fetch librarian names
+    const librarianIds = Array.from(
+      new Set(records.map(r => r.librarianId).filter((id): id is string => Boolean(id)))
+    )
 
-    // Transform the data to match the ConditionChange interface expected by the frontend
-    const transformedHistory = (conditionHistory as any[]).map(record => ({
+    const librarians = librarianIds.length
+      ? await prisma.user.findMany({
+          where: { id: { in: librarianIds } },
+          select: { id: true, firstName: true, lastName: true },
+        })
+      : []
+
+    const librarianMap = new Map(
+      librarians.map(l => [l.id, `${l.firstName} ${l.lastName}`.trim()])
+    )
+
+    const transformedHistory = records.map(record => ({
       id: record.id,
       bookCopyId: record.bookCopyId,
-      bookTitle: record.bookTitle,
-      copyNumber: record.copyNumber,
+      bookTitle: record.bookcopy.book.title,
+      copyNumber: record.bookcopy.copyNumber,
       previousCondition: record.previousCondition,
       newCondition: record.newCondition,
       reason: record.reason,
       librarianId: record.librarianId,
-      librarianName: record.librarianName || 'Unknown',
+      librarianName: librarianMap.get(record.librarianId) || 'Unknown',
       changeDate: record.date,
-      severity: getSeverity(record.previousCondition, record.newCondition)
+      severity: getSeverity(record.previousCondition as any, record.newCondition as any),
     }))
 
     return NextResponse.json(transformedHistory)

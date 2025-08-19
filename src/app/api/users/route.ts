@@ -152,7 +152,41 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    // Handle both FormData and JSON requests
+    let formData;
+    let body;
+    
+    try {
+      // Try to parse as FormData first
+      formData = await request.formData();
+      body = {
+        firstName: formData.get('firstName') as string,
+        middleInitial: formData.get('middleInitial') as string,
+        lastName: formData.get('lastName') as string,
+        email: formData.get('email') as string,
+        password: formData.get('password') as string,
+        role: formData.get('role') as string,
+        status: formData.get('status') as string,
+        academicLevelType: formData.get('academicLevelType') as string,
+        gradeLevel: formData.get('gradeLevel') as string,
+        course: formData.get('course') as string,
+        department: formData.get('department') as string,
+        librarianRole: formData.get('librarianRole') as string,
+        studentPhoto: formData.get('studentPhoto'),
+        idPhoto: formData.get('idPhoto'),
+      };
+    } catch (formDataError) {
+      // Fallback to JSON parsing
+      try {
+        body = await request.json();
+      } catch (jsonError) {
+        return NextResponse.json(
+          { error: "Invalid request format. Expected FormData or JSON." },
+          { status: 400 }
+        );
+      }
+    }
+    
     const {
       firstName,
       middleInitial,
@@ -188,6 +222,58 @@ export async function POST(request: NextRequest) {
 
     // Generate ID because schema uses String @id without default
     const generatedId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    
+
+
+    // Handle file uploads if present
+    let studentPhotoUrl = null;
+    let idPhotoUrl = null;
+    
+    if (studentPhoto instanceof File) {
+      // Handle student photo upload
+      const formData = new FormData();
+      formData.append('file', studentPhoto);
+      formData.append('folder', 'student-photos');
+      
+      try {
+        const uploadResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/upload`, {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (uploadResponse.ok) {
+          const uploadResult = await uploadResponse.json();
+          studentPhotoUrl = uploadResult.url;
+        }
+      } catch (uploadError) {
+        console.error('Error uploading student photo:', uploadError);
+      }
+    } else if (typeof studentPhoto === 'string') {
+      studentPhotoUrl = studentPhoto;
+    }
+    
+    if (idPhoto instanceof File) {
+      // Handle ID photo upload
+      const formData = new FormData();
+      formData.append('file', idPhoto);
+      formData.append('folder', 'id-photos');
+      
+      try {
+        const uploadResponse = await fetch(`${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/upload`, {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (uploadResponse.ok) {
+          const uploadResult = await uploadResponse.json();
+          idPhotoUrl = uploadResult.url;
+        }
+      } catch (uploadError) {
+        console.error('Error uploading ID photo:', uploadError);
+      }
+    } else if (typeof idPhoto === 'string') {
+      idPhotoUrl = idPhoto;
+    }
 
     // Create user
     const user = await prisma.user.create({
@@ -204,8 +290,8 @@ export async function POST(request: NextRequest) {
         course,
         department,
         librarianRole,
-        studentPhoto,
-        idPhoto,
+        studentPhoto: studentPhotoUrl,
+        idPhoto: idPhotoUrl,
         dateCreated: new Date(),
       },
     });

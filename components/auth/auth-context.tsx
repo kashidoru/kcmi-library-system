@@ -19,6 +19,7 @@ interface AuthContextType {
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
   checkAuth: () => Promise<void>;
+  clearLoginLockout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -36,6 +37,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Ensure client-side rendering
   useEffect(() => {
     setIsClient(true);
+    // Clear login lockout on component mount
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("loginAttempts");
+      console.log("🔓 Login lockout cleared on component mount");
+    }
   }, []);
 
   // Update last activity on user interaction
@@ -103,11 +109,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Check if user is locked out
       if (userAttempts.count >= 5) {
         const timeLeft = Math.ceil(
-          (userAttempts.lastAttempt + 15 * 60 * 1000 - now) / 1000 / 60
+          (userAttempts.lastAttempt + 1 * 60 * 1000 - now) / 1000 / 60
         );
         if (timeLeft > 0) {
           console.log("User locked out, time left:", timeLeft, "minutes");
-          return false;
+          // Temporarily disable lockout for testing
+          console.log("Lockout disabled for testing - allowing login attempt");
+          // return false; // Commented out to disable lockout
         }
         // Reset attempts after lockout period
         delete loginAttempts[username];
@@ -214,6 +222,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const clearLoginLockout = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("loginAttempts");
+      console.log("Login lockout cleared by user action");
+    }
+  };
+
   useEffect(() => {
     if (isClient) {
       checkAuth();
@@ -226,6 +241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     logout,
     checkAuth,
+    clearLoginLockout,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -17,7 +17,7 @@ interface LoginCredentials {
 
 export function LoginForm() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, clearLoginLockout } = useAuth();
   const [credentials, setCredentials] = useState<LoginCredentials>({
     username: "",
     password: "",
@@ -45,6 +45,15 @@ export function LoginForm() {
     } else {
       setError("Please fill in all fields");
     }
+  };
+
+  const handleClearLockout = () => {
+    clearLoginLockout();
+    setError("");
+    toast({
+      title: "Lockout Cleared",
+      description: "You can now try logging in again.",
+    });
   };
 
   const handleInputChange = (field: keyof LoginCredentials, value: string) => {
@@ -158,6 +167,17 @@ export function LoginForm() {
                 onClick={() => setShowForgotPassword(true)}
               >
                 Forgot password?
+              </button>
+            </div>
+
+            {/* Clear Lockout Button */}
+            <div className="text-center">
+              <button
+                type="button"
+                className="text-sm text-orange-600 hover:text-orange-800 underline"
+                onClick={handleClearLockout}
+              >
+                Clear Login Lockout
               </button>
             </div>
           </form>

@@ -1481,6 +1481,9 @@ export function BookInventoryEnhanced() {
   };
 
   const handleDeleteCopy = async (copy: BookCopy) => {
+    console.log("handleDeleteCopy called with copy:", copy);
+    console.log("Archive reason:", copy.archiveReason);
+    
     if (!copy.archiveReason) {
       toast({
         title: "Error",
@@ -1491,6 +1494,8 @@ export function BookInventoryEnhanced() {
     }
 
     try {
+      console.log("Sending archive request for copy:", copy.id, "with reason:", copy.archiveReason);
+      
       const response = await fetch(`/api/book-copies/${copy.id}/archive`, {
         method: "PATCH",
         headers: {
@@ -1501,10 +1506,16 @@ export function BookInventoryEnhanced() {
         }),
       });
 
+      console.log("Archive response status:", response.status);
+      
       if (!response.ok) {
         const errorData = await response.json();
+        console.error("Archive API error:", errorData);
         throw new Error(errorData.error || "Failed to archive copy");
       }
+
+      const result = await response.json();
+      console.log("Archive successful:", result);
 
       // Refresh the data to get updated copy status and book counts
       await Promise.all([
@@ -2818,6 +2829,7 @@ export function BookInventoryEnhanced() {
                                 <Select
                                   value={copy.archiveReason || ""}
                                   onValueChange={(value) => {
+                                    console.log("Archive reason selected:", value, "for copy:", copy.id);
                                     setSelectedCopy({
                                       ...copy,
                                       archiveReason: value,
@@ -2851,7 +2863,10 @@ export function BookInventoryEnhanced() {
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                                 <AlertDialogAction
-                                  onClick={() => handleDeleteCopy(copy)}
+                                  onClick={() => {
+                                    console.log("Archive button clicked for copy:", copy.id, "reason:", copy.archiveReason);
+                                    handleDeleteCopy(copy);
+                                  }}
                                   disabled={!copy.archiveReason}
                                 >
                                   Archive Copy

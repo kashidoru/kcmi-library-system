@@ -220,8 +220,27 @@ export function OPAC() {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to fetch books");
       }
-      const data: Book[] = await response.json();
-      setBooks(data);
+      const data = await response.json();
+
+      // Handle different API response structures
+      let books = [];
+      if (data && Array.isArray(data)) {
+        books = data;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        books = data.data;
+      } else if (
+        data &&
+        data.data &&
+        data.data.books &&
+        Array.isArray(data.data.books)
+      ) {
+        books = data.data.books;
+      } else {
+        console.warn("Unexpected books API response structure:", data);
+        books = [];
+      }
+
+      setBooks(books);
     } catch (error) {
       console.error("Error fetching books:", error);
       setError(
@@ -252,24 +271,31 @@ export function OPAC() {
     }
   };
 
-  const filteredBooks = books.filter((book) => {
+  const filteredBooks = (Array.isArray(books) ? books : []).filter((book) => {
+    if (!book || typeof book !== "object") return false;
+
     const matchesSearch =
       searchTerm === "" ||
-      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.isbn.includes(searchTerm) ||
-      book.callNumber.toLowerCase().includes(searchTerm.toLowerCase());
+      (book.title &&
+        book.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.author &&
+        book.author.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.isbn && book.isbn.includes(searchTerm)) ||
+      (book.callNumber &&
+        book.callNumber.toLowerCase().includes(searchTerm.toLowerCase()));
 
     const matchesCategory =
-      selectedCategory === null || book.category === selectedCategory;
+      selectedCategory === null ||
+      (book.category && book.category === selectedCategory);
     const matchesAvailability =
       availabilityFilter === "all" ||
       (availabilityFilter === "available" && book.availableCopies > 0) ||
       (availabilityFilter === "borrowed" && book.availableCopies === 0);
     const matchesCondition =
       conditionFilter === "all" ||
-      book.condition.toLowerCase() === conditionFilter;
-    const matchesYear = yearFilter === "" || book.year.includes(yearFilter);
+      (book.condition && book.condition.toLowerCase() === conditionFilter);
+    const matchesYear =
+      yearFilter === "" || (book.year && book.year.includes(yearFilter));
 
     return (
       matchesSearch &&
@@ -378,7 +404,9 @@ export function OPAC() {
   const getCategoryStats = () => {
     const stats: { [key: string]: number } = {};
     CATEGORIES.forEach((cat) => {
-      stats[cat.id] = books.filter((book) => book.category === cat.id).length;
+      stats[cat.id] = Array.isArray(books)
+        ? books.filter((book) => book && book.category === cat.id).length
+        : 0;
     });
     return stats;
   };
@@ -386,7 +414,7 @@ export function OPAC() {
   const categoryStats = getCategoryStats();
 
   const printAllBooksQR = () => {
-    if (filteredBooks.length > 0) {
+    if (Array.isArray(filteredBooks) && filteredBooks.length > 0) {
       const printWindow = window.open("", "_blank");
       if (printWindow) {
         const booksHTML = filteredBooks
@@ -515,25 +543,34 @@ export function OPAC() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-slate-700">
-              {books.length}
+              {Array.isArray(books) ? books.length : 0}
             </div>
             <div className="text-sm text-slate-600">Total Books</div>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-slate-700">
-              {books.filter((book) => book.availableCopies > 0).length}
+              {Array.isArray(books)
+                ? books.filter((book) => book && book.availableCopies > 0)
+                    .length
+                : 0}
             </div>
             <div className="text-sm text-slate-600">Available Books</div>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-slate-700">
-              {books.filter((book) => book.condition === "EXCELLENT").length}
+              {Array.isArray(books)
+                ? books.filter((book) => book && book.condition === "EXCELLENT")
+                    .length
+                : 0}
             </div>
             <div className="text-sm text-slate-600">Excellent Condition</div>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-slate-700">
-              {books.filter((book) => book.condition === "DAMAGED").length}
+              {Array.isArray(books)
+                ? books.filter((book) => book && book.condition === "DAMAGED")
+                    .length
+                : 0}
             </div>
             <div className="text-sm text-slate-600">Need Attention</div>
           </div>
@@ -808,95 +845,98 @@ export function OPAC() {
             {searchTerm && ` - Search Results`}
           </h2>
           <div className="text-sm text-slate-600">
-            {filteredBooks.length} of {books.length} books found
+            {Array.isArray(filteredBooks) ? filteredBooks.length : 0} of{" "}
+            {Array.isArray(books) ? books.length : 0} books found
           </div>
         </div>
 
         {/* Grid View */}
         {viewMode === "grid" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredBooks.map((book) => (
-              <Card
-                key={book.id}
-                className="group hover:shadow-lg transition-all duration-300 border-slate-200 hover:border-slate-300 overflow-hidden cursor-pointer"
-                onClick={() => {
-                  setSelectedBook(book);
-                  setIsViewDialogOpen(true);
-                }}
-              >
-                <CardHeader className="pb-3 bg-slate-50">
-                  <div className="flex justify-between items-start mb-3">
-                    <Badge
-                      variant="outline"
-                      className="text-xs font-medium border-slate-300 text-slate-700 bg-slate-100"
-                    >
-                      {book.category}
-                    </Badge>
-                    {getAvailabilityBadge(book.availabilityStatus)}
-                  </div>
-                  <CardTitle className="text-base leading-tight line-clamp-2 text-slate-800 group-hover:text-slate-600 transition-colors">
-                    {book.title}
-                  </CardTitle>
-                  {book.subtitle && (
-                    <CardDescription className="text-xs line-clamp-1 text-slate-600">
-                      {book.subtitle}
-                    </CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="space-y-3 text-sm">
-                    <div className="flex items-start gap-2">
-                      <span className="font-semibold text-slate-700 min-w-[60px]">
-                        Author:
-                      </span>
-                      <span className="text-slate-800">{book.author}</span>
+            {filteredBooks &&
+              Array.isArray(filteredBooks) &&
+              filteredBooks.map((book) => (
+                <Card
+                  key={book.id}
+                  className="group hover:shadow-lg transition-all duration-300 border-slate-200 hover:border-slate-300 overflow-hidden cursor-pointer"
+                  onClick={() => {
+                    setSelectedBook(book);
+                    setIsViewDialogOpen(true);
+                  }}
+                >
+                  <CardHeader className="pb-3 bg-slate-50">
+                    <div className="flex justify-between items-start mb-3">
+                      <Badge
+                        variant="outline"
+                        className="text-xs font-medium border-slate-300 text-slate-700 bg-slate-100"
+                      >
+                        {book.category}
+                      </Badge>
+                      {getAvailabilityBadge(book.availabilityStatus)}
                     </div>
-                    <div className="flex items-start gap-2">
-                      <span className="font-semibold text-slate-700 min-w-[60px]">
-                        Publisher:
-                      </span>
-                      <span className="text-slate-800">
-                        {book.publisher} ({book.year})
-                      </span>
+                    <CardTitle className="text-base leading-tight line-clamp-2 text-slate-800 group-hover:text-slate-600 transition-colors">
+                      {book.title}
+                    </CardTitle>
+                    {book.subtitle && (
+                      <CardDescription className="text-xs line-clamp-1 text-slate-600">
+                        {book.subtitle}
+                      </CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-start gap-2">
+                        <span className="font-semibold text-slate-700 min-w-[60px]">
+                          Author:
+                        </span>
+                        <span className="text-slate-800">{book.author}</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="font-semibold text-slate-700 min-w-[60px]">
+                          Publisher:
+                        </span>
+                        <span className="text-slate-800">
+                          {book.publisher} ({book.year})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-700 min-w-[60px]">
+                          Condition:
+                        </span>
+                        {getConditionBadge(book.condition)}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-700 min-w-[60px]">
+                          Copies:
+                        </span>
+                        <span className="text-emerald-600 font-bold">
+                          {book.availableCopies}
+                        </span>
+                        <span className="text-slate-400">/</span>
+                        <span className="text-slate-800 font-medium">
+                          {book.totalCopies}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <MapPin className="w-4 h-4 text-slate-500" />
+                        <span className="text-xs text-slate-600 font-medium">
+                          {book.shelfLocation}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-700 min-w-[60px]">
-                        Condition:
-                      </span>
-                      {getConditionBadge(book.condition)}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-700 min-w-[60px]">
-                        Copies:
-                      </span>
-                      <span className="text-emerald-600 font-bold">
-                        {book.availableCopies}
-                      </span>
-                      <span className="text-slate-400">/</span>
-                      <span className="text-slate-800 font-medium">
-                        {book.totalCopies}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                      <MapPin className="w-4 h-4 text-slate-500" />
-                      <span className="text-xs text-slate-600 font-medium">
-                        {book.shelfLocation}
-                      </span>
-                    </div>
-                  </div>
 
-                  {/* QR Code with enhanced styling */}
-                  <div className="mt-4 flex justify-center p-3 bg-slate-50 rounded-lg border border-slate-200">
-                    <QRCode
-                      bookId={book.id}
-                      isbn={book.isbn}
-                      size={80}
-                      showActions={false}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    {/* QR Code with enhanced styling */}
+                    <div className="mt-4 flex justify-center p-3 bg-slate-50 rounded-lg border border-slate-200">
+                      <QRCode
+                        bookId={book.id}
+                        isbn={book.isbn}
+                        size={80}
+                        showActions={false}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
           </div>
         )}
 
@@ -916,67 +956,70 @@ export function OPAC() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredBooks.map((book) => (
-                  <TableRow
-                    key={book.id}
-                    className="cursor-pointer hover:bg-gray-50 transition-colors"
-                    onClick={() => openBookDetails(book)}
-                  >
-                    <TableCell>
-                      <div>
-                        <div className="font-medium">{book.title}</div>
-                        {book.subtitle && (
-                          <div className="text-sm text-gray-600">
-                            {book.subtitle}
-                          </div>
-                        )}
-                        <div className="text-xs text-gray-500 mt-1">
-                          ISBN: {book.isbn} | Call No: {book.callNumber}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div>
-                        <div className="font-medium">{book.author}</div>
-                        <div className="text-sm text-gray-600">
-                          {book.publisher} ({book.year})
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{book.category}</Badge>
-                    </TableCell>
-                    <TableCell>{getConditionBadge(book.condition)}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center">
-                        <MapPin className="w-4 h-4 mr-1 text-gray-400" />
-                        <span className="text-sm">{book.shelfLocation}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm">
+                {filteredBooks &&
+                  Array.isArray(filteredBooks) &&
+                  filteredBooks.map((book) => (
+                    <TableRow
+                      key={book.id}
+                      className="cursor-pointer hover:bg-gray-50 transition-colors"
+                      onClick={() => openBookDetails(book)}
+                    >
+                      <TableCell>
                         <div>
-                          {book.availableCopies} of {book.totalCopies} available
+                          <div className="font-medium">{book.title}</div>
+                          {book.subtitle && (
+                            <div className="text-sm text-gray-600">
+                              {book.subtitle}
+                            </div>
+                          )}
+                          <div className="text-xs text-gray-500 mt-1">
+                            ISBN: {book.isbn} | Call No: {book.callNumber}
+                          </div>
                         </div>
-                        {getAvailabilityBadge(book.availabilityStatus)}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <QRCode
-                        bookId={book.id}
-                        isbn={book.isbn}
-                        size={60}
-                        showActions={false}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{book.author}</div>
+                          <div className="text-sm text-gray-600">
+                            {book.publisher} ({book.year})
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{book.category}</Badge>
+                      </TableCell>
+                      <TableCell>{getConditionBadge(book.condition)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center">
+                          <MapPin className="w-4 h-4 mr-1 text-gray-400" />
+                          <span className="text-sm">{book.shelfLocation}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm">
+                          <div>
+                            {book.availableCopies} of {book.totalCopies}{" "}
+                            available
+                          </div>
+                          {getAvailabilityBadge(book.availabilityStatus)}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <QRCode
+                          bookId={book.id}
+                          isbn={book.isbn}
+                          size={60}
+                          showActions={false}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
               </TableBody>
             </Table>
           </div>
         )}
 
-        {filteredBooks.length === 0 && (
+        {(!Array.isArray(filteredBooks) || filteredBooks.length === 0) && (
           <div className="p-8 text-center">
             <BookOpen className="w-12 h-12 mx-auto text-gray-400 mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">
@@ -1189,33 +1232,35 @@ export function OPAC() {
                       Copy Details
                     </h3>
                     <div className="space-y-3">
-                      {selectedBook.copies.map((copy) => (
-                        <div
-                          key={copy.id}
-                          className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="text-sm font-medium">
-                              Copy #{copy.copyNumber}
+                      {selectedBook.copies &&
+                        Array.isArray(selectedBook.copies) &&
+                        selectedBook.copies.map((copy) => (
+                          <div
+                            key={copy.id}
+                            className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border"
+                          >
+                            <div className="flex items-center gap-4">
+                              <div className="text-sm font-medium">
+                                Copy #{copy.copyNumber}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {getConditionBadge(copy.condition)}
+                                <Badge
+                                  variant={
+                                    copy.status === "AVAILABLE"
+                                      ? "default"
+                                      : "secondary"
+                                  }
+                                >
+                                  {copy.status}
+                                </Badge>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              {getConditionBadge(copy.condition)}
-                              <Badge
-                                variant={
-                                  copy.status === "AVAILABLE"
-                                    ? "default"
-                                    : "secondary"
-                                }
-                              >
-                                {copy.status}
-                              </Badge>
+                            <div className="text-xs text-gray-500">
+                              Location: {copy.location}
                             </div>
                           </div>
-                          <div className="text-xs text-gray-500">
-                            Location: {copy.location}
-                          </div>
-                        </div>
-                      ))}
+                        ))}
                     </div>
                   </div>
                 )}
@@ -1232,10 +1277,15 @@ export function OPAC() {
               <DialogDescription>{selectedBook?.title}</DialogDescription>
             </DialogHeader>
 
-            {selectedBookQueue.length > 0 ? (
+            {selectedBookQueue &&
+            Array.isArray(selectedBookQueue) &&
+            selectedBookQueue.length > 0 ? (
               <div className="space-y-4">
                 <div className="text-sm text-gray-600">
-                  {selectedBookQueue.length} person(s) in queue
+                  {selectedBookQueue && Array.isArray(selectedBookQueue)
+                    ? selectedBookQueue.length
+                    : 0}{" "}
+                  person(s) in queue
                 </div>
 
                 <Table>
@@ -1250,45 +1300,49 @@ export function OPAC() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {selectedBookQueue.map((queueItem) => (
-                      <TableRow key={queueItem.id}>
-                        <TableCell className="font-medium">
-                          #{queueItem.queuePosition}
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div className="font-medium">
-                              {queueItem.borrowerName}
+                    {selectedBookQueue &&
+                      Array.isArray(selectedBookQueue) &&
+                      selectedBookQueue.map((queueItem) => (
+                        <TableRow key={queueItem.id}>
+                          <TableCell className="font-medium">
+                            #{queueItem.queuePosition}
+                          </TableCell>
+                          <TableCell>
+                            <div>
+                              <div className="font-medium">
+                                {queueItem.borrowerName}
+                              </div>
+                              <div className="text-sm text-gray-600">
+                                {queueItem.borrowerEmail}
+                              </div>
                             </div>
-                            <div className="text-sm text-gray-600">
-                              {queueItem.borrowerEmail}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>{queueItem.borrowerRole}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline">#{queueItem.priority}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              queueItem.status === "ACTIVE"
-                                ? "default"
-                                : queueItem.status === "READY"
-                                ? "secondary"
-                                : "outline"
-                            }
-                          >
-                            {queueItem.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {new Date(
-                            queueItem.reservationDate
-                          ).toLocaleDateString()}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          </TableCell>
+                          <TableCell>{queueItem.borrowerRole}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline">
+                              #{queueItem.priority}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                queueItem.status === "ACTIVE"
+                                  ? "default"
+                                  : queueItem.status === "READY"
+                                  ? "secondary"
+                                  : "outline"
+                              }
+                            >
+                              {queueItem.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {new Date(
+                              queueItem.reservationDate
+                            ).toLocaleDateString()}
+                          </TableCell>
+                        </TableRow>
+                      ))}
                   </TableBody>
                 </Table>
               </div>

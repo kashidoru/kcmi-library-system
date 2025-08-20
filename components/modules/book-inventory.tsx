@@ -172,8 +172,27 @@ export function BookInventory() {
         throw new Error(errorData.error || "Failed to fetch books");
       }
       const data = await response.json();
-      console.log("Regular books fetched:", data.length, "books");
-      setBooks(data);
+
+      // Handle different API response structures
+      let books = [];
+      if (data && Array.isArray(data)) {
+        books = data;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        books = data.data;
+      } else if (
+        data &&
+        data.data &&
+        data.data.books &&
+        Array.isArray(data.data.books)
+      ) {
+        books = data.data.books;
+      } else {
+        console.warn("Unexpected books API response structure:", data);
+        books = [];
+      }
+
+      console.log("Regular books fetched:", books.length, "books");
+      setBooks(books);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch books");
       console.error("Error fetching books:", err);
@@ -191,8 +210,27 @@ export function BookInventory() {
         throw new Error(errorData.error || "Failed to fetch archived books");
       }
       const data = await response.json();
-      console.log("Archived books fetched:", data.length, "books");
-      setArchivedBooks(data);
+
+      // Handle different API response structures
+      let archivedBooks = [];
+      if (data && Array.isArray(data)) {
+        archivedBooks = data;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        archivedBooks = data.data;
+      } else if (
+        data &&
+        data.data &&
+        data.data.books &&
+        Array.isArray(data.data.books)
+      ) {
+        archivedBooks = data.data.books;
+      } else {
+        console.warn("Unexpected archived books API response structure:", data);
+        archivedBooks = [];
+      }
+
+      console.log("Archived books fetched:", archivedBooks.length, "books");
+      setArchivedBooks(archivedBooks);
     } catch (err) {
       console.error("Error fetching archived books:", err);
       setArchivedBooks([]); // Ensure it's empty on error
@@ -525,23 +563,30 @@ export function BookInventory() {
   };
 
   // REQ020 & REQ021: Search and filter functionality
-  const filteredBooks = books.filter((book) => {
+  const filteredBooks = (Array.isArray(books) ? books : []).filter((book) => {
+    if (!book || typeof book !== "object") return false;
+
     const matchesSearch =
       searchTerm === "" ||
-      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.isbn.includes(searchTerm) ||
-      book.callNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.id.toLowerCase().includes(searchTerm.toLowerCase());
+      (book.title &&
+        book.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.author &&
+        book.author.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.isbn && book.isbn.includes(searchTerm)) ||
+      (book.callNumber &&
+        book.callNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.id && book.id.toLowerCase().includes(searchTerm.toLowerCase()));
 
     const matchesDDC =
-      ddcFilter === "all" || book.ddcClassification.startsWith(ddcFilter);
+      ddcFilter === "all" ||
+      (book.ddcClassification && book.ddcClassification.startsWith(ddcFilter));
     const matchesAvailability =
       availabilityFilter === "all" ||
-      book.availabilityStatus.toLowerCase() === availabilityFilter;
+      (book.availabilityStatus &&
+        book.availabilityStatus.toLowerCase() === availabilityFilter);
     const matchesCondition =
       conditionFilter === "all" ||
-      book.condition.toLowerCase() === conditionFilter;
+      (book.condition && book.condition.toLowerCase() === conditionFilter);
 
     return (
       matchesSearch && matchesDDC && matchesAvailability && matchesCondition
@@ -549,14 +594,21 @@ export function BookInventory() {
   });
 
   // Filter archived books
-  const filteredArchivedBooks = archivedBooks.filter((book) => {
+  const filteredArchivedBooks = (
+    Array.isArray(archivedBooks) ? archivedBooks : []
+  ).filter((book) => {
+    if (!book || typeof book !== "object") return false;
+
     const matchesSearch =
       searchTerm === "" ||
-      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.isbn.includes(searchTerm) ||
-      book.callNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.id.toLowerCase().includes(searchTerm.toLowerCase());
+      (book.title &&
+        book.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.author &&
+        book.author.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.isbn && book.isbn.includes(searchTerm)) ||
+      (book.callNumber &&
+        book.callNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.id && book.id.toLowerCase().includes(searchTerm.toLowerCase()));
 
     const matchesDate =
       archiveDateFilter === "" ||
@@ -640,16 +692,18 @@ export function BookInventory() {
         {/* REQ016: Add new book entries */}
         <div className="flex gap-2">
           <BatchQRPrinter
-            bookCopies={(books || []).flatMap((book) =>
-              (book.copies || []).map((copy) => ({
-                ...copy,
-                book: {
-                  id: book.id,
-                  title: book.title,
-                  author: book.author,
-                  isbn: book.isbn,
-                },
-              }))
+            bookCopies={(Array.isArray(books) ? books : []).flatMap((book) =>
+              (book && Array.isArray(book.copies) ? book.copies : []).map(
+                (copy) => ({
+                  ...copy,
+                  book: {
+                    id: book.id,
+                    title: book.title,
+                    author: book.author,
+                    isbn: book.isbn,
+                  },
+                })
+              )
             )}
           />
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
@@ -1186,7 +1240,8 @@ export function BookInventory() {
                     {filteredArchivedBooks.length} archived books found
                     {filteredArchivedBooks.length > 0 && (
                       <span className="ml-2 text-xs text-blue-600">
-                        (Debug: {filteredArchivedBooks.map(b => b.title).join(', ')})
+                        (Debug:{" "}
+                        {filteredArchivedBooks.map((b) => b.title).join(", ")})
                       </span>
                     )}
                   </p>

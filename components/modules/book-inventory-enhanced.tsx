@@ -327,7 +327,26 @@ export function BookInventoryEnhanced() {
         throw new Error(errorData.error || "Failed to fetch archived books");
       }
       const data = await response.json();
-      setArchivedBooks(data);
+
+      // Handle different API response structures
+      let archivedBooks = [];
+      if (data && Array.isArray(data)) {
+        archivedBooks = data;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        archivedBooks = data.data;
+      } else if (
+        data &&
+        data.data &&
+        data.data.books &&
+        Array.isArray(data.data.books)
+      ) {
+        archivedBooks = data.data.books;
+      } else {
+        console.warn("Unexpected archived books API response structure:", data);
+        archivedBooks = [];
+      }
+
+      setArchivedBooks(archivedBooks);
     } catch (err) {
       console.error("Error fetching archived books:", err);
     }
@@ -344,7 +363,29 @@ export function BookInventoryEnhanced() {
         );
       }
       const data = await response.json();
-      setArchivedBookCopies(data);
+
+      // Handle different API response structures
+      let archivedCopies = [];
+      if (data && Array.isArray(data)) {
+        archivedCopies = data;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        archivedCopies = data.data;
+      } else if (
+        data &&
+        data.data &&
+        data.data.bookCopies &&
+        Array.isArray(data.data.bookCopies)
+      ) {
+        archivedCopies = data.data.bookCopies;
+      } else {
+        console.warn(
+          "Unexpected archived copies API response structure:",
+          data
+        );
+        archivedCopies = [];
+      }
+
+      setArchivedBookCopies(archivedCopies);
     } catch (err) {
       console.error("Error fetching archived book copies:", err);
     }
@@ -359,7 +400,26 @@ export function BookInventoryEnhanced() {
         throw new Error(errorData.error || "Failed to fetch book copies");
       }
       const data = await response.json();
-      setBookCopies(data);
+
+      // Handle different API response structures
+      let bookCopies = [];
+      if (data && Array.isArray(data)) {
+        bookCopies = data;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        bookCopies = data.data;
+      } else if (
+        data &&
+        data.data &&
+        data.data.bookCopies &&
+        Array.isArray(data.data.bookCopies)
+      ) {
+        bookCopies = data.data.bookCopies;
+      } else {
+        console.warn("Unexpected book copies API response structure:", data);
+        bookCopies = [];
+      }
+
+      setBookCopies(bookCopies);
     } catch (err) {
       console.error("Error fetching book copies:", err);
     }
@@ -374,7 +434,26 @@ export function BookInventoryEnhanced() {
         throw new Error(errorData.error || "Failed to fetch users");
       }
       const data = await response.json();
-      setUsers(data);
+
+      // Handle different API response structures
+      let users = [];
+      if (data && Array.isArray(data)) {
+        users = data;
+      } else if (data && data.data && Array.isArray(data.data)) {
+        users = data.data;
+      } else if (
+        data &&
+        data.data &&
+        data.data.users &&
+        Array.isArray(data.data.users)
+      ) {
+        users = data.data.users;
+      } else {
+        console.warn("Unexpected users API response structure:", data);
+        users = [];
+      }
+
+      setUsers(users);
     } catch (err) {
       console.error("Error fetching users:", err);
     }
@@ -405,8 +484,47 @@ export function BookInventoryEnhanced() {
       const booksData = await booksResponse.json();
       const copiesData = await copiesResponse.json();
 
+      // Handle different API response structures
+      let books = [];
+      if (booksData && Array.isArray(booksData)) {
+        books = booksData;
+      } else if (booksData && booksData.data && Array.isArray(booksData.data)) {
+        books = booksData.data;
+      } else if (
+        booksData &&
+        booksData.data &&
+        booksData.data.books &&
+        Array.isArray(booksData.data.books)
+      ) {
+        books = booksData.data.books;
+      } else {
+        console.warn("Unexpected books API response structure:", booksData);
+        books = [];
+      }
+
+      let copies = [];
+      if (copiesData && Array.isArray(copiesData)) {
+        copies = copiesData;
+      } else if (
+        copiesData &&
+        copiesData.data &&
+        Array.isArray(copiesData.data)
+      ) {
+        copies = copiesData.data;
+      } else if (
+        copiesData &&
+        copiesData.data &&
+        copiesData.data.bookCopies &&
+        Array.isArray(copiesData.data.bookCopies)
+      ) {
+        copies = copiesData.data.bookCopies;
+      } else {
+        console.warn("Unexpected copies API response structure:", copiesData);
+        copies = [];
+      }
+
       // Group copies by book ID
-      const copiesByBookId = copiesData.reduce((acc: any, copy: any) => {
+      const copiesByBookId = copies.reduce((acc: any, copy: any) => {
         if (!acc[copy.bookId]) {
           acc[copy.bookId] = [];
         }
@@ -415,17 +533,15 @@ export function BookInventoryEnhanced() {
       }, {});
 
       // Add copies to books
-      const booksWithCopies = booksData.map((book: any) => ({
+      const booksWithCopies = books.map((book: any) => ({
         ...book,
         copies: copiesByBookId[book.id] || [],
       }));
 
       setBooks(booksWithCopies);
-      setBookCopies(copiesData);
+      setBookCopies(copies);
 
-      console.log(
-        `Fetched ${booksData.length} books and ${copiesData.length} copies`
-      );
+      console.log(`Fetched ${books.length} books and ${copies.length} copies`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch data");
       console.error("Error in fetchBooks:", err);
@@ -444,21 +560,30 @@ export function BookInventoryEnhanced() {
 
   // Update book counts when copies data changes
   useEffect(() => {
-    if (books.length > 0 && bookCopies.length > 0) {
+    if (
+      Array.isArray(books) &&
+      books.length > 0 &&
+      Array.isArray(bookCopies) &&
+      bookCopies.length > 0
+    ) {
       updateAllBookCounts();
     }
   }, [bookCopies]);
 
   const generateBookId = () => {
-    if (!books || books.length === 0) return "BK001";
-    const existingIds = books.map((b) => Number.parseInt(b.id.slice(2)));
+    if (!Array.isArray(books) || books.length === 0) return "BK001";
+    const existingIds = books.map((b) =>
+      b ? Number.parseInt(b.id.slice(2)) : 0
+    );
     const nextId = Math.max(...existingIds, 0) + 1;
     return `BK${nextId.toString().padStart(3, "0")}`;
   };
 
   const generateCopyId = () => {
-    if (!bookCopies || bookCopies.length === 0) return "CP001";
-    const existingIds = bookCopies.map((c) => Number.parseInt(c.id.slice(2)));
+    if (!Array.isArray(bookCopies) || bookCopies.length === 0) return "CP001";
+    const existingIds = bookCopies.map((c) =>
+      c ? Number.parseInt(c.id.slice(2)) : 0
+    );
     const nextId = Math.max(...existingIds, 0) + 1;
     return `CP${nextId.toString().padStart(3, "0")}`;
   };
@@ -523,12 +648,14 @@ export function BookInventoryEnhanced() {
   };
 
   const updateBookCounts = (bookId: string) => {
-    const copies = bookCopies.filter((c) => c.bookId === bookId);
+    if (!Array.isArray(bookCopies) || !Array.isArray(books)) return;
+
+    const copies = bookCopies.filter((c) => c && c.bookId === bookId);
     const availableCopies = copies.filter(
-      (c) => c.status === "AVAILABLE"
+      (c) => c && c.status === "AVAILABLE"
     ).length;
 
-    const bookIndex = books.findIndex((b) => b.id === bookId);
+    const bookIndex = books.findIndex((b) => b && b.id === bookId);
     if (bookIndex !== -1) {
       books[bookIndex].totalCopies = copies.length;
       books[bookIndex].availableCopies = availableCopies;
@@ -539,10 +666,14 @@ export function BookInventoryEnhanced() {
 
   // Update all book counts when copies data changes
   const updateAllBookCounts = () => {
+    if (!Array.isArray(books) || !Array.isArray(bookCopies)) return;
+
     const updatedBooks = books.map((book) => {
-      const copies = bookCopies.filter((c) => c.bookId === book.id);
+      if (!book) return book;
+
+      const copies = bookCopies.filter((c) => c && c.bookId === book.id);
       const availableCopies = copies.filter(
-        (c) => c.status === "AVAILABLE"
+        (c) => c && c.status === "AVAILABLE"
       ).length;
 
       return {
@@ -1609,44 +1740,66 @@ export function BookInventoryEnhanced() {
     setIsEditCopyDialogOpen(true);
   };
 
-  const filteredBooks = (books || []).filter((book) => {
+  const filteredBooks = (Array.isArray(books) ? books : []).filter((book) => {
+    if (!book || typeof book !== "object") return false;
+
     const matchesSearch =
       searchTerm === "" ||
-      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.isbn.includes(searchTerm) ||
-      book.callNumber.toLowerCase().includes(searchTerm.toLowerCase());
+      (book.title &&
+        book.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.author &&
+        book.author.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.isbn && book.isbn.includes(searchTerm)) ||
+      (book.callNumber &&
+        book.callNumber.toLowerCase().includes(searchTerm.toLowerCase()));
 
     return matchesSearch;
   });
 
-  const filteredCopies = (bookCopies || []).filter((copy) => {
-    const book = (books || []).find((b) => b.id === copy.bookId);
-    if (!book) return false;
+  const filteredCopies = (Array.isArray(bookCopies) ? bookCopies : []).filter(
+    (copy) => {
+      if (!copy || typeof copy !== "object") return false;
+
+      const book = (Array.isArray(books) ? books : []).find(
+        (b) => b && b.id === copy.bookId
+      );
+      if (!book) return false;
+
+      const matchesSearch =
+        searchTerm === "" ||
+        (book.title &&
+          book.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (book.author &&
+          book.author.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (copy.id && copy.id.toLowerCase().includes(searchTerm.toLowerCase()));
+
+      const matchesStatus =
+        statusFilter === "all" ||
+        (copy.status &&
+          copy.status.toLowerCase() === statusFilter.toLowerCase());
+      const matchesCondition =
+        conditionFilter === "all" ||
+        (copy.condition &&
+          copy.condition.toLowerCase() === conditionFilter.toLowerCase());
+
+      return matchesSearch && matchesStatus && matchesCondition;
+    }
+  );
+
+  const filteredArchivedBooks = (
+    Array.isArray(archivedBooks) ? archivedBooks : []
+  ).filter((book) => {
+    if (!book || typeof book !== "object") return false;
 
     const matchesSearch =
       searchTerm === "" ||
-      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      copy.id.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === "all" ||
-      copy.status.toLowerCase() === statusFilter.toLowerCase();
-    const matchesCondition =
-      conditionFilter === "all" ||
-      copy.condition.toLowerCase() === conditionFilter.toLowerCase();
-
-    return matchesSearch && matchesStatus && matchesCondition;
-  });
-
-  const filteredArchivedBooks = (archivedBooks || []).filter((book) => {
-    const matchesSearch =
-      searchTerm === "" ||
-      book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      book.isbn.includes(searchTerm) ||
-      book.callNumber.toLowerCase().includes(searchTerm.toLowerCase());
+      (book.title &&
+        book.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.author &&
+        book.author.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (book.isbn && book.isbn.includes(searchTerm)) ||
+      (book.callNumber &&
+        book.callNumber.toLowerCase().includes(searchTerm.toLowerCase()));
 
     const matchesDate =
       archiveDateFilter === "" ||
@@ -1655,22 +1808,26 @@ export function BookInventoryEnhanced() {
     return matchesSearch && matchesDate;
   });
 
-  const filteredArchivedBookCopies = (archivedBookCopies || []).filter(
-    (copy) => {
-      const matchesSearch =
-        searchTerm === "" ||
-        copy.book?.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        copy.book?.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        copy.book?.isbn.includes(searchTerm) ||
-        copy.id.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredArchivedBookCopies = (
+    Array.isArray(archivedBookCopies) ? archivedBookCopies : []
+  ).filter((copy) => {
+    if (!copy || typeof copy !== "object") return false;
 
-      const matchesDate =
-        archiveDateFilter === "" ||
-        (copy.archiveDate && copy.archiveDate.includes(archiveDateFilter));
+    const matchesSearch =
+      searchTerm === "" ||
+      (copy.book?.title &&
+        copy.book.title.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (copy.book?.author &&
+        copy.book.author.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (copy.book?.isbn && copy.book.isbn.includes(searchTerm)) ||
+      (copy.id && copy.id.toLowerCase().includes(searchTerm.toLowerCase()));
 
-      return matchesSearch && matchesDate;
-    }
-  );
+    const matchesDate =
+      archiveDateFilter === "" ||
+      (copy.archiveDate && copy.archiveDate.includes(archiveDateFilter));
+
+    return matchesSearch && matchesDate;
+  });
 
   const getStatusBadge = (status: BookCopy["status"]) => {
     switch (status) {
@@ -2056,9 +2213,9 @@ export function BookInventoryEnhanced() {
         <div className="flex space-x-2">
           <BatchQRPrinter
             bookCopies={
-              (books || []).flatMap((book) =>
-                (book.copies || [])
-                  .filter((copy) => copy.status !== "ARCHIVED")
+              (Array.isArray(books) ? books : []).flatMap((book) =>
+                (book && Array.isArray(book.copies) ? book.copies : [])
+                  .filter((copy) => copy && copy.status !== "ARCHIVED")
                   .map((copy) => ({
                     id: copy.id,
                     bookId: copy.bookId,

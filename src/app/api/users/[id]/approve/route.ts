@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { corsHeaders } from '../../../_utils/cors'
+import nodemailer from 'nodemailer'
 
 export async function OPTIONS(request: NextRequest) {
   return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit })
@@ -11,12 +12,64 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    // First get the user to get their email
+    const existingUser = await prisma.user.findUnique({
+      where: { id: params.id },
+    });
+
+    if (!existingUser) {
+      return new Response(JSON.stringify({ error: 'User not found' }), { 
+        status: 404, 
+        headers: { 
+          'Content-Type': 'application/json', 
+          ...(corsHeaders(request) as Record<string, string>) 
+        } 
+      })
+    }
+
+    // Update user status
     const user = await prisma.user.update({
       where: { id: params.id },
       data: {
         status: 'ACTIVE',
       },
     })
+
+    // Send approval email
+    try {
+      const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          user: process.env.EMAIL_USER || 'kashidoru13@gmail.com',
+          pass: process.env.EMAIL_PASS
+        }
+      });
+
+      const mailOptions = {
+        from: process.env.EMAIL_USER || 'kashidoru13@gmail.com',
+        to: user.email,
+        subject: 'Account Approved - KCMI Library System',
+        html: `
+          <h2>Account Approval Notification</h2>
+          <p>Dear ${user.firstName} ${user.lastName},</p>
+          <p>Your account has been approved! You can now log in to the KCMI Library System.</p>
+          <p><strong>Login Details:</strong></p>
+          <ul>
+            <li><strong>Email:</strong> ${user.email}</li>
+            <li><strong>Role:</strong> ${user.role}</li>
+          </ul>
+          <p>You can now access the library system and start using its features.</p>
+          <p>Best regards,<br>KCMI Library Administration</p>
+        `
+      };
+
+      await transporter.sendMail(mailOptions);
+      console.log('Approval email sent to:', user.email);
+    } catch (emailError) {
+      console.error('Failed to send approval email:', emailError);
+      // Don't fail the approval if email fails
+    }
+
     return new Response(JSON.stringify(user), { 
       status: 200, 
       headers: { 

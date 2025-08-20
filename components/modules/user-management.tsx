@@ -529,6 +529,7 @@ export function UserManagement({ type }: UserManagementProps) {
         middleInitial: formData.middleInitial,
         lastName: formData.lastName,
         email: formData.email,
+        status: formData.status,
         academicLevelType: formData.academicLevelType || null,
         gradeLevel: formData.gradeLevel || null,
         course: formData.course || null,

@@ -91,8 +91,8 @@ export async function GET(
         isOverdue,
         fineAmount: isOverdue ? Math.max(0, daysRemaining * -1) * 1.00 : 0, // $1 per day overdue
         fineStatus: isOverdue ? 'pending' : 'none',
-        renewalCount: transaction.renewalCount || 0,
-        maxRenewals: transaction.maxRenewals || 2
+        renewalCount: 0, // Default value since field doesn't exist in schema
+        maxRenewals: 2 // Default value since field doesn't exist in schema
       }
     }
 

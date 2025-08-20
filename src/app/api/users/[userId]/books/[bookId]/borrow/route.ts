@@ -80,7 +80,7 @@ export async function POST(
       }
     })
 
-    const maxBorrows = user.maxBorrows || 3
+    const maxBorrows = 3 // Default borrowing limit
     if (activeBorrows >= maxBorrows) {
       return NextResponse.json(
         { success: false, error: { code: 'BORROW_LIMIT', message: `You have reached your borrowing limit of ${maxBorrows} books` } },
@@ -108,10 +108,13 @@ export async function POST(
         returnCondition: null,
         status: 'ACTIVE',
         librarianId: null,
-        notes: null,
-        renewalCount: 0,
-        maxRenewals: 2
-      },
+        notes: null
+      }
+    })
+
+    // Get the created transaction with book details
+    const borrowTransactionWithDetails = await prisma.borrowtransaction.findUnique({
+      where: { id: borrowTransaction.id },
       include: {
         book: {
           select: {
@@ -150,14 +153,14 @@ export async function POST(
     const response = {
       success: true,
       data: {
-        id: borrowTransaction.id,
-        bookId: borrowTransaction.bookId,
-        bookTitle: borrowTransaction.book.title,
-        bookAuthor: borrowTransaction.book.author,
+        id: borrowTransactionWithDetails!.id,
+        bookId: borrowTransactionWithDetails!.bookId,
+        bookTitle: borrowTransactionWithDetails!.book.title,
+        bookAuthor: borrowTransactionWithDetails!.book.author,
         bookCover: '', // TODO: Add cover image support
-        borrowDate: borrowTransaction.borrowDate,
-        dueDate: borrowTransaction.dueDate,
-        returnDate: borrowTransaction.returnDate,
+        borrowDate: borrowTransactionWithDetails!.borrowDate,
+        dueDate: borrowTransactionWithDetails!.dueDate,
+        returnDate: borrowTransactionWithDetails!.returnDate,
         status: 'borrowed',
         daysRemaining: Math.ceil((dueDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)),
         isOverdue: false,

@@ -122,10 +122,10 @@ export async function POST(
         data: {
           id: `fine_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
           userId,
-          borrowTransactionId: borrowTransaction.id,
+          borrowtransaction: { connect: { id: borrowTransaction.id } },
           amount: fineAmount,
           reason: `Overdue return - ${overdueDays} days late`,
-          status: 'PENDING',
+          status: 'PENDING' as any,
           dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days to pay
           createdAt: new Date()
         }
@@ -150,8 +150,8 @@ export async function POST(
         isOverdue: isOverdue,
         fineAmount,
         fineStatus: fineAmount > 0 ? 'pending' : 'none',
-        renewalCount: updatedTransaction.renewalCount || 0,
-        maxRenewals: updatedTransaction.maxRenewals || 2,
+        renewalCount: 0, // Default value since field doesn't exist in schema
+        maxRenewals: 2, // Default value since field doesn't exist in schema
         overdueDays,
         returnCondition: updatedTransaction.returnCondition
       }

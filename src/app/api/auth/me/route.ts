@@ -50,9 +50,7 @@ export async function GET(request: NextRequest) {
           lastName: true,
           role: true,
           status: true,
-          lastLogin: true,
-          maxBorrows: true,
-          currentBorrows: true
+          lastLogin: true
         }
       });
 
@@ -79,8 +77,8 @@ export async function GET(request: NextRequest) {
           fullName: `${user.firstName} ${user.lastName}`,
           status: user.status,
           lastLogin: user.lastLogin,
-          maxBorrows: user.maxBorrows || 3,
-          currentBorrows: user.currentBorrows || 0
+          maxBorrows: 3, // Default value since field doesn't exist in schema
+          currentBorrows: 0 // Default value since field doesn't exist in schema
         }
       });
 

@@ -95,12 +95,17 @@ export async function POST(
         userId,
         bookId,
         bookCopyId: borrowTransaction.bookCopyId,
-        reportType: reportType.toUpperCase(),
+        reportType: reportType.toUpperCase() as any,
         description,
         incidentDate: incidentDate ? new Date(incidentDate) : new Date(),
-        status: 'PENDING',
+        status: 'PENDING' as any,
         createdAt: new Date()
-      },
+      }
+    })
+
+    // Get the created report with book and user details
+    const reportWithDetails = await prisma.lost_damaged_reports.findUnique({
+      where: { id: report.id },
       include: {
         book: {
           select: {
@@ -154,19 +159,19 @@ export async function POST(
     const response = {
       success: true,
       data: {
-        id: report.id,
-        bookId: report.bookId,
-        bookTitle: report.book.title,
-        bookAuthor: report.book.author,
-        reportType: report.reportType.toLowerCase(),
-        description: report.description,
-        incidentDate: report.incidentDate,
-        status: report.status,
-        createdAt: report.createdAt,
+        id: reportWithDetails!.id,
+        bookId: reportWithDetails!.bookId,
+        bookTitle: reportWithDetails!.book.title,
+        bookAuthor: reportWithDetails!.book.author,
+        reportType: reportWithDetails!.reportType.toLowerCase(),
+        description: reportWithDetails!.description,
+        incidentDate: reportWithDetails!.incidentDate,
+        status: reportWithDetails!.status,
+        createdAt: reportWithDetails!.createdAt,
         user: {
-          id: report.user.id,
-          name: `${report.user.firstName} ${report.user.lastName}`,
-          email: report.user.email
+          id: reportWithDetails!.user.id,
+          name: `${reportWithDetails!.user.firstName} ${reportWithDetails!.user.lastName}`,
+          email: reportWithDetails!.user.email
         }
       }
     }

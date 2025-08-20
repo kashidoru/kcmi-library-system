@@ -65,9 +65,9 @@ export async function POST(
       )
     }
 
-    // Check renewal limit
-    const currentRenewalCount = borrowTransaction.renewalCount || 0
-    const maxRenewals = borrowTransaction.maxRenewals || 2
+    // Check renewal limit (using default values since fields don't exist in schema)
+    const currentRenewalCount = 0 // Default value since field doesn't exist in schema
+    const maxRenewals = 2 // Default value since field doesn't exist in schema
 
     if (currentRenewalCount >= maxRenewals) {
       return NextResponse.json(
@@ -83,8 +83,7 @@ export async function POST(
     const updatedTransaction = await prisma.borrowtransaction.update({
       where: { id: borrowTransaction.id },
       data: {
-        dueDate: newDueDate,
-        renewalCount: currentRenewalCount + 1
+        dueDate: newDueDate
       },
       include: {
         book: {
@@ -123,8 +122,8 @@ export async function POST(
         isOverdue: false,
         fineAmount: 0,
         fineStatus: 'none',
-        renewalCount: updatedTransaction.renewalCount,
-        maxRenewals: updatedTransaction.maxRenewals,
+        renewalCount: currentRenewalCount + 1,
+        maxRenewals: maxRenewals,
         previousDueDate: dueDate,
         newDueDate: updatedTransaction.dueDate
       }

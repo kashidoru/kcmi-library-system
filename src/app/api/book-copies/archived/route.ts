@@ -8,28 +8,34 @@ export async function GET(request: Request) {
     const dateFilter = searchParams.get('date') || ''
 
     const whereClause: any = {
-      OR: [
-        { status: 'LOST' }, // Currently using LOST as archived status
-        { status: 'DAMAGED' } // Also include damaged copies
-      ],
-      OR: [
+      AND: [
         {
-          book: {
-            title: { contains: search }
-          }
+          OR: [
+            { status: 'LOST' }, // Currently using LOST as archived status
+            { status: 'DAMAGED' } // Also include damaged copies
+          ]
         },
         {
-          book: {
-            author: { contains: search }
-          }
-        },
-        {
-          book: {
-            isbn: { contains: search }
-          }
-        },
-        {
-          id: { contains: search }
+          OR: [
+            {
+              book: {
+                title: { contains: search }
+              }
+            },
+            {
+              book: {
+                author: { contains: search }
+              }
+            },
+            {
+              book: {
+                isbn: { contains: search }
+              }
+            },
+            {
+              id: { contains: search }
+            }
+          ]
         }
       ]
     }
@@ -42,6 +48,8 @@ export async function GET(request: Request) {
       }
     }
 
+    console.log('Archived copies API - whereClause:', JSON.stringify(whereClause, null, 2));
+    
     const archivedCopies = await prisma.bookcopy.findMany({
       where: whereClause,
       orderBy: {
@@ -77,6 +85,11 @@ export async function GET(request: Request) {
         }
       }
     })
+    
+    console.log(`Archived copies API - Found ${archivedCopies.length} archived copies`);
+    archivedCopies.forEach(copy => {
+      console.log(`- Copy ${copy.id}: ${copy.book.title} (Status: ${copy.status})`);
+    });
 
     // Transform copies to include borrower info
     const transformedCopies = archivedCopies.map(copy => ({

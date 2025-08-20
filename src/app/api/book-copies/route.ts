@@ -48,6 +48,7 @@ export async function GET(request: Request) {
       })
     } else {
       // Get all active copies
+      console.log('Regular copies API - Fetching active copies (excluding LOST status)');
       copies = await prisma.bookcopy.findMany({
         where: { 
           status: { not: 'LOST' } // Exclude archived copies
@@ -84,6 +85,7 @@ export async function GET(request: Request) {
           }
         }
       })
+      console.log(`Regular copies API - Found ${copies.length} active copies`);
     }
     
     // Transform copies to include borrower info and conditionHistory for compatibility

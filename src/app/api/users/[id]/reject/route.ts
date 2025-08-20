@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { corsHeaders } from '@/app/api/_utils/cors'
+import { corsHeaders } from '../../../_utils/cors'
 
 export async function OPTIONS(request: NextRequest) {
   return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit })

@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     const availability = searchParams.get('availability') || 'all'
     const sortBy = searchParams.get('sortBy') || 'dateAdded'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
+    const format = searchParams.get('format') || 'web' // 'web' or 'mobile'
 
     console.log('Books API: Search params:', { search, status, condition, page, limit, filterBy, availability, sortBy, sortOrder })
 
@@ -87,7 +88,13 @@ export async function GET(request: Request) {
             status: { not: 'LOST' } // Exclude lost copies
           },
           select: {
-            status: true
+            id: true,
+            copyNumber: true,
+            condition: true,
+            status: true,
+            location: true,
+            dateAcquired: true,
+            lastUpdated: true
           }
         }
       },
@@ -128,25 +135,45 @@ export async function GET(request: Request) {
       }
     })
 
-    // Transform books to mobile API format
-    const mobileBooks = transformedBooks.map(book => ({
-      id: book.id,
-      title: book.title,
-      author: book.author,
-      subject: book.category,
-      ddc: book.ddcClassification,
-      location: book.shelfLocation,
-      availability: book.availabilityStatus.toLowerCase(),
-      totalCopies: book.totalCopies,
-      availableCopies: book.availableCopies,
-      isbn: book.isbn,
-      publicationYear: parseInt(book.year) || 2024,
-      publisher: book.publisher,
-      description: book.subtitle || '',
-      coverImage: '', // TODO: Add cover image support
-      createdAt: book.dateAdded,
-      updatedAt: book.dateAdded
-    }))
+    // Transform books based on requested format
+    let responseBooks;
+    
+    if (format === 'mobile') {
+      // Mobile format - simplified data structure
+      responseBooks = transformedBooks.map(book => ({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        subject: book.category || 'Uncategorized',
+        ddc: book.ddcClassification || '000.0',
+        location: book.shelfLocation || 'UNKNOWN',
+        availability: book.availabilityStatus?.toLowerCase() || 'available',
+        totalCopies: book.totalCopies,
+        availableCopies: book.availableCopies,
+        isbn: book.isbn,
+        publicationYear: parseInt(book.year) || 2024,
+        publisher: book.publisher,
+        description: book.subtitle || '',
+        coverImage: '', // TODO: Add cover image support
+        createdAt: book.dateAdded,
+        updatedAt: book.dateAdded
+      }));
+    } else {
+      // Web format - full data structure with copies
+      responseBooks = transformedBooks.map(book => ({
+        ...book,
+        copies: book.bookcopy || [],
+        // Ensure all required fields are present
+        category: book.category || 'Uncategorized',
+        edition: book.edition || '1st Edition',
+        pages: book.pages || 0,
+        ddcClassification: book.ddcClassification || '000.0',
+        callNumber: book.callNumber || 'UNKNOWN',
+        shelfLocation: book.shelfLocation || 'UNKNOWN',
+        condition: book.condition || 'GOOD',
+        availabilityStatus: book.availabilityStatus || 'AVAILABLE'
+      }));
+    }
 
     // Calculate pagination info
     const totalPages = Math.ceil(totalBooks / limit)
@@ -156,7 +183,7 @@ export async function GET(request: Request) {
     const response = {
       success: true,
       data: {
-        books: mobileBooks,
+        books: responseBooks,
         pagination: {
           currentPage: page,
           totalPages,

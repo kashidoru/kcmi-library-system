@@ -140,14 +140,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      if (parsedData.user) {
-        console.log("Login successful, setting user:", parsedData.user);
-        setUser(parsedData.user);
+      if (parsedData.success && parsedData.data && parsedData.data.user) {
+        console.log("Login successful, setting user:", parsedData.data.user);
+        setUser(parsedData.data.user);
         setLastActivity(Date.now());
 
         // Store session token securely
-        if (parsedData.token) {
-          sessionStorage.setItem("authToken", parsedData.token);
+        if (parsedData.data.token) {
+          sessionStorage.setItem("authToken", parsedData.data.token);
         }
 
         // Reset login attempts on success

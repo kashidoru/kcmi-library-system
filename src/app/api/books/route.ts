@@ -58,33 +58,36 @@ export async function GET(request: Request) {
     // Get total count for pagination
     const totalBooks = await prisma.book.count({ where: whereClause })
 
-    const books = await prisma.book.findMany({
+    // Use aggregation query to avoid duplicates and get copy counts
+    const booksWithCounts = await prisma.book.findMany({
       where: whereClause,
-      include: {
+      select: {
+        id: true,
+        isbn: true,
+        title: true,
+        subtitle: true,
+        author: true,
+        publisher: true,
+        year: true,
+        edition: true,
+        category: true,
+        ddcClassification: true,
+        callNumber: true,
+        shelfLocation: true,
+        pages: true,
+        condition: true,
+        availabilityStatus: true,
+        qrCode: true,
+        totalCopies: true,
+        availableCopies: true,
+        isArchived: true,
+        dateAdded: true,
         bookcopy: {
           where: {
             status: { not: 'LOST' } // Exclude lost copies
           },
-          orderBy: { copyNumber: 'asc' },
-          include: {
-            borrowtransaction: {
-              where: {
-                returnDate: null // Only active borrows
-              },
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    firstName: true,
-                    lastName: true
-                  }
-                }
-              },
-              take: 1,
-              orderBy: {
-                borrowDate: 'desc'
-              }
-            }
+          select: {
+            status: true
           }
         }
       },
@@ -93,10 +96,10 @@ export async function GET(request: Request) {
       take: limit
     })
 
-    console.log('Books API: Found books:', books.length)
+    console.log('Books API: Found books:', booksWithCounts.length)
 
     // Transform books to include accurate availability data
-    const transformedBooks = books.map(book => {
+    const transformedBooks = booksWithCounts.map(book => {
       const totalCopies = book.bookcopy.length
       const availableCopies = book.bookcopy.filter(copy => copy.status === 'AVAILABLE').length
       const borrowedCopies = book.bookcopy.filter(copy => copy.status === 'BORROWED').length
@@ -115,30 +118,11 @@ export async function GET(request: Request) {
         availabilityStatus = 'LOST'
       }
 
-      // Transform copies to include borrower info
-      const transformedCopies = book.bookcopy.map(copy => ({
-        id: copy.id,
-        bookId: copy.bookId,
-        copyNumber: copy.copyNumber,
-        condition: copy.condition,
-        status: copy.status,
-        location: copy.location,
-        dateAcquired: copy.dateAcquired,
-        lastUpdated: copy.lastUpdated,
-        qr: copy.qr,
-        borrowerId: copy.borrowtransaction[0]?.user?.id || null,
-        borrowerName: copy.borrowtransaction[0]?.user ? 
-          `${copy.borrowtransaction[0].user.firstName} ${copy.borrowtransaction[0].user.lastName}` : null,
-        dueDate: copy.borrowtransaction[0]?.dueDate || null,
-        conditionHistory: []
-      }))
-
       return {
         ...book,
         totalCopies,
         availableCopies,
         availabilityStatus,
-        copies: transformedCopies,
         // Remove the bookcopy field to avoid confusion
         bookcopy: undefined
       }

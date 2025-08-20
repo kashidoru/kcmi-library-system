@@ -84,12 +84,11 @@ export async function POST(request: NextRequest) {
 
     console.log("Login successful for user:", email);
 
-    // Update last login
-    await prisma.$executeRaw`
-      UPDATE user 
-      SET lastLogin = NOW()
-      WHERE id = ${user.id}
-    `;
+    // Update last login using Prisma client to avoid raw SQL on serverless
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLogin: new Date() },
+    });
 
     // Create a simple token (in production, use JWT)
     const tokenPayload = {

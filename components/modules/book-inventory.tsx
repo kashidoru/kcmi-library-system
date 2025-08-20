@@ -172,6 +172,7 @@ export function BookInventory() {
         throw new Error(errorData.error || "Failed to fetch books");
       }
       const data = await response.json();
+      console.log("Regular books fetched:", data.length, "books");
       setBooks(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch books");
@@ -190,9 +191,11 @@ export function BookInventory() {
         throw new Error(errorData.error || "Failed to fetch archived books");
       }
       const data = await response.json();
+      console.log("Archived books fetched:", data.length, "books");
       setArchivedBooks(data);
     } catch (err) {
       console.error("Error fetching archived books:", err);
+      setArchivedBooks([]); // Ensure it's empty on error
     }
   };
 
@@ -1181,6 +1184,11 @@ export function BookInventory() {
                   <h3 className="text-lg font-semibold">Archived Books</h3>
                   <p className="text-sm text-gray-600">
                     {filteredArchivedBooks.length} archived books found
+                    {filteredArchivedBooks.length > 0 && (
+                      <span className="ml-2 text-xs text-blue-600">
+                        (Debug: {filteredArchivedBooks.map(b => b.title).join(', ')})
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>

@@ -173,6 +173,11 @@ export function UserManagement({ type }: UserManagementProps) {
   const [reactivateDialogUser, setReactivateDialogUser] = useState<User | null>(
     null
   );
+  // Action confirmation
+  const [confirmAction, setConfirmAction] = useState<
+    "approve" | "reject" | "update" | null
+  >(null);
+  const [confirmUser, setConfirmUser] = useState<User | null>(null);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -509,42 +514,9 @@ export function UserManagement({ type }: UserManagementProps) {
       return;
     }
 
-    try {
-      const formDataToSend = new FormData();
-      formDataToSend.append("firstName", formData.firstName);
-      formDataToSend.append("middleInitial", formData.middleInitial);
-      formDataToSend.append("lastName", formData.lastName);
-      formDataToSend.append("email", formData.email);
-      formDataToSend.append("status", formData.status);
-
-      if (type === "student") {
-        formDataToSend.append("academicLevelType", formData.academicLevelType);
-        formDataToSend.append("gradeLevel", formData.gradeLevel);
-        formDataToSend.append("course", formData.course);
-        if (formData.studentPhoto instanceof File) {
-          formDataToSend.append("studentPhoto", formData.studentPhoto);
-        }
-        if (formData.idPhoto instanceof File) {
-          formDataToSend.append("idPhoto", formData.idPhoto);
-        }
-      } else if (type === "teacher") {
-        formDataToSend.append("department", formData.department);
-      } else if (type === "librarian") {
-        formDataToSend.append("librarianRole", formData.librarianRole);
-      }
-
-      await safeFetch(`/api/users/${selectedUser.id}`, {
-        method: "PATCH",
-        body: formDataToSend,
-      });
-      toast.success("User updated successfully");
-      setIsEditDialogOpen(false);
-      resetForm();
-      refreshUsers();
-    } catch (error) {
-      console.error("Error updating user:", error);
-      toast.error("Failed to update user");
-    }
+    // Ask for confirmation before update; actual update happens in confirm handler
+    setConfirmAction("update");
+    setConfirmUser(selectedUser);
   };
 
   // Handle approve user (for pending registrations)

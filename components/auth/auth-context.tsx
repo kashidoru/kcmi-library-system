@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { safeFetch } from "@/lib/safe-fetch";
 import { useRouter } from "next/navigation";
 
 interface User {
@@ -120,7 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       console.log("Converted username to email:", email);
 
-      const response = await fetch("/api/auth/login", {
+      const parsedData = await safeFetch("/api/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -128,21 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ username: email, password }),
       });
 
-      console.log("Login API response status:", response.status);
-      console.log("Login API response headers:", response.headers);
-
-      const data = await response.text();
-      console.log("Login API response body:", data);
-
-      let parsedData;
-      try {
-        parsedData = JSON.parse(data);
-      } catch (e) {
-        console.error("Failed to parse response as JSON:", e);
-        return false;
-      }
-
-      if (response.ok && parsedData.user) {
+      if (parsedData.user) {
         console.log("Login successful, setting user:", parsedData.user);
         setUser(parsedData.user);
         setLastActivity(Date.now());

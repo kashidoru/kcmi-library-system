@@ -69,6 +69,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { StudentQRCode } from "@/components/ui/student-qr-code";
+import { safeFetch } from "@/lib/safe-fetch";
 
 // Email masking function
 const maskEmail = (email: string): string => {
@@ -201,11 +202,8 @@ export function UserManagement({ type }: UserManagementProps) {
 
   const fetchArchivedUsers = useCallback(async () => {
     try {
-      const response = await fetch(`/api/users?type=${type}&status=INACTIVE`);
-      if (response.ok) {
-        const data = await response.json();
-        setArchivedUsers(data);
-      }
+      const data = await safeFetch(`/api/users?type=${type}&status=INACTIVE`);
+      setArchivedUsers(data);
     } catch (error) {
       console.error("Error fetching archived users:", error);
     }
@@ -273,11 +271,8 @@ export function UserManagement({ type }: UserManagementProps) {
     try {
       setSelectedUser(user);
       setIsViewDialogOpen(true);
-      const res = await fetch(`/api/users/${user.id}`);
-      if (res.ok) {
-        const fresh = await res.json();
-        setSelectedUser(fresh);
-      }
+      const fresh = await safeFetch(`/api/users/${user.id}`);
+      setSelectedUser(fresh);
     } catch (e) {
       console.error("Failed to fetch fresh user data:", e);
     }
@@ -384,19 +379,10 @@ export function UserManagement({ type }: UserManagementProps) {
         formDataToSend.append("librarianRole", formData.librarianRole);
       }
 
-      const response = await fetch("/api/users", {
+      const createdUser: User = await safeFetch("/api/users", {
         method: "POST",
         body: formDataToSend,
       });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        toast.error(errorData.error || "Failed to create account");
-        return;
-      }
-
-      // Created user
-      const createdUser: User = await response.json();
 
       // If photos were provided, upload to Cloudinary then PATCH user with URLs
       if (type === "student" && createdUser?.id) {
@@ -408,11 +394,10 @@ export function UserManagement({ type }: UserManagementProps) {
           fd.append("type", "studentPhoto");
           fd.append("userId", createdUser.id);
           uploads.push(
-            fetch("/api/upload", { method: "POST", body: fd })
+            safeFetch("/api/upload", { method: "POST", body: fd })
               .then(async (r) => {
-                if (!r.ok) throw new Error(await r.text());
-                const { url } = await r.json();
-                await fetch(`/api/users/${createdUser.id}`, {
+                const { url } = r;
+                await safeFetch(`/api/users/${createdUser.id}`, {
                   method: "PATCH",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ studentPhoto: url }),
@@ -431,11 +416,10 @@ export function UserManagement({ type }: UserManagementProps) {
           fd.append("type", "idPhoto");
           fd.append("userId", createdUser.id);
           uploads.push(
-            fetch("/api/upload", { method: "POST", body: fd })
+            safeFetch("/api/upload", { method: "POST", body: fd })
               .then(async (r) => {
-                if (!r.ok) throw new Error(await r.text());
-                const { url } = await r.json();
-                await fetch(`/api/users/${createdUser.id}`, {
+                const { url } = r;
+                await safeFetch(`/api/users/${createdUser.id}`, {
                   method: "PATCH",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ idPhoto: url }),
@@ -549,20 +533,14 @@ export function UserManagement({ type }: UserManagementProps) {
         formDataToSend.append("librarianRole", formData.librarianRole);
       }
 
-      const response = await fetch(`/api/users/${selectedUser.id}`, {
+      await safeFetch(`/api/users/${selectedUser.id}`, {
         method: "PATCH",
         body: formDataToSend,
       });
-
-      if (response.ok) {
-        toast.success("User updated successfully");
-        setIsEditDialogOpen(false);
-        resetForm();
-        refreshUsers();
-      } else {
-        const errorData = await response.json();
-        toast.error(errorData.error || "Failed to update user");
-      }
+      toast.success("User updated successfully");
+      setIsEditDialogOpen(false);
+      resetForm();
+      refreshUsers();
     } catch (error) {
       console.error("Error updating user:", error);
       toast.error("Failed to update user");
@@ -572,17 +550,9 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle approve user (for pending registrations)
   const handleApproveUser = async (user: User) => {
     try {
-      const response = await fetch(`/api/users/${user.id}/approve`, {
-        method: "PATCH",
-      });
-
-      if (response.ok) {
-        toast.success(`${user.firstName} ${user.lastName} has been approved`);
-        refreshUsers();
-      } else {
-        const errorData = await response.json();
-        toast.error(errorData.error || "Failed to approve user");
-      }
+      await safeFetch(`/api/users/${user.id}/approve`, { method: "POST" });
+      toast.success(`${user.firstName} ${user.lastName} has been approved`);
+      refreshUsers();
     } catch (error) {
       console.error("Error approving user:", error);
       toast.error("Failed to approve user");
@@ -592,17 +562,9 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle reject user (for pending registrations)
   const handleRejectUser = async (user: User) => {
     try {
-      const response = await fetch(`/api/users/${user.id}/reject`, {
-        method: "DELETE",
-      });
-
-      if (response.ok) {
-        toast.success(`${user.firstName} ${user.lastName} has been rejected`);
-        refreshUsers();
-      } else {
-        const errorData = await response.json();
-        toast.error(errorData.error || "Failed to reject user");
-      }
+      await safeFetch(`/api/users/${user.id}/reject`, { method: "POST" });
+      toast.success(`${user.firstName} ${user.lastName} has been rejected`);
+      refreshUsers();
     } catch (error) {
       console.error("Error rejecting user:", error);
       toast.error("Failed to reject user");
@@ -612,22 +574,14 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle activate user (for archived users)
   const handleActivateUser = async (user: User) => {
     try {
-      const response = await fetch(`/api/users/${user.id}`, {
+      await safeFetch(`/api/users/${user.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "ACTIVE" }),
       });
-
-      if (response.ok) {
-        toast.success(
-          `${user.firstName} ${user.lastName} has been reactivated`
-        );
-        refreshUsers();
-        fetchArchivedUsers();
-      } else {
-        const errorData = await response.json();
-        toast.error(errorData.error || "Failed to activate user");
-      }
+      toast.success(`${user.firstName} ${user.lastName} has been reactivated`);
+      refreshUsers();
+      fetchArchivedUsers();
     } catch (error) {
       console.error("Error activating user:", error);
       toast.error("Failed to activate user");
@@ -637,20 +591,14 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle permanent delete user
   const handlePermanentDelete = async (user: User) => {
     try {
-      const response = await fetch(`/api/users/${user.id}/permanent-delete`, {
+      await safeFetch(`/api/users/${user.id}/permanent-delete`, {
         method: "DELETE",
       });
-
-      if (response.ok) {
-        toast.success(
-          `${user.firstName} ${user.lastName} has been permanently deleted`
-        );
-        refreshUsers();
-        fetchArchivedUsers();
-      } else {
-        const errorData = await response.json();
-        toast.error(errorData.error || "Failed to delete user");
-      }
+      toast.success(
+        `${user.firstName} ${user.lastName} has been permanently deleted`
+      );
+      refreshUsers();
+      fetchArchivedUsers();
     } catch (error) {
       console.error("Error deleting user:", error);
       toast.error("Failed to delete user");
@@ -668,7 +616,7 @@ export function UserManagement({ type }: UserManagementProps) {
     }
 
     try {
-      const response = await fetch(`/api/users/${user.id}/deactivate`, {
+      await safeFetch(`/api/users/${user.id}/deactivate`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -677,15 +625,9 @@ export function UserManagement({ type }: UserManagementProps) {
           deactivationReason: "Deactivated by librarian",
         }),
       });
-
-      if (response.ok) {
-        toast.success("User deactivated and moved to archive");
-        refreshUsers();
-        setIsViewDialogOpen(false);
-      } else {
-        const error = await response.json();
-        toast.error(error.error || "Failed to deactivate user");
-      }
+      toast.success("User deactivated and moved to archive");
+      refreshUsers();
+      setIsViewDialogOpen(false);
     } catch (error) {
       console.error("Error deactivating user:", error);
       toast.error("Failed to deactivate user");

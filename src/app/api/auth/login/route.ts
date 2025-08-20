@@ -102,13 +102,15 @@ export async function POST(request: NextRequest) {
 
     return json(request, {
       success: true,
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        firstName: user.firstName,
-        lastName: user.lastName
+      data: {
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          fullName: `${user.firstName} ${user.lastName}`,
+          status: user.status
+        }
       }
     });
 

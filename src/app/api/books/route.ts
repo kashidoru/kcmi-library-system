@@ -12,17 +12,37 @@ export async function GET(request: Request) {
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status') || 'all'
     const condition = searchParams.get('condition') || 'all'
+    const page = parseInt(searchParams.get('page') || '1')
+    const limit = parseInt(searchParams.get('limit') || '20')
+    const filterBy = searchParams.get('filterBy') || 'all'
+    const availability = searchParams.get('availability') || 'all'
+    const sortBy = searchParams.get('sortBy') || 'dateAdded'
+    const sortOrder = searchParams.get('sortOrder') || 'desc'
 
-    console.log('Books API: Search params:', { search, status, condition })
+    console.log('Books API: Search params:', { search, status, condition, page, limit, filterBy, availability, sortBy, sortOrder })
 
     const whereClause: any = {
       isArchived: false, // Only show active (non-archived) books
-      OR: [
-        { title: { contains: search } },
-        { author: { contains: search } },
-        { isbn: { contains: search } },
-        { callNumber: { contains: search } },
-      ],
+    }
+
+    // Add search functionality
+    if (search) {
+      whereClause.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { author: { contains: search, mode: 'insensitive' } },
+        { isbn: { contains: search, mode: 'insensitive' } },
+        { callNumber: { contains: search, mode: 'insensitive' } },
+        { category: { contains: search, mode: 'insensitive' } },
+      ]
+    }
+
+    // Add availability filter
+    if (availability !== 'all') {
+      if (availability === 'available') {
+        whereClause.availableCopies = { gt: 0 }
+      } else if (availability === 'unavailable') {
+        whereClause.availableCopies = 0
+      }
     }
 
     // Add status filter if not 'all'
@@ -31,6 +51,12 @@ export async function GET(request: Request) {
     }
 
     console.log('Books API: Where clause:', JSON.stringify(whereClause, null, 2))
+
+    // Calculate pagination
+    const skip = (page - 1) * limit
+
+    // Get total count for pagination
+    const totalBooks = await prisma.book.count({ where: whereClause })
 
     const books = await prisma.book.findMany({
       where: whereClause,
@@ -62,7 +88,9 @@ export async function GET(request: Request) {
           }
         }
       },
-      orderBy: { dateAdded: 'desc' }
+      orderBy: { [sortBy]: sortOrder },
+      skip,
+      take: limit
     })
 
     console.log('Books API: Found books:', books.length)
@@ -116,7 +144,46 @@ export async function GET(request: Request) {
       }
     })
 
-    return NextResponse.json(transformedBooks)
+    // Transform books to mobile API format
+    const mobileBooks = transformedBooks.map(book => ({
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      subject: book.category,
+      ddc: book.ddcClassification,
+      location: book.shelfLocation,
+      availability: book.availabilityStatus.toLowerCase(),
+      totalCopies: book.totalCopies,
+      availableCopies: book.availableCopies,
+      isbn: book.isbn,
+      publicationYear: parseInt(book.year) || 2024,
+      publisher: book.publisher,
+      description: book.subtitle || '',
+      coverImage: '', // TODO: Add cover image support
+      createdAt: book.dateAdded,
+      updatedAt: book.dateAdded
+    }))
+
+    // Calculate pagination info
+    const totalPages = Math.ceil(totalBooks / limit)
+    const hasNext = page < totalPages
+    const hasPrev = page > 1
+
+    const response = {
+      success: true,
+      data: {
+        books: mobileBooks,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalBooks,
+          hasNext,
+          hasPrev
+        }
+      }
+    }
+
+    return NextResponse.json(response)
   } catch (error) {
     console.error('Books API: Failed to fetch books:', error)
     console.error('Books API: Error details:', {

@@ -551,15 +551,12 @@ export function UserManagement({ type }: UserManagementProps) {
   const handleApproveUser = async (user: User) => {
     try {
       await safeFetch(`/api/users/${user.id}/approve`, { method: "POST" });
-      toast.success(
-        `${user.firstName} ${user.lastName} has been approved successfully! They can now login to the mobile app.`,
-        {
-          duration: 5000,
-          description: `Approval email sent to ${user.email}`,
-        }
-      );
+      setIsViewDialogOpen(false);
+      toast.success(`${user.firstName} ${user.lastName} approved`, {
+        description: `They can now login on mobile. Email sent to ${user.email}`,
+        duration: 4000,
+      });
       refreshUsers();
-      setIsViewDialogOpen(false); // Close the dialog after successful approval
     } catch (error) {
       console.error("Error approving user:", error);
       toast.error("Failed to approve user");
@@ -570,9 +567,12 @@ export function UserManagement({ type }: UserManagementProps) {
   const handleRejectUser = async (user: User) => {
     try {
       await safeFetch(`/api/users/${user.id}/reject`, { method: "POST" });
-      toast.success(`${user.firstName} ${user.lastName} has been rejected`);
+      setIsViewDialogOpen(false);
+      toast.success(`${user.firstName} ${user.lastName} rejected`, {
+        description: `User moved to inactive`,
+        duration: 3000,
+      });
       refreshUsers();
-      setIsViewDialogOpen(false); // Close the dialog after successful rejection
     } catch (error) {
       console.error("Error rejecting user:", error);
       toast.error("Failed to reject user");
@@ -615,14 +615,6 @@ export function UserManagement({ type }: UserManagementProps) {
 
   // Handle deactivate user
   const handleDeactivateUser = async (user: User) => {
-    if (
-      !confirm(
-        "Are you sure you want to deactivate this user? They will be moved to the archive tab where you can reactivate them later."
-      )
-    ) {
-      return;
-    }
-
     try {
       await safeFetch(`/api/users/${user.id}/deactivate`, {
         method: "PATCH",
@@ -633,9 +625,11 @@ export function UserManagement({ type }: UserManagementProps) {
           deactivationReason: "Deactivated by librarian",
         }),
       });
-      toast.success("User deactivated and moved to archive");
-      refreshUsers();
       setIsViewDialogOpen(false);
+      toast.success("User deactivated and moved to archive", {
+        duration: 3000,
+      });
+      refreshUsers();
     } catch (error) {
       console.error("Error deactivating user:", error);
       toast.error("Failed to deactivate user");
@@ -2080,7 +2074,7 @@ export function UserManagement({ type }: UserManagementProps) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => handleDeactivateUser(selectedUser)}
+                        onClick={() => setReactivateDialogUser(selectedUser)}
                         className="p-2 text-orange-600 border-orange-600 hover:bg-orange-50"
                         title="Deactivate User"
                       >
@@ -2208,9 +2202,15 @@ export function UserManagement({ type }: UserManagementProps) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reactivate account?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {reactivateDialogUser?.status === "INACTIVE"
+                ? "Reactivate account?"
+                : "Deactivate account?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will set the user status to Active and restore access.
+              {reactivateDialogUser?.status === "INACTIVE"
+                ? "This will set the user status to Active and restore access."
+                : "This will set the user status to Inactive and move them to the archive tab."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2219,10 +2219,13 @@ export function UserManagement({ type }: UserManagementProps) {
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
-                if (reactivateDialogUser) {
+                if (!reactivateDialogUser) return;
+                if (reactivateDialogUser.status === "INACTIVE") {
                   await handleActivateUser(reactivateDialogUser);
-                  setReactivateDialogUser(null);
+                } else {
+                  await handleDeactivateUser(reactivateDialogUser);
                 }
+                setReactivateDialogUser(null);
               }}
             >
               Confirm

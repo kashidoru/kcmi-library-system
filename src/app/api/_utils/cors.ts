@@ -9,7 +9,13 @@ export const allowedOrigins = [
 
 export function corsHeaders(req: NextRequest): HeadersInit {
   const origin = req.headers.get('origin') ?? ''
-  const allowOrigin = allowedOrigins.includes(origin) ? origin : allowedOrigins[0]
+  // Allow our Vercel production and preview URLs:
+  // - https://kcmi-library-system.vercel.app
+  // - https://kcmi-library-system-<preview>*.vercel.app
+  // - https://kcmi-library-system-<preview>*-projects.vercel.app
+  const isOurVercel = /^https:\/\/kcmi-library-system[\w-]*\.vercel\.app$/i.test(origin)
+    || /^https:\/\/kcmi-library-system[\w-]*-projects\.vercel\.app$/i.test(origin)
+  const allowOrigin = (allowedOrigins.includes(origin) || isOurVercel) ? origin : allowedOrigins[0]
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',

@@ -49,12 +49,12 @@ export async function POST(request: NextRequest) {
     console.log("Login attempt for:", { username, email });
 
     // Find user in database - allow all roles but require ACTIVE status
-    const users = await prisma.$queryRawUnsafe<any[]>(
-      `SELECT * FROM user WHERE email = ? AND status = 'ACTIVE' LIMIT 1`,
-      email
-    );
-
-    const user = Array.isArray(users) ? users[0] : null;
+    const user = await prisma.user.findFirst({
+      where: {
+        email,
+        status: 'ACTIVE' as any,
+      },
+    });
 
     if (!user) {
       console.log("User not found for email:", email);

@@ -37,16 +37,29 @@ export async function POST(
 
     // Send approval email
     try {
+      console.log('Attempting to send approval email to:', user.email);
+      console.log('Email config - USER:', process.env.EMAIL_USER ? 'SET' : 'NOT SET');
+      console.log('Email config - PASS:', process.env.EMAIL_PASS ? 'SET' : 'NOT SET');
+
+      if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        console.error('Email environment variables not configured');
+        throw new Error('Email configuration missing');
+      }
+
       const transporter = nodemailer.createTransport({
         service: 'gmail',
         auth: {
-          user: process.env.EMAIL_USER || 'kashidoru13@gmail.com',
+          user: process.env.EMAIL_USER,
           pass: process.env.EMAIL_PASS
         }
       });
 
+      // Verify connection
+      await transporter.verify();
+      console.log('Email connection verified');
+
       const mailOptions = {
-        from: process.env.EMAIL_USER || 'kashidoru13@gmail.com',
+        from: process.env.EMAIL_USER,
         to: user.email,
         subject: 'Account Approved - KCMI Library System',
         html: `
@@ -63,10 +76,17 @@ export async function POST(
         `
       };
 
-      await transporter.sendMail(mailOptions);
-      console.log('Approval email sent to:', user.email);
+      const result = await transporter.sendMail(mailOptions);
+      console.log('Approval email sent successfully to:', user.email);
+      console.log('Email result:', result);
     } catch (emailError) {
       console.error('Failed to send approval email:', emailError);
+      if (emailError instanceof Error) {
+        console.error('Email error details:', {
+          message: emailError.message,
+          name: emailError.name
+        });
+      }
       // Don't fail the approval if email fails
     }
 

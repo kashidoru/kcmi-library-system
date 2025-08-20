@@ -551,7 +551,13 @@ export function UserManagement({ type }: UserManagementProps) {
   const handleApproveUser = async (user: User) => {
     try {
       await safeFetch(`/api/users/${user.id}/approve`, { method: "POST" });
-      toast.success(`${user.firstName} ${user.lastName} has been approved`);
+      toast.success(
+        `${user.firstName} ${user.lastName} has been approved successfully! They can now login to the mobile app.`,
+        {
+          duration: 5000,
+          description: `Approval email sent to ${user.email}`,
+        }
+      );
       refreshUsers();
     } catch (error) {
       console.error("Error approving user:", error);

@@ -559,6 +559,7 @@ export function UserManagement({ type }: UserManagementProps) {
         }
       );
       refreshUsers();
+      setIsViewDialogOpen(false); // Close the dialog after successful approval
     } catch (error) {
       console.error("Error approving user:", error);
       toast.error("Failed to approve user");
@@ -571,6 +572,7 @@ export function UserManagement({ type }: UserManagementProps) {
       await safeFetch(`/api/users/${user.id}/reject`, { method: "POST" });
       toast.success(`${user.firstName} ${user.lastName} has been rejected`);
       refreshUsers();
+      setIsViewDialogOpen(false); // Close the dialog after successful rejection
     } catch (error) {
       console.error("Error rejecting user:", error);
       toast.error("Failed to reject user");

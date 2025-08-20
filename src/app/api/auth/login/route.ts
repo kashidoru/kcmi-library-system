@@ -46,12 +46,10 @@ export async function POST(request: NextRequest) {
     console.log("Login attempt for:", { username, email });
 
     // Find user in database - allow all roles but require ACTIVE status
-    const users = await prisma.$queryRaw`
-      SELECT * FROM user 
-      WHERE email = ${email} 
-      AND status = 'ACTIVE'
-      LIMIT 1
-    `;
+    const users = await prisma.$queryRawUnsafe<any[]>(
+      `SELECT * FROM user WHERE email = ? AND status = 'ACTIVE' LIMIT 1`,
+      email
+    );
 
     const user = Array.isArray(users) ? users[0] : null;
 
@@ -99,13 +97,14 @@ export async function POST(request: NextRequest) {
     `;
 
     // Create a simple token (in production, use JWT)
-    const token = btoa(JSON.stringify({
+    const tokenPayload = {
       id: user.id,
       email: user.email,
       role: user.role,
       firstName: user.firstName,
-      lastName: user.lastName
-    }));
+      lastName: user.lastName,
+    };
+    const token = Buffer.from(JSON.stringify(tokenPayload), 'utf8').toString('base64');
 
     const res = NextResponse.json({
       success: true,

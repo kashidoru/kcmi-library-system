@@ -6,7 +6,14 @@ import { corsHeaders } from "../../_utils/cors";
 export const runtime = 'nodejs';
 
 export async function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, { status: 204, headers: corsHeaders(request) });
+  return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit });
+}
+
+function json(request: NextRequest, body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -18,11 +25,7 @@ export async function POST(request: NextRequest) {
 
     if (!username || !password) {
       console.log("Missing username or password:", { username: !!username, password: !!password });
-      const res = NextResponse.json(
-        { error: "Username and password are required" },
-        { status: 400, headers: corsHeaders(request) }
-      );
-      return res;
+      return json(request, { error: "Username and password are required" }, 400);
     }
 
     console.log("Login attempt for:", { username, password });
@@ -55,11 +58,7 @@ export async function POST(request: NextRequest) {
 
     if (!user) {
       console.log("User not found for email:", email);
-      const res = NextResponse.json(
-        { error: "Invalid username or password" },
-        { status: 401, headers: corsHeaders(request) }
-      );
-      return res;
+      return json(request, { error: "Invalid username or password" }, 401);
     }
 
     console.log("User found:", { id: user.id, email: user.email, role: user.role });
@@ -80,11 +79,7 @@ export async function POST(request: NextRequest) {
     
     if (!isValidPassword) {
       console.log("Invalid password for user:", email);
-      const res = NextResponse.json(
-        { error: "Invalid username or password" },
-        { status: 401, headers: corsHeaders(request) }
-      );
-      return res;
+      return json(request, { error: "Invalid username or password" }, 401);
     }
 
     console.log("Login successful for user:", email);
@@ -106,7 +101,7 @@ export async function POST(request: NextRequest) {
     };
     const token = Buffer.from(JSON.stringify(tokenPayload), 'utf8').toString('base64');
 
-    const res = NextResponse.json({
+    return json(request, {
       success: true,
       token,
       user: {
@@ -116,15 +111,10 @@ export async function POST(request: NextRequest) {
         firstName: user.firstName,
         lastName: user.lastName
       }
-    }, { headers: corsHeaders(request) });
-    return res;
+    });
 
   } catch (error) {
     console.error("Login error:", error);
-    const res = NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500, headers: corsHeaders(request) }
-    );
-    return res;
+    return json(request, { error: "Internal server error" }, 500);
   }
 }

@@ -7,7 +7,7 @@ import { corsHeaders } from "../_utils/cors";
 export const runtime = 'nodejs';
 
 export async function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, { status: 204, headers: corsHeaders(request) });
+  return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit });
 }
 
 export async function GET(request: NextRequest) {
@@ -144,19 +144,23 @@ export async function GET(request: NextRequest) {
         : "No users found"
     );
 
-    const res = NextResponse.json(transformedUsers, { headers: corsHeaders(request) });
-    return res;
+    return new Response(JSON.stringify(transformedUsers), {
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      status: 200,
+    });
   } catch (error) {
     console.error("Users API: Error details:", error);
     console.error(
       "Users API: Error stack:",
       error instanceof Error ? error.stack : "No stack trace"
     );
-    const res = NextResponse.json(
-      { error: "Failed to fetch users", details: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500, headers: corsHeaders(request) }
-    );
-    return res;
+    return new Response(JSON.stringify({
+      error: "Failed to fetch users",
+      details: error instanceof Error ? error.message : "Unknown error",
+    }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+    });
   }
 }
 
@@ -222,21 +226,19 @@ export async function POST(request: NextRequest) {
 
     // Validate required fields
     if (!firstName || !lastName || !email || !role) {
-      const res = NextResponse.json(
-        { error: "Missing required fields: firstName, lastName, email, role" },
-        { status: 400, headers: corsHeaders(request) }
-      );
-      return res;
+      return new Response(JSON.stringify({ error: "Missing required fields: firstName, lastName, email, role" }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      });
     }
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      const res = NextResponse.json(
-        { error: "User with this email already exists" },
-        { status: 409, headers: corsHeaders(request) }
-      );
-      return res;
+      return new Response(JSON.stringify({ error: "User with this email already exists" }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      });
     }
 
     // Generate ID because schema uses String @id without default
@@ -333,14 +335,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const res = NextResponse.json(user, { status: 201, headers: corsHeaders(request) });
-    return res;
+    return new Response(JSON.stringify(user), {
+      status: 201,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+    });
   } catch (error) {
     console.error("Error creating user:", error);
-    const res = NextResponse.json(
-      { error: "Failed to create user", details: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500, headers: corsHeaders(request) }
-    );
-    return res;
+    return new Response(JSON.stringify({
+      error: "Failed to create user",
+      details: error instanceof Error ? error.message : "Unknown error",
+    }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+    });
   }
 }

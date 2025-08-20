@@ -1483,7 +1483,7 @@ export function BookInventoryEnhanced() {
   const handleDeleteCopy = async (copy: BookCopy) => {
     console.log("handleDeleteCopy called with copy:", copy);
     console.log("Archive reason:", copy.archiveReason);
-    
+
     if (!copy.archiveReason) {
       toast({
         title: "Error",
@@ -1494,8 +1494,13 @@ export function BookInventoryEnhanced() {
     }
 
     try {
-      console.log("Sending archive request for copy:", copy.id, "with reason:", copy.archiveReason);
-      
+      console.log(
+        "Sending archive request for copy:",
+        copy.id,
+        "with reason:",
+        copy.archiveReason
+      );
+
       const response = await fetch(`/api/book-copies/${copy.id}/archive`, {
         method: "PATCH",
         headers: {
@@ -1507,7 +1512,7 @@ export function BookInventoryEnhanced() {
       });
 
       console.log("Archive response status:", response.status);
-      
+
       if (!response.ok) {
         const errorData = await response.json();
         console.error("Archive API error:", errorData);
@@ -2827,9 +2832,18 @@ export function BookInventoryEnhanced() {
                                   Reason for Archiving
                                 </Label>
                                 <Select
-                                  value={copy.archiveReason || ""}
+                                  value={
+                                    selectedCopy?.id === copy.id
+                                      ? selectedCopy.archiveReason || ""
+                                      : copy.archiveReason || ""
+                                  }
                                   onValueChange={(value) => {
-                                    console.log("Archive reason selected:", value, "for copy:", copy.id);
+                                    console.log(
+                                      "Archive reason selected:",
+                                      value,
+                                      "for copy:",
+                                      copy.id
+                                    );
                                     setSelectedCopy({
                                       ...copy,
                                       archiveReason: value,
@@ -2864,10 +2878,23 @@ export function BookInventoryEnhanced() {
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                                 <AlertDialogAction
                                   onClick={() => {
-                                    console.log("Archive button clicked for copy:", copy.id, "reason:", copy.archiveReason);
-                                    handleDeleteCopy(copy);
+                                    const copyToArchive =
+                                      selectedCopy?.id === copy.id
+                                        ? selectedCopy
+                                        : copy;
+                                    console.log(
+                                      "Archive button clicked for copy:",
+                                      copyToArchive.id,
+                                      "reason:",
+                                      copyToArchive.archiveReason
+                                    );
+                                    handleDeleteCopy(copyToArchive);
                                   }}
-                                  disabled={!copy.archiveReason}
+                                  disabled={
+                                    !(selectedCopy?.id === copy.id
+                                      ? selectedCopy.archiveReason
+                                      : copy.archiveReason)
+                                  }
                                 >
                                   Archive Copy
                                 </AlertDialogAction>

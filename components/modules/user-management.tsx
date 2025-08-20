@@ -519,6 +519,44 @@ export function UserManagement({ type }: UserManagementProps) {
     setConfirmUser(selectedUser);
   };
 
+  // Handle update user after confirmation
+  const handleUpdateConfirmed = async () => {
+    if (!selectedUser) return;
+
+    try {
+      const updateData = {
+        firstName: formData.firstName,
+        middleInitial: formData.middleInitial,
+        lastName: formData.lastName,
+        email: formData.email,
+        academicLevelType: formData.academicLevelType || null,
+        gradeLevel: formData.gradeLevel || null,
+        course: formData.course || null,
+        department: formData.department || null,
+        librarianRole: formData.librarianRole || null,
+      };
+
+      await safeFetch(`/api/users/${selectedUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updateData),
+      });
+
+      setIsEditDialogOpen(false);
+      toast.success(
+        `${selectedUser.firstName} ${selectedUser.lastName} updated successfully`,
+        {
+          description: "Account information has been updated",
+          duration: 3000,
+        }
+      );
+      refreshUsers();
+    } catch (error) {
+      console.error("Error updating user:", error);
+      toast.error("Failed to update user");
+    }
+  };
+
   // Handle approve user (for pending registrations)
   const handleApproveUser = async (user: User) => {
     try {
@@ -2058,7 +2096,10 @@ export function UserManagement({ type }: UserManagementProps) {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => handleApproveUser(selectedUser)}
+                          onClick={() => {
+                            setConfirmAction("approve");
+                            setConfirmUser(selectedUser);
+                          }}
                           className="p-2 text-green-600 border-green-600 hover:bg-green-50"
                           title="Approve User"
                         >
@@ -2067,7 +2108,10 @@ export function UserManagement({ type }: UserManagementProps) {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => handleRejectUser(selectedUser)}
+                          onClick={() => {
+                            setConfirmAction("reject");
+                            setConfirmUser(selectedUser);
+                          }}
                           className="p-2 text-red-600 border-red-600 hover:bg-red-50"
                           title="Reject User"
                         >
@@ -2166,6 +2210,53 @@ export function UserManagement({ type }: UserManagementProps) {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Approve/Reject/Update Confirmation Dialog */}
+      <AlertDialog
+        open={!!confirmAction}
+        onOpenChange={() => setConfirmAction(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmAction === "approve"
+                ? "Approve account?"
+                : confirmAction === "reject"
+                ? "Reject account?"
+                : "Update account?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmAction === "approve"
+                ? `This will approve ${confirmUser?.firstName} ${confirmUser?.lastName}'s registration and allow them to log in.`
+                : confirmAction === "reject"
+                ? `This will reject ${confirmUser?.firstName} ${confirmUser?.lastName}'s registration and move them to the archive.`
+                : `This will update ${confirmUser?.firstName} ${confirmUser?.lastName}'s account information.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setConfirmAction(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!confirmUser) return;
+                if (confirmAction === "approve") {
+                  await handleApproveUser(confirmUser);
+                } else if (confirmAction === "reject") {
+                  await handleRejectUser(confirmUser);
+                } else if (confirmAction === "update") {
+                  // Handle update confirmation
+                  await handleUpdateConfirmed();
+                }
+                setConfirmAction(null);
+                setConfirmUser(null);
+              }}
+            >
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Reactivate Confirmation Dialog */}
       <AlertDialog

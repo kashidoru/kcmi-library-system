@@ -20,7 +20,13 @@ export async function POST(
     
     if (!existingUser) {
       console.error('User not found:', params.id);
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return new Response(JSON.stringify({ error: 'User not found' }), { 
+        status: 404, 
+        headers: { 
+          'Content-Type': 'application/json', 
+          ...(corsHeaders(request) as Record<string, string>) 
+        } 
+      });
     }
     
     console.log('User found, current status:', existingUser.status);
@@ -33,11 +39,23 @@ export async function POST(
     })
     
     console.log('User rejected successfully:', user.id, 'new status:', user.status);
-    return NextResponse.json(user)
+    return new Response(JSON.stringify(user), { 
+      status: 200, 
+      headers: { 
+        'Content-Type': 'application/json', 
+        ...(corsHeaders(request) as Record<string, string>) 
+      } 
+    })
   } catch (error) {
     console.error('Failed to reject user:', error);
-    return NextResponse.json({ 
+    return new Response(JSON.stringify({ 
       error: `Failed to reject user: ${error instanceof Error ? error.message : 'Unknown error'}` 
-    }, { status: 500 })
+    }), { 
+      status: 500, 
+      headers: { 
+        'Content-Type': 'application/json', 
+        ...(corsHeaders(request) as Record<string, string>) 
+      } 
+    })
   }
 }

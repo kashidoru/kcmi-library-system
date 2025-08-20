@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { corsHeaders } from '../../../_utils/cors'
+
+export async function OPTIONS(request: NextRequest) {
+  return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit })
+}
 
 export async function POST(
   request: NextRequest,
@@ -12,8 +17,20 @@ export async function POST(
         status: 'ACTIVE',
       },
     })
-    return NextResponse.json(user)
+    return new Response(JSON.stringify(user), { 
+      status: 200, 
+      headers: { 
+        'Content-Type': 'application/json', 
+        ...(corsHeaders(request) as Record<string, string>) 
+      } 
+    })
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to approve user' }, { status: 500 })
+    return new Response(JSON.stringify({ error: 'Failed to approve user' }), { 
+      status: 500, 
+      headers: { 
+        'Content-Type': 'application/json', 
+        ...(corsHeaders(request) as Record<string, string>) 
+      } 
+    })
   }
 }

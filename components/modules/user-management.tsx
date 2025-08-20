@@ -165,6 +165,13 @@ export function UserManagement({ type }: UserManagementProps) {
     type: string;
   } | null>(null);
   const [archiveDateFilter, setArchiveDateFilter] = useState("");
+  // Toggle reveal of masked fields
+  const [showIdMap, setShowIdMap] = useState<Record<string, boolean>>({});
+  const [showEmailMap, setShowEmailMap] = useState<Record<string, boolean>>({});
+  // Reactivate confirmation
+  const [reactivateDialogUser, setReactivateDialogUser] = useState<User | null>(
+    null
+  );
 
   // Form states
   const [formData, setFormData] = useState({
@@ -1186,7 +1193,18 @@ export function UserManagement({ type }: UserManagementProps) {
                     {filteredUsers.map((user) => (
                       <TableRow key={user.id}>
                         <TableCell className="font-mono text-sm">
-                          {maskUserId(user.id)}
+                          <button
+                            className="underline text-blue-600 hover:text-blue-800"
+                            onClick={() =>
+                              setShowIdMap((m) => ({
+                                ...m,
+                                [user.id]: !m[user.id],
+                              }))
+                            }
+                            title={showIdMap[user.id] ? "Hide ID" : "Show ID"}
+                          >
+                            {showIdMap[user.id] ? user.id : maskUserId(user.id)}
+                          </button>
                         </TableCell>
                         <TableCell>
                           <div>
@@ -1196,7 +1214,26 @@ export function UserManagement({ type }: UserManagementProps) {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell>{maskEmail(user.email)}</TableCell>
+                        <TableCell>
+                          <button
+                            className="underline text-blue-600 hover:text-blue-800"
+                            onClick={() =>
+                              setShowEmailMap((m) => ({
+                                ...m,
+                                [user.id]: !m[user.id],
+                              }))
+                            }
+                            title={
+                              showEmailMap[user.id]
+                                ? "Hide email"
+                                : "Show email"
+                            }
+                          >
+                            {showEmailMap[user.id]
+                              ? user.email
+                              : maskEmail(user.email)}
+                          </button>
+                        </TableCell>
                         <TableCell>
                           {type === "student"
                             ? user.academicLevelType
@@ -1264,10 +1301,7 @@ export function UserManagement({ type }: UserManagementProps) {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => {
-                                setSelectedUser(user);
-                                setIsEditDialogOpen(true);
-                              }}
+                              onClick={() => handleEdit(user)}
                             >
                               <Edit className="w-4 h-4" />
                             </Button>
@@ -2129,7 +2163,7 @@ export function UserManagement({ type }: UserManagementProps) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => handleActivateUser(selectedUser)}
+                        onClick={() => setReactivateDialogUser(selectedUser)}
                         className="p-2 text-blue-600 border-blue-600 hover:bg-blue-50"
                         title="Reactivate User"
                       >
@@ -2216,6 +2250,36 @@ export function UserManagement({ type }: UserManagementProps) {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Reactivate Confirmation Dialog */}
+      <AlertDialog
+        open={!!reactivateDialogUser}
+        onOpenChange={() => setReactivateDialogUser(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reactivate account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will set the user status to Active and restore access.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setReactivateDialogUser(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (reactivateDialogUser) {
+                  await handleActivateUser(reactivateDialogUser);
+                  setReactivateDialogUser(null);
+                }
+              }}
+            >
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

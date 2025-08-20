@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
+import bcrypt from "bcryptjs";
+import { corsHeaders } from "../_utils/cors";
+
+export const runtime = 'nodejs';
+
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: corsHeaders(request) });
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -136,95 +144,125 @@ export async function GET(request: NextRequest) {
         : "No users found"
     );
 
-    return NextResponse.json(transformedUsers);
+    const res = NextResponse.json(transformedUsers, { headers: corsHeaders(request) });
+    return res;
   } catch (error) {
     console.error("Users API: Error details:", error);
     console.error(
       "Users API: Error stack:",
       error instanceof Error ? error.stack : "No stack trace"
     );
-    return NextResponse.json(
+    const res = NextResponse.json(
       { error: "Failed to fetch users", details: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
+      { status: 500, headers: corsHeaders(request) }
     );
+    return res;
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    // Parse as FormData (creation path supports file uploads)
-    const formData = await request.formData();
-    const body = {
-      firstName: formData.get('firstName') as string,
-      middleInitial: formData.get('middleInitial') as string,
-      lastName: formData.get('lastName') as string,
-      email: formData.get('email') as string,
-      password: formData.get('password') as string,
-      role: formData.get('role') as string,
-      status: formData.get('status') as string,
-      academicLevelType: formData.get('academicLevelType') as string,
-      gradeLevel: formData.get('gradeLevel') as string,
-      course: formData.get('course') as string,
-      department: formData.get('department') as string,
-      librarianRole: formData.get('librarianRole') as string,
-      studentPhoto: formData.get('studentPhoto') as File | null,
-      idPhoto: formData.get('idPhoto') as File | null,
-    };
-    
-    const {
-      firstName,
-      middleInitial,
-      lastName,
-      email,
-      role,
-      status,
-      academicLevelType,
-      gradeLevel,
-      course,
-      department,
-      librarianRole,
-      studentPhoto,
-      idPhoto,
-    } = body;
+    const contentType = request.headers.get('content-type') || '';
+
+    let firstName: string | null = null;
+    let middleInitial: string | null = null;
+    let lastName: string | null = null;
+    let email: string | null = null;
+    let password: string | null = null;
+    let role: string | null = null;
+    let status: string | null = null;
+    let academicLevelType: string | null = null;
+    let gradeLevel: string | null = null;
+    let course: string | null = null;
+    let department: string | null = null;
+    let librarianRole: string | null = null;
+    let studentPhotoFile: File | null = null;
+    let idPhotoFile: File | null = null;
+    let studentPhotoBase64: string | null = null;
+    let idPhotoBase64: string | null = null;
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      firstName = (formData.get('firstName') as string) || null;
+      middleInitial = (formData.get('middleInitial') as string) || null;
+      lastName = (formData.get('lastName') as string) || null;
+      email = (formData.get('email') as string) || null;
+      password = (formData.get('password') as string) || null;
+      role = (formData.get('role') as string) || null;
+      status = (formData.get('status') as string) || null;
+      academicLevelType = (formData.get('academicLevelType') as string) || null;
+      gradeLevel = (formData.get('gradeLevel') as string) || null;
+      course = (formData.get('course') as string) || null;
+      department = (formData.get('department') as string) || null;
+      librarianRole = (formData.get('librarianRole') as string) || null;
+      // Accept either profilePhoto or studentPhoto for the student profile image
+      const maybeProfilePhoto = formData.get('profilePhoto');
+      const maybeStudentPhoto = formData.get('studentPhoto');
+      studentPhotoFile = (maybeProfilePhoto as File) || (maybeStudentPhoto as File) || null;
+      idPhotoFile = (formData.get('idPhoto') as File) || null;
+    } else {
+      // Assume JSON
+      const json = await request.json();
+      firstName = json.firstName ?? null;
+      middleInitial = json.middleInitial ?? null;
+      lastName = json.lastName ?? null;
+      email = json.email ?? null;
+      password = json.password ?? null;
+      role = json.role ?? null;
+      status = json.status ?? null;
+      academicLevelType = json.academicLevelType ?? null;
+      gradeLevel = json.gradeLevel ?? null;
+      course = json.course ?? null;
+      department = json.department ?? null;
+      librarianRole = json.librarianRole ?? null;
+      // Accept base64 strings (with or without data URI prefix)
+      studentPhotoBase64 = json.studentPhoto ?? json.profilePhoto ?? null;
+      idPhotoBase64 = json.idPhoto ?? null;
+    }
 
     // Validate required fields
     if (!firstName || !lastName || !email || !role) {
-      return NextResponse.json(
+      const res = NextResponse.json(
         { error: "Missing required fields: firstName, lastName, email, role" },
-        { status: 400 }
+        { status: 400, headers: corsHeaders(request) }
       );
+      return res;
     }
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
-      return NextResponse.json(
+      const res = NextResponse.json(
         { error: "User with this email already exists" },
-        { status: 409 }
+        { status: 409, headers: corsHeaders(request) }
       );
+      return res;
     }
 
     // Generate ID because schema uses String @id without default
     const generatedId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     // Create user with basic info first
+    const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+
     let user = await prisma.user.create({
       data: {
         id: generatedId,
-        firstName,
-        middleInitial,
-        lastName,
-        email,
+        firstName: firstName!,
+        middleInitial: middleInitial || undefined,
+        lastName: lastName!,
+        email: email!,
         role: String(role).toUpperCase() as any,
         status: (status ? String(status).toUpperCase() : "PENDING") as any,
-        academicLevelType,
-        gradeLevel,
-        course,
-        department,
-        librarianRole,
+        academicLevelType: academicLevelType || undefined,
+        gradeLevel: gradeLevel || undefined,
+        course: course || undefined,
+        department: department || undefined,
+        librarianRole: librarianRole || undefined,
         studentPhoto: null,
         idPhoto: null,
         dateCreated: new Date(),
+        passwordHash: passwordHash || undefined,
       },
     });
 
@@ -249,11 +287,42 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (body.studentPhoto instanceof File) {
-      uploads.push(uploadAndPatch(body.studentPhoto, 'studentPhoto'));
+    function parseBase64ToBlob(base64OrDataUri: string): { blob: Blob; mime: string; } {
+      let base64 = base64OrDataUri;
+      let mime = 'image/jpeg';
+      const match = /^data:(.*?);base64,(.*)$/.exec(base64OrDataUri);
+      if (match) {
+        mime = match[1] || mime;
+        base64 = match[2];
+      }
+      const buffer = Buffer.from(base64, 'base64');
+      const blob = new Blob([buffer], { type: mime });
+      return { blob, mime };
     }
-    if (body.idPhoto instanceof File) {
-      uploads.push(uploadAndPatch(body.idPhoto, 'idPhoto'));
+
+    if (studentPhotoFile instanceof File) {
+      uploads.push(uploadAndPatch(studentPhotoFile, 'studentPhoto'));
+    }
+    if (idPhotoFile instanceof File) {
+      uploads.push(uploadAndPatch(idPhotoFile, 'idPhoto'));
+    }
+    if (studentPhotoBase64) {
+      try {
+        const { blob, mime } = parseBase64ToBlob(studentPhotoBase64);
+        const file = new File([blob], `student_${user.id}.${mime.split('/')[1] || 'jpg'}`, { type: mime });
+        uploads.push(uploadAndPatch(file, 'studentPhoto'));
+      } catch (e) {
+        console.error('Failed to process studentPhoto base64:', e);
+      }
+    }
+    if (idPhotoBase64) {
+      try {
+        const { blob, mime } = parseBase64ToBlob(idPhotoBase64);
+        const file = new File([blob], `id_${user.id}.${mime.split('/')[1] || 'jpg'}`, { type: mime });
+        uploads.push(uploadAndPatch(file, 'idPhoto'));
+      } catch (e) {
+        console.error('Failed to process idPhoto base64:', e);
+      }
     }
     if (uploads.length) {
       try {
@@ -264,12 +333,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json(user, { status: 201 });
+    const res = NextResponse.json(user, { status: 201, headers: corsHeaders(request) });
+    return res;
   } catch (error) {
     console.error("Error creating user:", error);
-    return NextResponse.json(
+    const res = NextResponse.json(
       { error: "Failed to create user", details: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
+      { status: 500, headers: corsHeaders(request) }
     );
+    return res;
   }
 }

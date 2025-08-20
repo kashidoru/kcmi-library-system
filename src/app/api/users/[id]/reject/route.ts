@@ -29,38 +29,15 @@ export async function POST(
       where: { id: params.id },
       data: {
         status: 'INACTIVE',
-        // Temporarily comment out these fields to test if they're causing the issue
-        // deactivationReason: 'Registration rejected',
-        // deactivationDate: new Date(),
       },
     })
     
     console.log('User rejected successfully:', user.id, 'new status:', user.status);
-    return new Response(JSON.stringify(user), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
+    return NextResponse.json(user)
   } catch (error) {
     console.error('Failed to reject user:', error);
-    console.error('Error details:', {
-      message: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : 'No stack trace',
-      name: error instanceof Error ? error.name : 'Unknown error type'
-    });
-    return new Response(JSON.stringify({ 
+    return NextResponse.json({ 
       error: `Failed to reject user: ${error instanceof Error ? error.message : 'Unknown error'}` 
-    }), { status: 500, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
-  }
-}
-
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const user = await prisma.user.update({
-      where: { id: params.id },
-      data: { status: 'INACTIVE' },
-    })
-    return new Response(JSON.stringify(user), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
-  } catch (error) {
-    return new Response(JSON.stringify({ error: 'Failed to reject user' }), { status: 500, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
+    }, { status: 500 })
   }
 }

@@ -1,0 +1,141 @@
+import { NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string; bookId: string }> }
+) {
+  try {
+    const { id: userId, bookId } = await params
+    const body = await request.json()
+    const { expectedReturnDate } = body
+
+    console.log('Mobile Borrow API: User', userId, 'borrowing book', bookId)
+
+    // Validate user exists and is active
+    const user = await prisma.user.findUnique({
+      where: { id: userId }
+    })
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } },
+        { status: 404 }
+      )
+    }
+
+    if (user.status !== 'ACTIVE') {
+      return NextResponse.json(
+        { success: false, error: { code: 'USER_INACTIVE', message: 'User account is not active' } },
+        { status: 403 }
+      )
+    }
+
+    // Check if user has overdue books
+    const overdueBooks = await prisma.borrowtransaction.findMany({
+      where: {
+        userId: userId,
+        returnDate: null,
+        dueDate: { lt: new Date() }
+      }
+    })
+
+    if (overdueBooks.length > 0) {
+      return NextResponse.json(
+        { success: false, error: { code: 'OVERDUE_BOOKS', message: 'Cannot borrow: You have overdue books' } },
+        { status: 400 }
+      )
+    }
+
+    // Check borrowing limit (assuming max 3 books)
+    const activeBorrows = await prisma.borrowtransaction.count({
+      where: {
+        userId: userId,
+        returnDate: null
+      }
+    })
+
+    if (activeBorrows >= 3) {
+      return NextResponse.json(
+        { success: false, error: { code: 'BORROW_LIMIT', message: 'Cannot borrow: Maximum borrowing limit reached' } },
+        { status: 400 }
+      )
+    }
+
+    // Find available book copy
+    const availableCopy = await prisma.bookcopy.findFirst({
+      where: {
+        bookId: bookId,
+        status: 'AVAILABLE'
+      }
+    })
+
+    if (!availableCopy) {
+      return NextResponse.json(
+        { success: false, error: { code: 'BOOK_UNAVAILABLE', message: 'Book is not available for borrowing' } },
+        { status: 400 }
+      )
+    }
+
+    // Calculate due date (14 days from now)
+    const dueDate = expectedReturnDate ? new Date(expectedReturnDate) : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+
+    // Create borrow transaction
+    const borrowTransaction = await prisma.borrowtransaction.create({
+      data: {
+        id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        userId: userId,
+        bookId: bookId,
+        bookCopyId: availableCopy.id,
+        borrowDate: new Date(),
+        dueDate: dueDate,
+        initialCondition: availableCopy.condition || 'GOOD'
+      },
+      include: {
+        book: {
+          select: {
+            id: true,
+            title: true,
+            author: true,
+            isbn: true
+          }
+        },
+        bookcopy: {
+          select: {
+            id: true,
+            copyNumber: true,
+            condition: true
+          }
+        }
+      }
+    })
+
+    // Update book copy status
+    await prisma.bookcopy.update({
+      where: { id: availableCopy.id },
+      data: { status: 'BORROWED' }
+    })
+
+    console.log('Mobile Borrow API: Successfully borrowed book', bookId, 'for user', userId)
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: borrowTransaction.id,
+        bookId: borrowTransaction.bookId,
+        bookTitle: borrowTransaction.book?.title || 'Unknown',
+        bookAuthor: borrowTransaction.book?.author || 'Unknown',
+        borrowDate: borrowTransaction.borrowDate,
+        dueDate: borrowTransaction.dueDate,
+        status: 'borrowed'
+      }
+    })
+
+  } catch (error) {
+    console.error('Mobile Borrow API Error:', error)
+    return NextResponse.json(
+      { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
+      { status: 500 }
+    )
+  }
+}

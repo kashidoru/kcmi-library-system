@@ -3,15 +3,15 @@ import { prisma } from '@/lib/prisma'
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ userId: string }> }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await params
+    const { id: userId } = await params
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status') || 'all'
     const includeHistory = searchParams.get('includeHistory') === 'true'
 
-    console.log('User Books API: Fetching books for user:', userId, 'status:', status)
+    console.log('Mobile User Books API: Fetching books for user:', userId, 'status:', status)
 
     // Validate user exists
     const user = await prisma.user.findUnique({
@@ -68,7 +68,7 @@ export async function GET(
       orderBy: { borrowDate: 'desc' }
     })
 
-    console.log('User Books API: Found transactions:', borrowTransactions.length)
+    console.log('Mobile User Books API: Found transactions:', borrowTransactions.length)
 
     // Transform to mobile API format
     const transformTransaction = (transaction: any) => {
@@ -108,27 +108,19 @@ export async function GET(
       .filter(t => !t.returnDate && new Date(t.dueDate) < new Date())
       .map(transformTransaction)
 
-    const response = {
+    return NextResponse.json({
       success: true,
       data: {
         borrowedBooks,
-        returnedBooks: includeHistory ? returnedBooks : [],
+        returnedBooks,
         overdueBooks
       }
-    }
+    })
 
-    return NextResponse.json(response)
   } catch (error) {
-    console.error('User Books API: Error:', error)
+    console.error('Mobile User Books API Error:', error)
     return NextResponse.json(
-      { 
-        success: false, 
-        error: { 
-          code: 'INTERNAL_ERROR', 
-          message: 'Failed to fetch user books',
-          details: error instanceof Error ? error.message : 'Unknown error'
-        } 
-      },
+      { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
       { status: 500 }
     )
   }

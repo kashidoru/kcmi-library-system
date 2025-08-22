@@ -80,6 +80,200 @@ interface Fine {
   waiveDate?: string;
 }
 
+// PDF Generation Functions
+const generatePDFStatement = (fine: any) => {
+  try {
+    // Import and use the PDF utility
+    import("@/lib/pdf-utils").then(({ generateFineStatement }) => {
+      generateFineStatement(fine);
+    });
+  } catch (error) {
+    console.error("Error generating PDF statement:", error);
+    // Fallback to text generation if PDF fails
+    generateTextStatement(fine);
+  }
+};
+
+const generatePDFReceipt = (fine: any) => {
+  try {
+    // Import and use the PDF utility
+    import("@/lib/pdf-utils").then(({ generatePaymentReceipt }) => {
+      generatePaymentReceipt(fine);
+    });
+  } catch (error) {
+    console.error("Error generating PDF receipt:", error);
+    // Fallback to text generation if PDF fails
+    generateTextReceipt(fine);
+  }
+};
+
+const generatePDFReport = (fine: any) => {
+  try {
+    // Import and use the PDF utility
+    import("@/lib/pdf-utils").then(({ generateFineReport }) => {
+      generateFineReport(fine);
+    });
+  } catch (error) {
+    console.error("Error generating PDF report:", error);
+    // Fallback to text generation if PDF fails
+    generateTextReport(fine);
+  }
+};
+
+// Fallback text generation functions
+const generateTextStatement = (fine: any) => {
+  const printContent = `
+LIBRARY FINE STATEMENT
+Date: ${new Date().toLocaleDateString()}
+
+BORROWER INFORMATION
+Name: ${fine?.borrowerName}
+ID: ${fine?.borrowerId}
+
+FINE DETAILS
+Fine ID: ${fine?.id}
+Book Title: ${fine?.bookTitle}
+Fine Type: ${fine?.fineType}
+Date Issued: ${fine?.dateIssued}
+
+AMOUNT TO PAY: ₱${fine?.amountDue.toFixed(2)}
+
+PAYMENT INSTRUCTIONS
+1. Take this statement to the cashier
+2. Pay the amount shown above
+3. Get a receipt from the cashier
+4. Return to the library with the receipt
+5. Show the receipt to the librarian for confirmation
+
+Generated on: ${new Date().toLocaleString()}
+  `;
+
+  const printWindow = window.open("", "_blank");
+  if (printWindow) {
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Library Fine Statement</title>
+          <style>
+            body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
+            pre { white-space: pre-wrap; }
+          </style>
+        </head>
+        <body>
+          <pre>${printContent}</pre>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+  }
+};
+
+const generateTextReceipt = (fine: any) => {
+  const printContent = `
+LIBRARY PAYMENT RECEIPT
+Date: ${new Date().toLocaleDateString()}
+Time: ${new Date().toLocaleTimeString()}
+
+BORROWER INFORMATION
+Name: ${fine.borrowerName}
+ID: ${fine.borrowerId}
+
+FINE DETAILS
+Fine ID: ${fine.id}
+Book Title: ${fine.bookTitle}
+Fine Type: ${fine.fineType}
+Date Issued: ${fine.dateIssued}
+
+PAYMENT INFORMATION
+Amount Paid: ₱${fine.amountPaid.toFixed(2)}
+Payment Method: ${fine.paymentMethod || "CASH"}
+Date Paid: ${fine.datePaid || new Date().toLocaleDateString()}
+Status: ${fine.status}
+
+This receipt confirms that the fine has been paid in full.
+Please keep this receipt for your records.
+
+Generated on: ${new Date().toLocaleString()}
+  `;
+
+  const printWindow = window.open("", "_blank");
+  if (printWindow) {
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Library Payment Receipt</title>
+          <style>
+            body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
+            pre { white-space: pre-wrap; }
+          </style>
+        </head>
+        <body>
+          <pre>${printContent}</pre>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+  }
+};
+
+const generateTextReport = (fine: any) => {
+  const printContent = `
+LIBRARY FINE REPORT
+Generated on: ${new Date().toLocaleString()}
+
+BORROWER INFORMATION
+Name: ${fine.borrowerName}
+ID: ${fine.borrowerId}
+
+FINE DETAILS
+Fine ID: ${fine.id}
+Book Title: ${fine.bookTitle}
+Book ID: ${fine.bookId}
+Transaction ID: ${fine.transactionId}
+Fine Type: ${fine.fineType}
+Days Overdue: ${fine.daysOverdue || "N/A"}
+
+FINANCIAL INFORMATION
+Fine Amount: ₱${fine.fineAmount.toFixed(2)}
+Amount Paid: ₱${fine.amountPaid.toFixed(2)}
+Amount Due: ₱${fine.amountDue.toFixed(2)}
+Status: ${fine.status}
+
+DATES
+Date Issued: ${fine.dateIssued}
+Date Paid: ${fine.datePaid || "Not paid yet"}
+Payment Method: ${fine.paymentMethod || "Not specified"}
+
+NOTES
+${fine.notes || "No additional notes"}
+
+This report provides a complete overview of the fine transaction.
+Generated for administrative and record-keeping purposes.
+  `;
+
+  const printWindow = window.open("", "_blank");
+  if (printWindow) {
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Library Fine Report</title>
+          <style>
+            body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
+            pre { white-space: pre-wrap; }
+          </style>
+        </head>
+        <body>
+          <pre>${printContent}</pre>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+  }
+};
+
 export function FineManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -769,53 +963,8 @@ export function FineManagement() {
 
   const generateTextReceipt = (fine: Fine) => {
     try {
-      // Generate pure text receipt
-      const receiptContent = `
-LIBRARY PAYMENT RECEIPT
-Date: ${new Date().toLocaleDateString()}
-Time: ${new Date().toLocaleTimeString()}
-
-BORROWER INFORMATION
-Name: ${fine.borrowerName}
-ID: ${fine.borrowerId}
-
-FINE DETAILS
-Fine ID: ${fine.id}
-Book Title: ${fine.bookTitle}
-Fine Type: ${fine.fineType}
-Date Issued: ${fine.dateIssued}
-
-PAYMENT INFORMATION
-Amount Paid: ₱${fine.amountPaid.toFixed(2)}
-Payment Method: ${fine.paymentMethod || "CASH"}
-Date Paid: ${fine.datePaid || new Date().toLocaleDateString()}
-Status: ${fine.status}
-
-This receipt confirms that the fine has been paid in full.
-Please keep this receipt for your records.
-
-Generated on: ${new Date().toLocaleString()}
-      `;
-
-      const printWindow = window.open("", "_blank");
-      if (printWindow) {
-        printWindow.document.write(`
-          <html>
-            <head>
-              <title>Library Payment Receipt</title>
-              <style>
-                body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
-                pre { white-space: pre-wrap; }
-              </style>
-            </head>
-            <body>
-              <pre>${receiptContent}</pre>
-            </body>
-          </html>
-        `);
-        printWindow.document.close();
-        printWindow.print();
-      }
+      // Generate PDF receipt with signature field
+      generatePDFReceipt(fine);
 
       toast({
         title: "Receipt Generated",
@@ -844,60 +993,8 @@ Generated on: ${new Date().toLocaleString()}
 
   const generateTextReport = (fine: Fine) => {
     try {
-      // Generate pure text report
-      const reportContent = `
-LIBRARY FINE REPORT
-Generated on: ${new Date().toLocaleString()}
-
-BORROWER INFORMATION
-Name: ${fine.borrowerName}
-ID: ${fine.borrowerId}
-
-FINE DETAILS
-Fine ID: ${fine.id}
-Book Title: ${fine.bookTitle}
-Book ID: ${fine.bookId}
-Transaction ID: ${fine.transactionId}
-Fine Type: ${fine.fineType}
-Days Overdue: ${fine.daysOverdue || "N/A"}
-
-FINANCIAL INFORMATION
-Fine Amount: ₱${fine.fineAmount.toFixed(2)}
-Amount Paid: ₱${fine.amountPaid.toFixed(2)}
-Amount Due: ₱${fine.amountDue.toFixed(2)}
-Status: ${fine.status}
-
-DATES
-Date Issued: ${fine.dateIssued}
-Date Paid: ${fine.datePaid || "Not paid yet"}
-Payment Method: ${fine.paymentMethod || "Not specified"}
-
-NOTES
-${fine.notes || "No additional notes"}
-
-This report provides a complete overview of the fine transaction.
-Generated for administrative and record-keeping purposes.
-      `;
-
-      const printWindow = window.open("", "_blank");
-      if (printWindow) {
-        printWindow.document.write(`
-          <html>
-            <head>
-              <title>Library Fine Report</title>
-              <style>
-                body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
-                pre { white-space: pre-wrap; }
-              </style>
-            </head>
-            <body>
-              <pre>${reportContent}</pre>
-            </body>
-          </html>
-        `);
-        printWindow.document.close();
-        printWindow.print();
-      }
+      // Generate PDF report with signature field
+      generatePDFReport(fine);
 
       toast({
         title: "Report Generated",
@@ -1836,52 +1933,8 @@ Generated for administrative and record-keeping purposes.
             </Button>
             <Button
               onClick={() => {
-                // Print pure text version
-                const printContent = `
-LIBRARY FINE STATEMENT
-Date: ${new Date().toLocaleDateString()}
-
-BORROWER INFORMATION
-Name: ${statementFine?.borrowerName}
-ID: ${statementFine?.borrowerId}
-
-FINE DETAILS
-Fine ID: ${statementFine?.id}
-Book Title: ${statementFine?.bookTitle}
-Fine Type: ${statementFine?.fineType}
-Date Issued: ${statementFine?.dateIssued}
-
-AMOUNT TO PAY: ₱${statementFine?.amountDue.toFixed(2)}
-
-PAYMENT INSTRUCTIONS
-1. Take this statement to the cashier
-2. Pay the amount shown above
-3. Get a receipt from the cashier
-4. Return to the library with the receipt
-5. Show the receipt to the librarian for confirmation
-
-Generated on: ${new Date().toLocaleString()}
-                `;
-
-                const printWindow = window.open("", "_blank");
-                if (printWindow) {
-                  printWindow.document.write(`
-                    <html>
-                      <head>
-                        <title>Library Fine Statement</title>
-                        <style>
-                          body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
-                          pre { white-space: pre-wrap; }
-                        </style>
-                      </head>
-                      <body>
-                        <pre>${printContent}</pre>
-                      </body>
-                    </html>
-                  `);
-                  printWindow.document.close();
-                  printWindow.print();
-                }
+                // Generate PDF statement with signature field
+                generatePDFStatement(statementFine);
                 setIsStatementDialogOpen(false);
               }}
             >

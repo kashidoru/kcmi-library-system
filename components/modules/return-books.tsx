@@ -19,8 +19,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -48,6 +57,9 @@ import {
   BookOpen,
   User,
   Calendar,
+  Camera,
+  CameraOff,
+  XCircle,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { QRScanner } from "@/components/ui/qr-scanner";
@@ -86,6 +98,17 @@ interface ActiveBorrow {
   };
 }
 
+interface TransactionDetails {
+  borrower: ActiveBorrow["user"];
+  book: ActiveBorrow["book"];
+  bookCopy: ActiveBorrow["bookcopy"];
+  condition: string;
+  dueDate: string;
+  borrowDate: string;
+  fineAmount: number;
+  daysOverdue: number;
+}
+
 export function ReturnBooks() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedReturn, setSelectedReturn] = useState<ActiveBorrow | null>(
@@ -99,6 +122,14 @@ export function ReturnBooks() {
   const [canRenew, setCanRenew] = useState(false);
   const [renewalReason, setRenewalReason] = useState("");
   const [renewalNotes, setRenewalNotes] = useState("");
+
+  // New state for better UX
+  const [showTransactionDialog, setShowTransactionDialog] = useState(false);
+  const [transactionDetails, setTransactionDetails] =
+    useState<TransactionDetails | null>(null);
+  const [showFineDialog, setShowFineDialog] = useState(false);
+  const [fineAmount, setFineAmount] = useState(0);
+  const [daysOverdue, setDaysOverdue] = useState(0);
 
   // Use hooks for real data
   const {
@@ -171,6 +202,19 @@ export function ReturnBooks() {
   // Check if book can be renewed
   const checkRenewalEligibility = async (borrow: ActiveBorrow) => {
     try {
+      // Check if the book has overdue fines - if so, cannot renew
+      const status = getBorrowStatus(borrow);
+      if (status.isOverdue) {
+        return {
+          canRenew: false,
+          reason: `Book is ${
+            status.daysOverdue
+          } days overdue with ₱${status.fineAmount.toFixed(
+            2
+          )} fine. Overdue books cannot be renewed.`,
+        };
+      }
+
       // Check if the book is reserved
       const reservationResponse = await fetch(
         `/api/book-reservations?bookId=${borrow.bookId}&status=ACTIVE`
@@ -244,13 +288,29 @@ export function ReturnBooks() {
       if (foundBorrow) {
         setSelectedReturn(foundBorrow);
         setBookCondition(foundBorrow.initialCondition);
-        setActionType("return");
-        checkRenewalEligibility(foundBorrow).then((result) => {
-          setCanRenew(result.canRenew);
-          if (!result.canRenew) {
-            setRenewalReason(result.reason);
-          }
-        });
+
+        // Check if book is overdue - if so, force return action and disable renewal
+        const status = getBorrowStatus(foundBorrow);
+        if (status.isOverdue) {
+          setActionType("return");
+          setCanRenew(false);
+          setRenewalReason(
+            `Book is ${
+              status.daysOverdue
+            } days overdue with ₱${status.fineAmount.toFixed(
+              2
+            )} fine. Overdue books cannot be renewed.`
+          );
+        } else {
+          setActionType("return");
+          checkRenewalEligibility(foundBorrow).then((result) => {
+            setCanRenew(result.canRenew);
+            if (!result.canRenew) {
+              setRenewalReason(result.reason);
+            }
+          });
+        }
+
         toast({
           title: "Book Found",
           description: `Found borrowed book: ${foundBorrow.book.title}`,
@@ -265,7 +325,7 @@ export function ReturnBooks() {
     }
   };
 
-  // Process book return
+  // Process book return with proper flow
   const handleProcessReturn = async () => {
     if (!selectedReturn || !bookCondition) {
       toast({
@@ -276,75 +336,69 @@ export function ReturnBooks() {
       return;
     }
 
+    // Check if book has overdue fines
+    const status = getBorrowStatus(selectedReturn);
+
+    if (status.isOverdue) {
+      // Show fine confirmation dialog
+      setFineAmount(status.fineAmount);
+      setDaysOverdue(status.daysOverdue);
+      setShowFineDialog(true);
+      return;
+    }
+
+    // If no fines, proceed directly to transaction confirmation
+    await showTransactionConfirmation();
+  };
+
+  // Show transaction confirmation dialog
+  const showTransactionConfirmation = async () => {
+    if (!selectedReturn) return;
+
+    const status = getBorrowStatus(selectedReturn);
+    const details: TransactionDetails = {
+      borrower: selectedReturn.user,
+      book: selectedReturn.book,
+      bookCopy: selectedReturn.bookcopy,
+      condition: bookCondition,
+      dueDate: selectedReturn.dueDate,
+      borrowDate: selectedReturn.borrowDate,
+      fineAmount: status.fineAmount,
+      daysOverdue: status.daysOverdue,
+    };
+
+    setTransactionDetails(details);
+    setShowTransactionDialog(true);
+  };
+
+  // Complete the return transaction
+  const completeReturn = async () => {
+    if (!selectedReturn || !bookCondition) return;
+
     setIsProcessingReturn(true);
 
     try {
-      if (actionType === "return") {
-        // Process return with fine calculation
-        const status = getBorrowStatus(selectedReturn);
+      // Get current librarian for condition history
+      const currentLibrarian = allUsers.find((u) => u.role === "LIBRARIAN");
 
-        if (status.isOverdue) {
-          toast({
-            title: "Overdue Book",
-            description: `This book is ${
-              status.daysOverdue
-            } days overdue. Fine: ₱${status.fineAmount.toFixed(2)}`,
-            variant: "destructive",
-          });
-        }
+      // Get the borrow status for fine information
+      const status = getBorrowStatus(selectedReturn);
 
-        // Get current librarian for condition history
-        const currentLibrarian = allUsers.find((u) => u.role === "LIBRARIAN");
+      await createReturnTransaction({
+        borrowTransactionId: selectedReturn.id,
+        returnCondition: bookCondition as any,
+        notes:
+          returnNotes ||
+          `Returned via return books module. Fine: ₱${status.fineAmount.toFixed(
+            2
+          )}`,
+        librarianId: currentLibrarian?.id || "system",
+      });
 
-        await createReturnTransaction({
-          borrowTransactionId: selectedReturn.id,
-          returnCondition: bookCondition as any,
-          notes:
-            returnNotes ||
-            `Returned via return books module. Fine: ₱${status.fineAmount.toFixed(
-              2
-            )}`,
-          librarianId: currentLibrarian?.id || "system",
-        });
-
-        toast({
-          title: "Return Processed",
-          description: "Book has been successfully returned.",
-        });
-      } else {
-        // Process renewal
-        const newDueDate = calculateNewDueDate(
-          selectedReturn.user.role,
-          selectedReturn.dueDate
-        );
-
-        const response = await fetch(
-          `/api/borrow-transactions/${selectedReturn.id}`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              dueDate: newDueDate,
-              notes: `Renewed on ${new Date().toISOString()}. Original due date: ${
-                selectedReturn.dueDate
-              }. Reason: ${renewalNotes || "No reason provided"}`,
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to renew book");
-        }
-
-        toast({
-          title: "Book Renewed Successfully",
-          description: `Due date extended to ${new Date(
-            newDueDate
-          ).toLocaleDateString()}`,
-        });
-      }
+      toast({
+        title: "Return Processed Successfully",
+        description: "Book has been returned and added to return logs.",
+      });
 
       // Reset form and refresh data
       setSelectedReturn(null);
@@ -354,13 +408,18 @@ export function ReturnBooks() {
       setCanRenew(false);
       setRenewalReason("");
       setRenewalNotes("");
+      setShowTransactionDialog(false);
+      setShowFineDialog(false);
+      setFineAmount(0);
+      setDaysOverdue(0);
+
       await refreshBorrows();
     } catch (error) {
-      console.error("Error processing action:", error);
+      console.error("Error processing return:", error);
       toast({
         title: "Error",
         description:
-          error instanceof Error ? error.message : "Failed to process action",
+          error instanceof Error ? error.message : "Failed to process return",
         variant: "destructive",
       });
     } finally {
@@ -372,13 +431,28 @@ export function ReturnBooks() {
   const handleSelectBook = (borrow: ActiveBorrow) => {
     setSelectedReturn(borrow);
     setBookCondition(borrow.initialCondition);
-    setActionType("return");
-    checkRenewalEligibility(borrow).then((result) => {
-      setCanRenew(result.canRenew);
-      if (!result.canRenew) {
-        setRenewalReason(result.reason);
-      }
-    });
+
+    // Check if book is overdue - if so, force return action and disable renewal
+    const status = getBorrowStatus(borrow);
+    if (status.isOverdue) {
+      setActionType("return");
+      setCanRenew(false);
+      setRenewalReason(
+        `Book is ${
+          status.daysOverdue
+        } days overdue with ₱${status.fineAmount.toFixed(
+          2
+        )} fine. Overdue books cannot be renewed.`
+      );
+    } else {
+      setActionType("return");
+      checkRenewalEligibility(borrow).then((result) => {
+        setCanRenew(result.canRenew);
+        if (!result.canRenew) {
+          setRenewalReason(result.reason);
+        }
+      });
+    }
   };
 
   if (borrowsLoading) {
@@ -408,29 +482,56 @@ export function ReturnBooks() {
 
   return (
     <div className="space-y-6">
+      {/* Header Section */}
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">
             Return & Renew Books
           </h1>
           <p className="text-muted-foreground">
-            Process book returns and renewals with fine calculations
+            Process book returns and renewals with fine calculations and overdue
+            tracking
           </p>
         </div>
-        <Button
-          onClick={() => setIsCameraActive(!isCameraActive)}
-          variant={isCameraActive ? "destructive" : "default"}
-        >
-          <QrCode className="h-4 w-4 mr-2" />
-          {isCameraActive ? "Stop Scanner" : "Scan QR Code"}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => setIsCameraActive(!isCameraActive)}
+            variant={isCameraActive ? "destructive" : "default"}
+            className="flex items-center gap-2"
+          >
+            {isCameraActive ? (
+              <>
+                <CameraOff className="h-4 w-4" />
+                Stop Scanner
+              </>
+            ) : (
+              <>
+                <Camera className="h-4 w-4" />
+                Scan QR Code
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* QR Scanner */}
       {isCameraActive && (
         <Card>
           <CardHeader>
-            <CardTitle>QR Code Scanner</CardTitle>
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-5 w-5" />
+                QR Code Scanner
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCameraActive(false)}
+              >
+                <XCircle className="h-4 w-4 mr-2" />
+                Close Scanner
+              </Button>
+            </CardTitle>
             <CardDescription>
               Scan the QR code on the book to process return or renewal
             </CardDescription>
@@ -441,19 +542,25 @@ export function ReturnBooks() {
         </Card>
       )}
 
-      {/* Search and Filter */}
+      {/* Search Section */}
       <Card>
         <CardHeader>
-          <CardTitle>Search Borrowed Books</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Search className="h-5 w-5" />
+            Search Borrowed Books
+          </CardTitle>
+          <CardDescription>
+            Find books by borrower name, book title, or transaction ID
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="relative">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by borrower name, book title, or transaction ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8"
+              className="pl-10"
             />
           </div>
         </CardContent>
@@ -462,7 +569,10 @@ export function ReturnBooks() {
       {/* Borrowed Books Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Borrowed Books</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <BookOpen className="h-5 w-5" />
+            Borrowed Books
+          </CardTitle>
           <CardDescription>
             {filteredBorrows.length} book
             {filteredBorrows.length !== 1 ? "s" : ""} currently borrowed
@@ -472,14 +582,16 @@ export function ReturnBooks() {
           <div className="rounded-md border">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Transaction ID</TableHead>
-                  <TableHead>Borrower</TableHead>
-                  <TableHead>Book</TableHead>
-                  <TableHead>Due Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Fine</TableHead>
-                  <TableHead>Actions</TableHead>
+                <TableRow className="bg-muted/50">
+                  <TableHead className="font-semibold">
+                    Transaction ID
+                  </TableHead>
+                  <TableHead className="font-semibold">Borrower</TableHead>
+                  <TableHead className="font-semibold">Book</TableHead>
+                  <TableHead className="font-semibold">Due Date</TableHead>
+                  <TableHead className="font-semibold">Status</TableHead>
+                  <TableHead className="font-semibold">Fine</TableHead>
+                  <TableHead className="font-semibold">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -487,7 +599,7 @@ export function ReturnBooks() {
                   <TableRow>
                     <TableCell
                       colSpan={7}
-                      className="text-center text-muted-foreground"
+                      className="text-center text-muted-foreground py-8"
                     >
                       No borrowed books found
                     </TableCell>
@@ -496,15 +608,21 @@ export function ReturnBooks() {
                   filteredBorrows.map((borrow) => {
                     const status = getBorrowStatus(borrow);
                     return (
-                      <TableRow key={borrow.id}>
+                      <TableRow key={borrow.id} className="hover:bg-muted/50">
                         <TableCell className="font-mono text-sm">
                           {borrow.id}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <User className="h-4 w-4 text-muted-foreground" />
-                            {borrow.user.firstName} {borrow.user.lastName}
-                            <Badge variant="outline">{borrow.user.role}</Badge>
+                            <div>
+                              <div className="font-medium">
+                                {borrow.user.firstName} {borrow.user.lastName}
+                              </div>
+                              <Badge variant="outline" className="text-xs">
+                                {borrow.user.role}
+                              </Badge>
+                            </div>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -523,7 +641,15 @@ export function ReturnBooks() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-muted-foreground" />
-                            {new Date(borrow.dueDate).toLocaleDateString()}
+                            <span
+                              className={
+                                status.isOverdue
+                                  ? "text-red-600 font-medium"
+                                  : ""
+                              }
+                            >
+                              {new Date(borrow.dueDate).toLocaleDateString()}
+                            </span>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -554,8 +680,9 @@ export function ReturnBooks() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleSelectBook(borrow)}
+                            className="flex items-center gap-2"
                           >
-                            <ArrowRight className="h-4 w-4 mr-2" />
+                            <ArrowRight className="h-4 w-4" />
                             Process
                           </Button>
                         </TableCell>
@@ -776,6 +903,195 @@ export function ReturnBooks() {
                       Process Renewal
                     </>
                   )}
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Fine Confirmation Dialog */}
+      <AlertDialog open={showFineDialog} onOpenChange={setShowFineDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Overdue Fine Detected</AlertDialogTitle>
+            <AlertDialogDescription>
+              This book is {daysOverdue} days overdue with a fine of ₱
+              {fineAmount.toFixed(2)}. The fine will be automatically created
+              and the user will need to pay it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={showTransactionConfirmation}>
+              Continue with Return
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Transaction Confirmation Dialog */}
+      <Dialog
+        open={showTransactionDialog}
+        onOpenChange={setShowTransactionDialog}
+      >
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Confirm Return Transaction</DialogTitle>
+            <DialogDescription>
+              Review the return transaction details before confirming
+            </DialogDescription>
+          </DialogHeader>
+
+          {transactionDetails && (
+            <div className="space-y-6">
+              {/* Borrower Information */}
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <h4 className="font-medium text-blue-900 mb-2">
+                  Borrower Information
+                </h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-blue-700">Name:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.borrower.firstName}{" "}
+                      {transactionDetails.borrower.middleInitial}{" "}
+                      {transactionDetails.borrower.lastName}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">ID:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.borrower.id}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Role:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.borrower.role}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Email:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.borrower.email}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Book Information */}
+              <div className="p-4 bg-green-50 rounded-lg">
+                <h4 className="font-medium text-green-900 mb-2">
+                  Book Information
+                </h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-green-700">Title:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.book.title}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-green-700">Author:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.book.author}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-green-700">Copy Number:</span>
+                    <span className="ml-2 font-medium">
+                      #{transactionDetails.bookCopy.copyNumber}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-green-700">Return Condition:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.condition}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Transaction Details */}
+              <div className="p-4 bg-gray-50 rounded-lg">
+                <h4 className="font-medium text-gray-900 mb-2">
+                  Transaction Details
+                </h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-gray-700">Borrow Date:</span>
+                    <span className="ml-2 font-medium">
+                      {new Date(
+                        transactionDetails.borrowDate
+                      ).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-700">Due Date:</span>
+                    <span className="ml-2 font-medium">
+                      {new Date(
+                        transactionDetails.dueDate
+                      ).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-700">Days Overdue:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.daysOverdue > 0
+                        ? `${transactionDetails.daysOverdue} days`
+                        : "None"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-700">Fine Amount:</span>
+                    <span className="ml-2 font-medium">
+                      {transactionDetails.fineAmount > 0
+                        ? `₱${transactionDetails.fineAmount.toFixed(2)}`
+                        : "None"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Fine Notice */}
+              {transactionDetails.fineAmount > 0 && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-center gap-2 text-red-800">
+                    <AlertTriangle className="h-4 w-4" />
+                    <span className="font-medium">Fine Notice</span>
+                  </div>
+                  <p className="text-sm text-red-700 mt-1">
+                    A fine of ₱{transactionDetails.fineAmount.toFixed(2)} will
+                    be created for this user. They can pay it through the fines
+                    management module or overdue tracking module.
+                  </p>
+                  <p className="text-xs text-red-600 mt-1">
+                    The return transaction will be logged in the return logs
+                    module.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowTransactionDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={completeReturn} disabled={isProcessingReturn}>
+              {isProcessingReturn ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Confirm Return
                 </>
               )}
             </Button>

@@ -566,9 +566,9 @@ export function ReturnBooks() {
       </div>
 
       {/* Main Content Grid - Similar to Borrow Books */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full min-h-[600px]">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full min-h-[600px] bg-gray-50 p-4 rounded-lg">
         {/* Left Column */}
-        <div className="space-y-6 border-r border-gray-200 pr-3">
+        <div className="space-y-6 border-r border-gray-200 pr-3 bg-blue-50 p-4 rounded-lg">
           {/* QR Code Scanner */}
           <Card>
             <CardHeader>
@@ -602,8 +602,7 @@ export function ReturnBooks() {
                 <>
                   <div className="space-y-4">
                     <div className="w-full h-64 bg-gray-100 rounded-lg flex items-center justify-center">
-                      <div id="qr-reader" className="w-full h-full"></div>
-                      <QRScanner onScan={handleBookScan} isActive={true} />
+                      <QRScanner onScan={handleBookScan} />
                     </div>
                     <Button
                       onClick={() => setIsCameraActive(false)}
@@ -645,7 +644,7 @@ export function ReturnBooks() {
         </div>
 
         {/* Right Column */}
-        <div className="space-y-6 pl-3">
+        <div className="space-y-6 pl-3 bg-green-50 p-4 rounded-lg">
           {/* Selected Book Information */}
           {selectedReturn ? (
             <Card>

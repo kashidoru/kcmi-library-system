@@ -1011,7 +1011,7 @@ export function ReturnBooks() {
         open={!!selectedReturn}
         onOpenChange={(open) => !open && setSelectedReturn(null)}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-[90vw] md:max-w-[800px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {actionType === "return" ? "Return Book" : "Renew Book"}
@@ -1245,7 +1245,7 @@ export function ReturnBooks() {
         open={showTransactionDialog}
         onOpenChange={setShowTransactionDialog}
       >
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="max-w-[90vw] md:max-w-[700px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {actionType === "return"

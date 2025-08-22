@@ -566,9 +566,9 @@ export function ReturnBooks() {
       </div>
 
       {/* Main Content Grid - Similar to Borrow Books */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full min-h-[600px] bg-gray-50 p-4 rounded-lg">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full min-h-[600px]">
         {/* Left Column */}
-        <div className="space-y-6 border-r border-gray-200 pr-3 bg-blue-50 p-4 rounded-lg">
+        <div className="space-y-6 border-r border-gray-200 pr-3">
           {/* QR Code Scanner */}
           <Card>
             <CardHeader>
@@ -644,7 +644,7 @@ export function ReturnBooks() {
         </div>
 
         {/* Right Column */}
-        <div className="space-y-6 pl-3 bg-green-50 p-4 rounded-lg">
+        <div className="space-y-6 pl-3">
           {/* Selected Book Information */}
           {selectedReturn ? (
             <Card>

@@ -85,11 +85,8 @@ export function FineManagement() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [fineTypeFilter, setFineTypeFilter] = useState("all");
   const [selectedFine, setSelectedFine] = useState<Fine | null>(null);
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("");
-  const [paymentNotes, setPaymentNotes] = useState("");
   const [waiveReason, setWaiveReason] = useState("");
-  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [waiveNotes, setWaiveNotes] = useState("");
   const [isWaiveDialogOpen, setIsWaiveDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editFineAmount, setEditFineAmount] = useState("");
@@ -529,199 +526,10 @@ export function FineManagement() {
     }
   };
 
-  const openPaymentDialog = (fine: Fine) => {
-    setSelectedFine(fine);
-    setPaymentAmount(fine.amountDue.toString());
-    setPaymentMethod("CASH"); // Set to CASH by default
-    setPaymentNotes("");
-    setIsPaymentDialogOpen(true);
-  };
-
-  const confirmPayment = () => {
-    if (!paymentMethod) {
-      // Set default payment method to CASH
-      setPaymentMethod("CASH");
-    }
-    handlePayment();
-  };
-
-  const handlePayment = async () => {
-    if (!selectedFine || !paymentAmount || !paymentMethod) {
-      toast({
-        title: "Invalid Input",
-        description: "Please fill in all required payment fields.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const amount = Number.parseFloat(paymentAmount);
-    if (amount <= 0 || amount > selectedFine.amountDue) {
-      toast({
-        title: "Invalid Amount",
-        description: "Payment amount must be between ₱0.01 and the amount due.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      let fineId = selectedFine.id;
-      let isNewFine = false;
-
-      // If this is a pending fine from overdue tracking, create it first
-      if (selectedFine.id?.startsWith("pending_")) {
-        isNewFine = true;
-        const createFineResponse = await fetch("/api/fines", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            userId: selectedFine.borrowerId,
-            transactionId: selectedFine.transactionId,
-            amount: selectedFine.fineAmount,
-            status: "UNPAID",
-            reason: "Overdue fine",
-            notes: selectedFine.notes,
-          }),
-        });
-
-        if (!createFineResponse.ok) {
-          throw new Error("Failed to create fine");
-        }
-
-        const newFine = await createFineResponse.json();
-        fineId = newFine.id;
-
-        // For new fines, we don't need to update them - just mark as paid
-        // The fine is already created with the correct amount
-        if (amount >= selectedFine.fineAmount) {
-          // Full payment - update status to PAID
-          const updateResponse = await fetch(`/api/fines/${fineId}`, {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              amountPaid: selectedFine.fineAmount,
-              amountDue: 0,
-              status: "PAID",
-              datePaid: new Date(),
-              paymentMethod: paymentMethod,
-              notes: paymentNotes || selectedFine.notes,
-            }),
-          });
-
-          if (!updateResponse.ok) {
-            throw new Error("Failed to update fine status");
-          }
-        } else {
-          // Partial payment - update with partial amount
-          const updateResponse = await fetch(`/api/fines/${fineId}`, {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              amountPaid: amount,
-              amountDue: selectedFine.fineAmount - amount,
-              status: "PARTIAL",
-              datePaid: new Date(),
-              paymentMethod: paymentMethod,
-              notes: paymentNotes || selectedFine.notes,
-            }),
-          });
-
-          if (!updateResponse.ok) {
-            throw new Error("Failed to update fine status");
-          }
-        }
-      } else {
-        // Existing fine - update payment
-        const response = await fetch(`/api/fines/${fineId}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            amountPaid: selectedFine.amountPaid + amount,
-            amountDue: selectedFine.amountDue - amount,
-            status: selectedFine.amountDue - amount === 0 ? "PAID" : "PARTIAL",
-            datePaid: new Date(),
-            paymentMethod: paymentMethod,
-            notes: paymentNotes || selectedFine.notes,
-          }),
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to process payment");
-        }
-      }
-
-      // Log transaction
-      await logTransaction({
-        type: "PAYMENT",
-        fineId: fineId,
-        userId: selectedFine.borrowerId,
-        amount: amount,
-        action: "PROCESSED",
-        notes: `Payment processed: ${paymentNotes || "No additional notes"}`,
-        librarianId: "current_librarian", // This should come from auth context
-      });
-
-      // Refresh fines data
-      fetchFines();
-
-      // Dispatch custom event to notify other components that a fine was processed
-      window.dispatchEvent(
-        new CustomEvent("fineProcessed", {
-          detail: {
-            fineId: fineId,
-            status: amount >= selectedFine.fineAmount ? "PAID" : "PARTIAL",
-          },
-        })
-      );
-
-      // If fine is fully paid, update the corresponding lost/damaged report
-      if (amount >= selectedFine.fineAmount) {
-        try {
-          await updateLostDamagedReportStatus(selectedFine.transactionId);
-        } catch (error) {
-          console.error("Failed to update lost/damaged report status:", error);
-        }
-      }
-
-      // Close dialog and reset state
-      setIsPaymentDialogOpen(false);
-      setSelectedFine(null);
-      setPaymentAmount("");
-      setPaymentMethod("");
-      setPaymentNotes("");
-
-      toast({
-        title: isNewFine
-          ? "Fine Created & Payment Processed"
-          : "Payment Processed",
-        description: isNewFine
-          ? `Fine has been created and payment of ₱${amount.toFixed(
-              2
-            )} has been processed successfully.`
-          : `Payment of ₱${amount.toFixed(2)} has been processed successfully.`,
-      });
-    } catch (error) {
-      console.error("Error processing payment:", error);
-      toast({
-        title: "Error",
-        description: "Failed to process payment. Please try again.",
-        variant: "destructive",
-      });
-    }
-  };
-
   const openWaiveDialog = (fine: Fine) => {
     setSelectedFine(fine);
     setWaiveReason("");
+    setWaiveNotes("");
     setIsWaiveDialogOpen(true);
   };
 
@@ -734,15 +542,24 @@ export function FineManagement() {
       });
       return;
     }
+    if (!waiveNotes.trim()) {
+      toast({
+        title: "Error",
+        description: "Please provide notes for waiving the fine.",
+        variant: "destructive",
+      });
+      return;
+    }
     setIsWaiveDialogOpen(false);
     setIsConfirmWaiveOpen(true);
   };
 
   const handleWaiveFine = async () => {
-    if (!selectedFine || !waiveReason.trim()) {
+    if (!selectedFine || !waiveReason.trim() || !waiveNotes.trim()) {
       toast({
         title: "Invalid Input",
-        description: "Please provide a reason for waiving the fine.",
+        description:
+          "Please provide both reason and notes for waiving the fine.",
         variant: "destructive",
       });
       return;
@@ -758,7 +575,7 @@ export function FineManagement() {
         body: JSON.stringify({
           status: "WAIVED",
           amountDue: 0,
-          notes: `Waived: ${waiveReason}`,
+          notes: `Waived: ${waiveReason}. Notes: ${waiveNotes}`,
         }),
       });
 
@@ -943,28 +760,72 @@ export function FineManagement() {
     // Show confirmation dialog first
     if (
       window.confirm(
-        `Generate PDF receipt for fine "${fine.bookTitle}"?\n\nThis will create a payment receipt that can be printed.`
+        `Generate receipt for fine "${fine.bookTitle}"?\n\nThis will create a payment receipt that can be printed.`
       )
     ) {
-      generatePDFReceipt(fine);
+      generateTextReceipt(fine);
     }
   };
 
-  const generatePDFReceipt = (fine: Fine) => {
+  const generateTextReceipt = (fine: Fine) => {
     try {
-      // Import and use the PDF utility
-      import("@/lib/pdf-utils").then(({ generatePaymentReceipt }) => {
-        generatePaymentReceipt(fine);
-        toast({
-          title: "Receipt Generated",
-          description: `PDF receipt for ${fine.borrowerName} has been generated and can be printed.`,
-        });
+      // Generate pure text receipt
+      const receiptContent = `
+LIBRARY PAYMENT RECEIPT
+Date: ${new Date().toLocaleDateString()}
+Time: ${new Date().toLocaleTimeString()}
+
+BORROWER INFORMATION
+Name: ${fine.borrowerName}
+ID: ${fine.borrowerId}
+
+FINE DETAILS
+Fine ID: ${fine.id}
+Book Title: ${fine.bookTitle}
+Fine Type: ${fine.fineType}
+Date Issued: ${fine.dateIssued}
+
+PAYMENT INFORMATION
+Amount Paid: ₱${fine.amountPaid.toFixed(2)}
+Payment Method: ${fine.paymentMethod || "CASH"}
+Date Paid: ${fine.datePaid || new Date().toLocaleDateString()}
+Status: ${fine.status}
+
+This receipt confirms that the fine has been paid in full.
+Please keep this receipt for your records.
+
+Generated on: ${new Date().toLocaleString()}
+      `;
+
+      const printWindow = window.open("", "_blank");
+      if (printWindow) {
+        printWindow.document.write(`
+          <html>
+            <head>
+              <title>Library Payment Receipt</title>
+              <style>
+                body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
+                pre { white-space: pre-wrap; }
+              </style>
+            </head>
+            <body>
+              <pre>${receiptContent}</pre>
+            </body>
+          </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+      }
+
+      toast({
+        title: "Receipt Generated",
+        description: `Receipt for ${fine.borrowerName} has been generated and can be printed.`,
       });
     } catch (error) {
-      console.error("Error generating PDF receipt:", error);
+      console.error("Error generating receipt:", error);
       toast({
         title: "Error",
-        description: "Failed to generate PDF receipt.",
+        description: "Failed to generate receipt.",
         variant: "destructive",
       });
     }
@@ -974,28 +835,79 @@ export function FineManagement() {
     // Show confirmation dialog first
     if (
       window.confirm(
-        `Generate PDF report for fine "${fine.bookTitle}"?\n\nThis will create a detailed fine report that can be printed.`
+        `Generate report for fine "${fine.bookTitle}"?\n\nThis will create a detailed fine report that can be printed.`
       )
     ) {
-      generatePDFReport(fine);
+      generateTextReport(fine);
     }
   };
 
-  const generatePDFReport = (fine: Fine) => {
+  const generateTextReport = (fine: Fine) => {
     try {
-      // Import and use the PDF utility
-      import("@/lib/pdf-utils").then(({ generateFineReport }) => {
-        generateFineReport(fine);
-        toast({
-          title: "Report Generated",
-          description: `PDF report for ${fine.borrowerName} has been generated.`,
-        });
+      // Generate pure text report
+      const reportContent = `
+LIBRARY FINE REPORT
+Generated on: ${new Date().toLocaleString()}
+
+BORROWER INFORMATION
+Name: ${fine.borrowerName}
+ID: ${fine.borrowerId}
+
+FINE DETAILS
+Fine ID: ${fine.id}
+Book Title: ${fine.bookTitle}
+Book ID: ${fine.bookId}
+Transaction ID: ${fine.transactionId}
+Fine Type: ${fine.fineType}
+Days Overdue: ${fine.daysOverdue || "N/A"}
+
+FINANCIAL INFORMATION
+Fine Amount: ₱${fine.fineAmount.toFixed(2)}
+Amount Paid: ₱${fine.amountPaid.toFixed(2)}
+Amount Due: ₱${fine.amountDue.toFixed(2)}
+Status: ${fine.status}
+
+DATES
+Date Issued: ${fine.dateIssued}
+Date Paid: ${fine.datePaid || "Not paid yet"}
+Payment Method: ${fine.paymentMethod || "Not specified"}
+
+NOTES
+${fine.notes || "No additional notes"}
+
+This report provides a complete overview of the fine transaction.
+Generated for administrative and record-keeping purposes.
+      `;
+
+      const printWindow = window.open("", "_blank");
+      if (printWindow) {
+        printWindow.document.write(`
+          <html>
+            <head>
+              <title>Library Fine Report</title>
+              <style>
+                body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
+                pre { white-space: pre-wrap; }
+              </style>
+            </head>
+            <body>
+              <pre>${reportContent}</pre>
+            </body>
+          </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+      }
+
+      toast({
+        title: "Report Generated",
+        description: `Report for ${fine.borrowerName} has been generated.`,
       });
     } catch (error) {
-      console.error("Error generating PDF report:", error);
+      console.error("Error generating report:", error);
       toast({
         title: "Error",
-        description: "Failed to generate PDF report.",
+        description: "Failed to generate report.",
         variant: "destructive",
       });
     }
@@ -1074,32 +986,11 @@ export function FineManagement() {
     }
   };
 
-  // Set default payment method when dialog opens
-  useEffect(() => {
-    if (isPaymentDialogOpen) {
-      setPaymentMethod("CASH");
-    }
-  }, [isPaymentDialogOpen]);
-
-  // Reset payment dialog state
-  const resetPaymentDialog = () => {
-    setSelectedFine(null);
-    setPaymentAmount("");
-    setPaymentMethod("");
-    setPaymentNotes("");
-  };
-
   // Reset edit dialog state
   const resetEditDialog = () => {
     setSelectedFine(null);
     setEditFineAmount("");
     setEditFineNotes("");
-  };
-
-  // Handle payment dialog close
-  const handlePaymentDialogClose = () => {
-    setIsPaymentDialogOpen(false);
-    resetPaymentDialog();
   };
 
   // Handle edit dialog close
@@ -1405,17 +1296,7 @@ export function FineManagement() {
                           >
                             <Printer className="w-4 h-4" />
                           </Button>
-                          {fine.status === "UNPAID" && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openPaymentDialog(fine)}
-                              title="Process Payment"
-                              className="text-blue-600 hover:text-blue-700"
-                            >
-                              <DollarSign className="w-4 h-4" />
-                            </Button>
-                          )}
+
                           <Button
                             variant="ghost"
                             size="sm"
@@ -1589,113 +1470,6 @@ export function FineManagement() {
         </TabsContent>
       </Tabs>
 
-      {/* Payment Dialog */}
-      <Dialog
-        open={isPaymentDialogOpen}
-        onOpenChange={handlePaymentDialogClose}
-      >
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>
-              {selectedFine?.id?.startsWith("pending_")
-                ? "Create and Process Fine"
-                : "Process Payment"}
-            </DialogTitle>
-            <DialogDescription>
-              {selectedFine?.id?.startsWith("pending_")
-                ? `Create fine for overdue book "${selectedFine?.bookTitle}" and process payment`
-                : `Record payment for fine ${selectedFine?.id}`}
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedFine && (
-            <div className="space-y-4">
-              <div className="grid gap-2">
-                <Label>Fine Details</Label>
-                <div className="text-sm space-y-1 p-3 bg-gray-50 rounded">
-                  <div>
-                    <strong>Borrower:</strong> {selectedFine.borrowerName}
-                  </div>
-                  <div>
-                    <strong>Book:</strong> {selectedFine.bookTitle}
-                  </div>
-                  <div>
-                    <strong>Fine Type:</strong> {selectedFine.fineType}
-                  </div>
-                  <div>
-                    <strong>Total Amount:</strong> ₱
-                    {selectedFine.fineAmount.toFixed(2)}
-                  </div>
-                  <div>
-                    <strong>Amount Paid:</strong> ₱
-                    {selectedFine.amountPaid.toFixed(2)}
-                  </div>
-                  <div>
-                    <strong>Amount Due:</strong> ₱
-                    {selectedFine.amountDue.toFixed(2)}
-                  </div>
-                  {selectedFine.daysOverdue && (
-                    <div>
-                      <strong>Days Overdue:</strong> {selectedFine.daysOverdue}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="paymentAmount">Payment Amount</Label>
-                <Input
-                  id="paymentAmount"
-                  type="number"
-                  placeholder="0.00"
-                  value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
-                  max={selectedFine.amountDue}
-                  step="0.01"
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="paymentMethod">Payment Method</Label>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="text"
-                    value="CASH"
-                    disabled
-                    className="flex-1 px-3 py-2 bg-gray-100 border border-gray-300 rounded-md text-gray-600"
-                  />
-                  <span className="text-sm text-gray-500">
-                    Cash payments only
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="paymentNotes">Payment Notes (Optional)</Label>
-                <Textarea
-                  id="paymentNotes"
-                  placeholder="Additional notes about the payment..."
-                  value={paymentNotes}
-                  onChange={(e) => setPaymentNotes(e.target.value)}
-                  rows={3}
-                />
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button variant="outline" onClick={handlePaymentDialogClose}>
-              Cancel
-            </Button>
-            <Button onClick={confirmPayment} disabled={!paymentAmount}>
-              {selectedFine?.id?.startsWith("pending_")
-                ? "Create Fine & Process Payment"
-                : "Process Payment"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Waive Fine Dialog */}
       <AlertDialog open={isWaiveDialogOpen} onOpenChange={setIsWaiveDialogOpen}>
         <AlertDialogContent>
@@ -1744,6 +1518,17 @@ export function FineManagement() {
                 <SelectItem value="Other">Other</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="waiveNotes">Notes for Waiving Fine</Label>
+            <Textarea
+              id="waiveNotes"
+              placeholder="Provide detailed notes explaining why this fine is being waived..."
+              value={waiveNotes}
+              onChange={(e) => setWaiveNotes(e.target.value)}
+              rows={3}
+            />
           </div>
 
           <AlertDialogFooter>
@@ -2051,7 +1836,52 @@ export function FineManagement() {
             </Button>
             <Button
               onClick={() => {
-                window.print();
+                // Print pure text version
+                const printContent = `
+LIBRARY FINE STATEMENT
+Date: ${new Date().toLocaleDateString()}
+
+BORROWER INFORMATION
+Name: ${statementFine?.borrowerName}
+ID: ${statementFine?.borrowerId}
+
+FINE DETAILS
+Fine ID: ${statementFine?.id}
+Book Title: ${statementFine?.bookTitle}
+Fine Type: ${statementFine?.fineType}
+Date Issued: ${statementFine?.dateIssued}
+
+AMOUNT TO PAY: ₱${statementFine?.amountDue.toFixed(2)}
+
+PAYMENT INSTRUCTIONS
+1. Take this statement to the cashier
+2. Pay the amount shown above
+3. Get a receipt from the cashier
+4. Return to the library with the receipt
+5. Show the receipt to the librarian for confirmation
+
+Generated on: ${new Date().toLocaleString()}
+                `;
+
+                const printWindow = window.open("", "_blank");
+                if (printWindow) {
+                  printWindow.document.write(`
+                    <html>
+                      <head>
+                        <title>Library Fine Statement</title>
+                        <style>
+                          body { font-family: monospace; font-size: 12px; line-height: 1.4; margin: 20px; }
+                          pre { white-space: pre-wrap; }
+                        </style>
+                      </head>
+                      <body>
+                        <pre>${printContent}</pre>
+                      </body>
+                    </html>
+                  `);
+                  printWindow.document.close();
+                  printWindow.print();
+                }
                 setIsStatementDialogOpen(false);
               }}
             >

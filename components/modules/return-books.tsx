@@ -289,7 +289,7 @@ export function ReturnBooks() {
         setSelectedReturn(foundBorrow);
         setBookCondition(foundBorrow.initialCondition);
 
-        // Check if book is overdue - if so, force return action and disable renewal
+        // Check if book is overdue - if so, disable renewal but allow return
         const status = getBorrowStatus(foundBorrow);
         if (status.isOverdue) {
           setActionType("return");
@@ -302,11 +302,13 @@ export function ReturnBooks() {
             )} fine. Overdue books cannot be renewed.`
           );
         } else {
-          setActionType("return");
+          // Check renewal eligibility for non-overdue books
           checkRenewalEligibility(foundBorrow).then((result) => {
             setCanRenew(result.canRenew);
             if (!result.canRenew) {
               setRenewalReason(result.reason);
+            } else {
+              setRenewalReason("");
             }
           });
         }
@@ -325,12 +327,22 @@ export function ReturnBooks() {
     }
   };
 
-  // Process book return with proper flow
+  // Process book return or renewal with proper flow
   const handleProcessReturn = async () => {
-    if (!selectedReturn || !bookCondition) {
+    if (!selectedReturn) {
       toast({
         title: "Error",
-        description: "Please select a book and condition.",
+        description: "Please select a book first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // For return action, check if condition is selected
+    if (actionType === "return" && !bookCondition) {
+      toast({
+        title: "Error",
+        description: "Please select a book condition for return.",
         variant: "destructive",
       });
       return;
@@ -339,15 +351,29 @@ export function ReturnBooks() {
     // Check if book has overdue fines
     const status = getBorrowStatus(selectedReturn);
 
-    if (status.isOverdue) {
-      // Show fine confirmation dialog
+    if (status.isOverdue && actionType === "renew") {
+      // Overdue books cannot be renewed
+      toast({
+        title: "Cannot Renew",
+        description: `Book is ${
+          status.daysOverdue
+        } days overdue with ₱${status.fineAmount.toFixed(
+          2
+        )} fine. Overdue books cannot be renewed.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (status.isOverdue && actionType === "return") {
+      // Show fine confirmation dialog for returns
       setFineAmount(status.fineAmount);
       setDaysOverdue(status.daysOverdue);
       setShowFineDialog(true);
       return;
     }
 
-    // If no fines, proceed directly to transaction confirmation
+    // If no fines or it's a renewal, proceed directly to transaction confirmation
     await showTransactionConfirmation();
   };
 
@@ -371,9 +397,19 @@ export function ReturnBooks() {
     setShowTransactionDialog(true);
   };
 
-  // Complete the return transaction
+  // Complete the return or renewal transaction
   const completeReturn = async () => {
-    if (!selectedReturn || !bookCondition) return;
+    if (!selectedReturn) return;
+
+    // For return action, check if condition is selected
+    if (actionType === "return" && !bookCondition) {
+      toast({
+        title: "Error",
+        description: "Please select a book condition for return.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     setIsProcessingReturn(true);
 
@@ -384,21 +420,51 @@ export function ReturnBooks() {
       // Get the borrow status for fine information
       const status = getBorrowStatus(selectedReturn);
 
-      await createReturnTransaction({
-        borrowTransactionId: selectedReturn.id,
-        returnCondition: bookCondition as any,
-        notes:
-          returnNotes ||
-          `Returned via return books module. Fine: ₱${status.fineAmount.toFixed(
-            2
-          )}`,
-        librarianId: currentLibrarian?.id || "system",
-      });
+      if (actionType === "return") {
+        // Process return transaction
+        await createReturnTransaction({
+          borrowTransactionId: selectedReturn.id,
+          returnCondition: bookCondition as any,
+          notes:
+            returnNotes ||
+            `Returned via return books module. Fine: ₱${status.fineAmount.toFixed(
+              2
+            )}`,
+          librarianId: currentLibrarian?.id || "system",
+        });
 
-      toast({
-        title: "Return Processed Successfully",
-        description: "Book has been returned and added to return logs.",
-      });
+        toast({
+          title: "Return Processed Successfully",
+          description: "Book has been returned and added to return logs.",
+        });
+      } else if (actionType === "renew") {
+        // Process renewal - extend due date
+        const newDueDate = calculateNewDueDate(
+          selectedReturn.user.role,
+          selectedReturn.dueDate
+        );
+
+        // Update the borrow transaction due date
+        await fetch(`/api/borrow-transactions/${selectedReturn.id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            dueDate: newDueDate,
+            notes:
+              renewalNotes ||
+              `Renewed via return books module. Extended due date.`,
+          }),
+        });
+
+        toast({
+          title: "Renewal Processed Successfully",
+          description: `Book due date extended to ${new Date(
+            newDueDate
+          ).toLocaleDateString()}`,
+        });
+      }
 
       // Reset form and refresh data
       setSelectedReturn(null);
@@ -415,11 +481,13 @@ export function ReturnBooks() {
 
       await refreshBorrows();
     } catch (error) {
-      console.error("Error processing return:", error);
+      console.error("Error processing transaction:", error);
       toast({
         title: "Error",
         description:
-          error instanceof Error ? error.message : "Failed to process return",
+          error instanceof Error
+            ? error.message
+            : "Failed to process transaction",
         variant: "destructive",
       });
     } finally {
@@ -432,7 +500,7 @@ export function ReturnBooks() {
     setSelectedReturn(borrow);
     setBookCondition(borrow.initialCondition);
 
-    // Check if book is overdue - if so, force return action and disable renewal
+    // Check if book is overdue - if so, disable renewal but allow return
     const status = getBorrowStatus(borrow);
     if (status.isOverdue) {
       setActionType("return");
@@ -445,11 +513,13 @@ export function ReturnBooks() {
         )} fine. Overdue books cannot be renewed.`
       );
     } else {
-      setActionType("return");
+      // Check renewal eligibility for non-overdue books
       checkRenewalEligibility(borrow).then((result) => {
         setCanRenew(result.canRenew);
         if (!result.canRenew) {
           setRenewalReason(result.reason);
+        } else {
+          setRenewalReason("");
         }
       });
     }
@@ -1177,9 +1247,15 @@ export function ReturnBooks() {
       >
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>Confirm Return Transaction</DialogTitle>
+            <DialogTitle>
+              {actionType === "return"
+                ? "Confirm Return Transaction"
+                : "Confirm Renewal Transaction"}
+            </DialogTitle>
             <DialogDescription>
-              Review the return transaction details before confirming
+              {actionType === "return"
+                ? "Review the return transaction details before confirming"
+                : "Review the renewal details before confirming"}
             </DialogDescription>
           </DialogHeader>
 
@@ -1307,8 +1383,9 @@ export function ReturnBooks() {
                     management module or overdue tracking module.
                   </p>
                   <p className="text-xs text-red-600 mt-1">
-                    The return transaction will be logged in the return logs
-                    module.
+                    {actionType === "return"
+                      ? "The return transaction will be logged in the return logs module."
+                      : "The renewal transaction will be logged in the borrow logs module."}
                   </p>
                 </div>
               )}
@@ -1330,8 +1407,17 @@ export function ReturnBooks() {
                 </>
               ) : (
                 <>
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Confirm Return
+                  {actionType === "return" ? (
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Confirm Return
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Confirm Renewal
+                    </>
+                  )}
                 </>
               )}
             </Button>

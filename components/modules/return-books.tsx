@@ -493,80 +493,320 @@ export function ReturnBooks() {
             tracking
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button
-            onClick={() => setIsCameraActive(!isCameraActive)}
-            variant={isCameraActive ? "destructive" : "default"}
-            className="flex items-center gap-2"
-          >
-            {isCameraActive ? (
-              <>
-                <CameraOff className="h-4 w-4" />
-                Stop Scanner
-              </>
-            ) : (
-              <>
-                <Camera className="h-4 w-4" />
-                Scan QR Code
-              </>
-            )}
-          </Button>
+      </div>
+
+      {/* Main Content Grid - Similar to Borrow Books */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left Column */}
+        <div className="space-y-6">
+          {/* QR Code Scanner */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <QrCode className="h-5 w-5" />
+                QR Code Scanner
+              </CardTitle>
+              <CardDescription>Scan book or borrower QR codes</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {!isCameraActive ? (
+                <>
+                  <Button
+                    onClick={() => setIsCameraActive(true)}
+                    className="w-full flex items-center gap-2"
+                  >
+                    <Camera className="h-4 w-4" />
+                    Start Camera Scanner
+                  </Button>
+                  <div className="text-center text-muted-foreground">
+                    <div className="mx-auto w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center mb-2">
+                      <Camera className="h-8 w-8 text-gray-400" />
+                    </div>
+                    <p>
+                      Click 'Start Camera Scanner' to scan book and user QR
+                      codes
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-4">
+                    <QRScanner onScan={handleBookScan} />
+                    <Button
+                      onClick={() => setIsCameraActive(false)}
+                      variant="destructive"
+                      className="w-full flex items-center gap-2"
+                    >
+                      <CameraOff className="h-4 w-4" />
+                      Stop Camera Scanner
+                    </Button>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Manual Book Search */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Search className="h-5 w-5" />
+                Manual Book Search
+              </CardTitle>
+              <CardDescription>
+                Search for borrowed books if QR scanning is not available
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="relative">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search by borrower name, book title, or transaction ID..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column */}
+        <div className="space-y-6">
+          {/* Selected Book Information */}
+          {selectedReturn ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Selected Book
+                </CardTitle>
+                <CardDescription>
+                  Book information for return or renewal
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="p-4 bg-blue-50 rounded-lg">
+                  <div className="font-medium text-blue-900 mb-2">
+                    {selectedReturn.book.title}
+                  </div>
+                  <div className="text-sm text-blue-700">
+                    {selectedReturn.book.author}
+                  </div>
+                  <div className="text-sm text-blue-700">
+                    Copy #{selectedReturn.bookcopy.copyNumber} • Borrower:{" "}
+                    {selectedReturn.user.firstName}{" "}
+                    {selectedReturn.user.lastName}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <Label className="text-sm font-medium">Action Type</Label>
+                    <div className="flex gap-2 mt-2">
+                      <Button
+                        variant={
+                          actionType === "return" ? "default" : "outline"
+                        }
+                        size="sm"
+                        onClick={() => setActionType("return")}
+                        className="flex items-center gap-2"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                        Return
+                      </Button>
+                      <Button
+                        variant={actionType === "renew" ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setActionType("renew")}
+                        disabled={!canRenew}
+                        className="flex items-center gap-2"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                        Renew
+                      </Button>
+                    </div>
+                    {!canRenew && (
+                      <p className="text-sm text-red-600 mt-2">
+                        Cannot renew: {renewalReason}
+                      </p>
+                    )}
+                  </div>
+
+                  {actionType === "return" && (
+                    <>
+                      <div>
+                        <Label
+                          htmlFor="condition"
+                          className="text-sm font-medium"
+                        >
+                          Book Condition
+                        </Label>
+                        <div className="mt-2">
+                          <Select
+                            value={bookCondition}
+                            onValueChange={setBookCondition}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select condition" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="EXCELLENT">
+                                Excellent
+                              </SelectItem>
+                              <SelectItem value="GOOD">Good</SelectItem>
+                              <SelectItem value="FAIR">Fair</SelectItem>
+                              <SelectItem value="POOR">Poor</SelectItem>
+                              <SelectItem value="DAMAGED">Damaged</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <Label htmlFor="notes" className="text-sm font-medium">
+                          Return Notes (Optional)
+                        </Label>
+                        <Input
+                          id="notes"
+                          value={returnNotes}
+                          onChange={(e) => setReturnNotes(e.target.value)}
+                          placeholder="Add any notes about the return..."
+                          className="mt-2"
+                        />
+                      </div>
+
+                      {/* Fine Information */}
+                      {(() => {
+                        const status = getBorrowStatus(selectedReturn);
+                        if (status.isOverdue) {
+                          return (
+                            <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                              <div className="flex items-center gap-2 text-red-800">
+                                <AlertTriangle className="h-4 w-4" />
+                                <span className="text-sm font-medium">
+                                  Overdue Fine
+                                </span>
+                              </div>
+                              <p className="text-sm text-red-700 mt-1">
+                                This book is {status.daysOverdue} days overdue.
+                                Fine amount: ₱{status.fineAmount.toFixed(2)}
+                              </p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
+
+                      <Button
+                        onClick={handleProcessReturn}
+                        disabled={isProcessingReturn || !bookCondition}
+                        className="w-full"
+                      >
+                        {isProcessingReturn ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle className="h-4 w-4 mr-2" />
+                            Process Return
+                          </>
+                        )}
+                      </Button>
+                    </>
+                  )}
+
+                  {actionType === "renew" && (
+                    <>
+                      <div>
+                        <Label
+                          htmlFor="renewalNotes"
+                          className="text-sm font-medium"
+                        >
+                          Renewal Notes (Optional)
+                        </Label>
+                        <Input
+                          id="renewalNotes"
+                          value={renewalNotes}
+                          onChange={(e) => setRenewalNotes(e.target.value)}
+                          placeholder="Add any notes about the renewal..."
+                          className="mt-2"
+                        />
+                      </div>
+
+                      {/* New Due Date Preview */}
+                      <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                        <div className="flex items-center gap-2 text-blue-800">
+                          <Clock className="h-4 w-4" />
+                          <span className="text-sm font-medium">
+                            New Due Date
+                          </span>
+                        </div>
+                        <p className="text-sm text-blue-700 mt-1">
+                          {(() => {
+                            const newDueDate = calculateNewDueDate(
+                              selectedReturn.user.role,
+                              selectedReturn.dueDate
+                            );
+                            return `Extended to: ${new Date(
+                              newDueDate
+                            ).toLocaleDateString()}`;
+                          })()}
+                        </p>
+                      </div>
+
+                      <Button
+                        onClick={handleProcessReturn}
+                        disabled={isProcessingReturn}
+                        className="w-full"
+                      >
+                        {isProcessingReturn ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                            Process Renewal
+                          </>
+                        )}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Selected Book
+                </CardTitle>
+                <CardDescription>
+                  Book information from QR scan or search
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center text-muted-foreground">
+                  <div className="mx-auto w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center mb-2">
+                    <BookOpen className="h-8 w-8 text-gray-400" />
+                  </div>
+                  <p>No book selected yet</p>
+                  <p className="text-sm">
+                    Scan a book QR code or search to see details
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
-      {/* QR Scanner */}
-      {isCameraActive && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <QrCode className="h-5 w-5" />
-                QR Code Scanner
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCameraActive(false)}
-              >
-                <XCircle className="h-4 w-4 mr-2" />
-                Close Scanner
-              </Button>
-            </CardTitle>
-            <CardDescription>
-              Scan the QR code on the book to process return or renewal
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <QRScanner onScan={handleBookScan} />
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Search Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Search className="h-5 w-5" />
-            Search Borrowed Books
-          </CardTitle>
-          <CardDescription>
-            Find books by borrower name, book title, or transaction ID
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by borrower name, book title, or transaction ID..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Borrowed Books Table */}
+      {/* Borrowed Books Table - Full Width Below */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

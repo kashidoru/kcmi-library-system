@@ -198,6 +198,10 @@ export function UserManagement({ type }: UserManagementProps) {
     qrCode: "",
   });
 
+  // Image loading states for better error handling
+  const [studentPhotoLoaded, setStudentPhotoLoaded] = useState(false);
+  const [idPhotoLoaded, setIdPhotoLoaded] = useState(false);
+
   // Form validation states
   const [formErrors, setFormErrors] = useState<Record<string, string>>({
     firstName: "",
@@ -2047,10 +2051,12 @@ export function UserManagement({ type }: UserManagementProps) {
                                   });
                                   setIsPhotoZoomOpen(true);
                                 }}
+                                onLoad={() => setStudentPhotoLoaded(true)}
                                 onError={(e) => {
                                   // Fallback if image fails to load
                                   const target = e.target as HTMLImageElement;
                                   target.style.display = "none";
+                                  setStudentPhotoLoaded(false);
                                   target.nextElementSibling?.classList.remove(
                                     "hidden"
                                   );
@@ -2105,10 +2111,12 @@ export function UserManagement({ type }: UserManagementProps) {
                                   });
                                   setIsPhotoZoomOpen(true);
                                 }}
+                                onLoad={() => setIdPhotoLoaded(true)}
                                 onError={(e) => {
                                   // Fallback if image fails to load
                                   const target = e.target as HTMLImageElement;
                                   target.style.display = "none";
+                                  setIdPhotoLoaded(false);
                                   target.nextElementSibling?.classList.remove(
                                     "hidden"
                                   );
@@ -2136,34 +2144,30 @@ export function UserManagement({ type }: UserManagementProps) {
                           </div>
                         </div>
                       </div>
+
+                      {/* QR Code - Below Photos */}
+                      <div className="mt-6 text-center">
+                        <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center justify-center gap-2">
+                          <QrCode className="w-4 h-4" />
+                          Student QR Code
+                        </p>
+                        <div className="flex justify-center">
+                          <StudentQRCode
+                            studentId={selectedUser.id}
+                            firstName={selectedUser.firstName}
+                            lastName={selectedUser.lastName}
+                            email={selectedUser.email}
+                            academicLevelType={selectedUser.academicLevelType}
+                            gradeLevel={selectedUser.gradeLevel}
+                            course={selectedUser.course}
+                            size={120}
+                            showActions={false}
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {/* QR Code - Right Side */}
-                {type === "student" && (
-                  <div className="lg:col-span-1">
-                    <div className="bg-white rounded-xl p-6 border shadow-sm sticky top-6">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                        <QrCode className="w-5 h-5 text-gray-600" />
-                        QR Code
-                      </h3>
-                      <div className="flex justify-center">
-                        <StudentQRCode
-                          studentId={selectedUser.id}
-                          firstName={selectedUser.firstName}
-                          lastName={selectedUser.lastName}
-                          email={selectedUser.email}
-                          academicLevelType={selectedUser.academicLevelType}
-                          gradeLevel={selectedUser.gradeLevel}
-                          course={selectedUser.course}
-                          size={150}
-                          showActions={false}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Action Buttons */}

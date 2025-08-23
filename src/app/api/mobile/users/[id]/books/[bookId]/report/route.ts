@@ -8,7 +8,7 @@ export async function POST(
   try {
     const { id: userId, bookId } = await params
     const body = await request.json()
-    const { reportType, description, incidentDate } = body
+    const { reportType, description, reportDate } = body
 
     console.log('Mobile Report API: User', userId, 'reporting book', bookId, 'type:', reportType)
 
@@ -16,6 +16,14 @@ export async function POST(
     if (!reportType || !['lost', 'damaged'].includes(reportType)) {
       return NextResponse.json(
         { success: false, error: { code: 'INVALID_REPORT_TYPE', message: 'Report type must be "lost" or "damaged"' } },
+        { status: 400 }
+      )
+    }
+
+    // Validate description
+    if (!description || description.trim() === '') {
+      return NextResponse.json(
+        { success: false, error: { code: 'MISSING_DESCRIPTION', message: 'Description is required' } },
         { status: 400 }
       )
     }
@@ -61,9 +69,9 @@ export async function POST(
         bookCopyId: borrowTransaction.bookCopyId,
         transactionId: borrowTransaction.id,
         reportType: reportType.toUpperCase() as any,
-        reportDate: incidentDate ? new Date(incidentDate) : new Date(),
+        reportDate: reportDate ? new Date(reportDate) : new Date(),
         reportedBy: 'USER' as any,
-        description: description || `Book reported as ${reportType}`,
+        description: description.trim(),
         status: 'PENDING' as any
       }
     })
@@ -82,12 +90,11 @@ export async function POST(
       data: {
         id: report.id,
         bookId: borrowTransaction.bookId,
-        bookTitle: borrowTransaction.book.title,
-        bookAuthor: borrowTransaction.book.author,
         reportType: report.reportType,
         description: report.description,
+        status: report.status,
         reportDate: report.reportDate,
-        status: report.status
+        message: 'Report submitted successfully'
       }
     })
 

@@ -1671,8 +1671,8 @@ export function UserManagement({ type }: UserManagementProps) {
 
       {/* View Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto p-0">
-          <DialogHeader className="p-6 pb-0">
+        <DialogContent className="sm:max-w-[1000px] max-h-[90vh] overflow-y-auto p-0">
+          <DialogHeader className="p-6 pb-4 border-b">
             <DialogTitle className="flex items-center justify-between">
               <div>
                 <span className="text-2xl font-bold text-gray-900">
@@ -1695,341 +1695,18 @@ export function UserManagement({ type }: UserManagementProps) {
 
           {selectedUser && (
             <div className="p-6">
-              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                <div className="lg:col-span-3 space-y-6">
-                  {/* Main Profile Section */}
-                  <div className="bg-white rounded-xl p-8 border shadow-sm">
-                    <div className="flex items-start space-x-8">
-                      {/* Profile Photo - Left Side */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Left Column - Main Profile Information */}
+                <div className="lg:col-span-2 space-y-6">
+                  {/* Profile Header */}
+                  <div className="bg-white rounded-lg border p-6">
+                    <div className="flex items-start space-x-6">
+                      {/* Profile Photo */}
                       <div className="relative">
-                        <div className="w-36 h-36 bg-gray-100 rounded-2xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden shadow-lg">
+                        <div className="w-32 h-32 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
                           {selectedUser.studentPhoto &&
                           selectedUser.studentPhoto.trim() !== "" ? (
-                            <img
-                              src={
-                                selectedUser.studentPhoto.startsWith("http")
-                                  ? selectedUser.studentPhoto
-                                  : `https://res.cloudinary.com/${
-                                      process.env
-                                        .NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||
-                                      "demo"
-                                    }/image/upload/${selectedUser.studentPhoto}`
-                              }
-                              alt="Profile Photo"
-                              className="w-full h-full object-cover rounded-2xl cursor-pointer hover:opacity-90 transition-all duration-200 hover:scale-105"
-                              onClick={() => {
-                                setZoomedPhoto({
-                                  url: selectedUser.studentPhoto!,
-                                  type: "Profile Photo",
-                                });
-                                setIsPhotoZoomOpen(true);
-                              }}
-                              onError={(e) => {
-                                // Fallback if image fails to load
-                                const target = e.target as HTMLImageElement;
-                                target.style.display = "none";
-                                target.nextElementSibling?.classList.remove(
-                                  "hidden"
-                                );
-                              }}
-                            />
-                          ) : null}
-                          <div
-                            className={`text-center ${
-                              selectedUser.studentPhoto &&
-                              selectedUser.studentPhoto.trim() !== ""
-                                ? "hidden"
-                                : ""
-                            }`}
-                          >
-                            <div className="text-6xl text-gray-400 mb-3">
-                              <Camera className="mx-auto" />
-                            </div>
-                            <p className="text-sm text-gray-600 font-semibold mb-1">
-                              No photo
-                            </p>
-                            <p className="text-xs text-gray-500 bg-gray-50 px-3 py-1 rounded-full">
-                              Click to upload
-                            </p>
-                          </div>
-                        </div>
-                        <Badge
-                          variant={
-                            selectedUser.status === "ACTIVE"
-                              ? "default"
-                              : selectedUser.status === "PENDING"
-                              ? "secondary"
-                              : "destructive"
-                          }
-                          className="absolute -bottom-2 -right-2 shadow-lg px-3 py-1"
-                        >
-                          {selectedUser.status}
-                        </Badge>
-                      </div>
-
-                      {/* User Name and Details */}
-                      <div className="flex-1">
-                        <h2 className="text-4xl font-bold text-gray-900 mb-6">
-                          {selectedUser.firstName} {selectedUser.lastName}
-                        </h2>
-
-                        <div className="grid grid-cols-2 gap-6 mb-6">
-                          <div>
-                            <p className="text-sm font-semibold text-gray-600 mb-2">
-                              Student ID:
-                            </p>
-                            <p className="text-sm text-gray-900 bg-gray-50 px-4 py-2 rounded-lg border font-mono">
-                              {selectedUser.id}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-sm font-semibold text-gray-600 mb-2">
-                              Email:
-                            </p>
-                            <p className="text-sm text-gray-900 bg-gray-50 px-4 py-2 rounded-lg border font-mono">
-                              {selectedUser.email}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex space-x-3">
-                          <Badge
-                            variant="outline"
-                            className="text-sm px-3 py-1 bg-gray-50 text-gray-700 border-gray-200"
-                          >
-                            {selectedUser.academicLevelType
-                              ? toSentenceCase(selectedUser.academicLevelType)
-                              : "N/A"}
-                          </Badge>
-                          {selectedUser.course && (
-                            <Badge
-                              variant="outline"
-                              className="text-sm px-3 py-1 bg-gray-50 text-gray-700 border-gray-200"
-                            >
-                              {selectedUser.course}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Academic Information */}
-                  {type === "student" && (
-                    <div className="bg-white rounded-xl p-8 border shadow-sm">
-                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                          <Users className="w-5 h-5 text-gray-600" />
-                        </div>
-                        Academic Information
-                      </h3>
-                      <div className="grid grid-cols-2 gap-6">
-                        <div>
-                          <p className="text-sm font-semibold text-gray-600 mb-2">
-                            Academic Level
-                          </p>
-                          <p className="text-lg text-gray-900 bg-gray-50 px-6 py-3 rounded-xl border border-gray-200 font-medium">
-                            {selectedUser.academicLevelType
-                              ? toSentenceCase(selectedUser.academicLevelType)
-                              : "N/A"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-gray-600 mb-2">
-                            {selectedUser.academicLevelType === "college"
-                              ? "Course"
-                              : "Grade Level"}
-                          </p>
-                          <p className="text-lg text-gray-900 bg-gray-50 px-6 py-3 rounded-xl border border-gray-200 font-medium">
-                            {selectedUser.course ||
-                              selectedUser.gradeLevel ||
-                              "N/A"}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Library Status */}
-                  <div className="bg-white rounded-xl p-8 border shadow-sm">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
-                      <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                        <BookOpen className="w-5 h-5 text-gray-600" />
-                      </div>
-                      Library Status
-                    </h3>
-                    <div className="grid grid-cols-2 gap-6 mb-6">
-                      <div className="text-center p-6 bg-gray-50 rounded-xl border border-gray-200">
-                        <p className="text-sm font-semibold text-gray-600 mb-3">
-                          Current Borrows
-                        </p>
-                        <p className="text-5xl font-bold text-gray-900">
-                          {selectedUser.currentBorrows || 0}
-                          <span className="text-xl text-gray-500">
-                            / {selectedUser.maxBorrows || 3}
-                          </span>
-                        </p>
-                      </div>
-                      <div className="text-center p-6 bg-gray-50 rounded-xl border border-gray-200">
-                        <p className="text-sm font-semibold text-gray-600 mb-3">
-                          Account Status
-                        </p>
-                        <Badge
-                          variant={
-                            selectedUser.hasOverdue || selectedUser.hasFines
-                              ? "destructive"
-                              : "default"
-                          }
-                          className="text-lg px-4 py-2"
-                        >
-                          {selectedUser.hasOverdue || selectedUser.hasFines
-                            ? "Issues Present"
-                            : "Good Standing"}
-                        </Badge>
-                      </div>
-                    </div>
-                    <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                      <p className="text-sm text-gray-800 font-medium">
-                        <strong>📚 Borrowing Limits:</strong> Students can
-                        borrow up to 3 books for 3 days
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Account Timeline */}
-                  <div className="bg-white rounded-xl p-8 border shadow-sm">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
-                      <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                        <Clock className="w-5 h-5 text-gray-600" />
-                      </div>
-                      Account Timeline
-                    </h3>
-                    <div className="grid grid-cols-2 gap-6">
-                      <div className="text-center p-6 bg-gray-50 rounded-xl border border-gray-200">
-                        <p className="text-sm font-semibold text-gray-600 mb-3">
-                          Date Created
-                        </p>
-                        <p className="text-lg text-gray-900 bg-white px-4 py-2 rounded-lg border border-gray-200 font-medium">
-                          {new Date(
-                            selectedUser.dateCreated
-                          ).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <div className="text-center p-6 bg-gray-50 rounded-xl border border-gray-200">
-                        <p className="text-sm font-semibold text-gray-600 mb-3">
-                          Last Login
-                        </p>
-                        <p className="text-lg text-gray-900 bg-white px-4 py-2 rounded-lg border border-gray-200 font-medium">
-                          {selectedUser.lastLogin
-                            ? new Date(
-                                selectedUser.lastLogin
-                              ).toLocaleDateString()
-                            : "Never logged in"}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {type === "student" && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
-                        Academic Information
-                      </h3>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <p className="text-sm font-medium text-gray-500">
-                            Academic Level
-                          </p>
-                          <p className="text-sm text-gray-900">
-                            {selectedUser.academicLevelType
-                              ? toSentenceCase(selectedUser.academicLevelType)
-                              : "N/A"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-gray-500">
-                            {selectedUser.academicLevelType === "college"
-                              ? "Course"
-                              : "Grade Level"}
-                          </p>
-                          <p className="text-sm text-gray-900">
-                            {selectedUser.course ||
-                              selectedUser.gradeLevel ||
-                              "N/A"}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {type === "teacher" && (
-                    <div className="bg-white rounded-xl p-8 border shadow-sm">
-                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                          <Users className="w-5 h-5 text-gray-600" />
-                        </div>
-                        Professional Information
-                      </h3>
-                      <div className="p-6 bg-gray-50 rounded-xl border border-gray-200">
-                        <p className="text-sm font-semibold text-gray-600 mb-2">
-                          Department
-                        </p>
-                        <p className="text-lg text-gray-900 bg-white px-4 py-2 rounded-lg border border-gray-200 font-medium">
-                          {selectedUser.department || "N/A"}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {type === "librarian" && (
-                    <div className="bg-white rounded-xl p-8 border shadow-sm">
-                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                          <Users className="w-5 h-5 text-gray-600" />
-                        </div>
-                        Professional Information
-                      </h3>
-                      <div className="p-6 bg-gray-50 rounded-xl border border-gray-200">
-                        <p className="text-sm font-semibold text-gray-600 mb-2">
-                          Librarian Role
-                        </p>
-                        <p className="text-lg text-gray-900 bg-white px-4 py-2 rounded-lg border border-gray-200 font-medium">
-                          {selectedUser.librarianRole || "N/A"}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-4">
-                  {/* Identification Photos */}
-                  {type === "student" && (
-                    <div className="bg-white rounded-xl p-8 border shadow-sm">
-                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
-                        <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                          <Camera className="w-5 h-5 text-blue-600" />
-                        </div>
-                        Identification Photos
-                      </h3>
-
-                      <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
-                        <p className="text-sm text-blue-800 font-medium">
-                          <strong>📋 Librarian Approval Required:</strong>
-                          <br />
-                          Both photos must be uploaded and verified before
-                          account activation
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="text-center">
-                          <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center justify-center gap-2">
-                            <Camera className="w-4 h-4" />
-                            Student Photo
-                          </p>
-                          <div className="w-full h-48 bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden shadow-sm">
-                            {selectedUser.studentPhoto &&
-                            selectedUser.studentPhoto.trim() !== "" ? (
+                            <>
                               <img
                                 src={
                                   selectedUser.studentPhoto.startsWith("http")
@@ -2042,128 +1719,425 @@ export function UserManagement({ type }: UserManagementProps) {
                                         selectedUser.studentPhoto
                                       }`
                                 }
-                                alt="Student Photo"
-                                className="w-full h-full object-cover rounded-xl cursor-pointer hover:opacity-90 transition-opacity"
+                                alt="Profile Photo"
+                                className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
                                 onClick={() => {
                                   setZoomedPhoto({
                                     url: selectedUser.studentPhoto!,
-                                    type: "Student Photo",
+                                    type: "Profile Photo",
                                   });
                                   setIsPhotoZoomOpen(true);
                                 }}
-                                onLoad={() => setStudentPhotoLoaded(true)}
                                 onError={(e) => {
-                                  // Fallback if image fails to load
                                   const target = e.target as HTMLImageElement;
                                   target.style.display = "none";
-                                  setStudentPhotoLoaded(false);
-                                  target.nextElementSibling?.classList.remove(
-                                    "hidden"
-                                  );
+                                  const fallback =
+                                    target.parentElement?.querySelector(
+                                      ".profile-fallback"
+                                    );
+                                  if (fallback) {
+                                    fallback.classList.remove("hidden");
+                                  }
                                 }}
                               />
-                            ) : null}
-                            <div
-                              className={`text-center ${
-                                selectedUser.studentPhoto &&
-                                selectedUser.studentPhoto.trim() !== ""
-                                  ? "hidden"
-                                  : ""
-                              }`}
-                            >
-                              <div className="text-5xl text-gray-400 mb-3">
-                                <Camera className="mx-auto" />
+                              <div className="profile-fallback hidden absolute inset-0 flex items-center justify-center bg-gray-50">
+                                <div className="text-center">
+                                  <Camera className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                                  <p className="text-sm text-gray-600 font-medium">
+                                    Photo failed to load
+                                  </p>
+                                  <p className="text-xs text-gray-500">
+                                    Click to upload
+                                  </p>
+                                </div>
                               </div>
-                              <p className="text-sm text-gray-600 font-medium mb-1">
-                                No photo uploaded
+                            </>
+                          ) : (
+                            <div className="text-center">
+                              <Camera className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                              <p className="text-sm text-gray-600 font-medium">
+                                No photo
                               </p>
-                              <p className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded-full">
-                                Required for approval
+                              <p className="text-xs text-gray-500">
+                                Click to upload
                               </p>
                             </div>
+                          )}
+                        </div>
+                        <Badge
+                          variant={
+                            selectedUser.status === "ACTIVE"
+                              ? "default"
+                              : selectedUser.status === "PENDING"
+                              ? "secondary"
+                              : "destructive"
+                          }
+                          className="absolute -bottom-2 -right-2 shadow-sm px-2 py-1 text-xs"
+                        >
+                          {selectedUser.status}
+                        </Badge>
+                      </div>
+
+                      {/* User Details */}
+                      <div className="flex-1">
+                        <h2 className="text-3xl font-bold text-gray-900 mb-4">
+                          {selectedUser.firstName} {selectedUser.lastName}
+                        </h2>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <p className="text-sm font-medium text-gray-600 mb-1">
+                              Student ID:
+                            </p>
+                            <p className="text-sm text-gray-900 bg-gray-50 px-3 py-2 rounded border font-mono">
+                              {selectedUser.id}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-gray-600 mb-1">
+                              Email:
+                            </p>
+                            <p className="text-sm text-gray-900 bg-gray-50 px-3 py-2 rounded border font-mono">
+                              {selectedUser.email}
+                            </p>
                           </div>
                         </div>
 
-                        <div className="text-center">
-                          <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center justify-center gap-2">
+                        <div className="mt-4">
+                          <Badge
+                            variant="outline"
+                            className="text-sm px-3 py-1 bg-gray-50 text-gray-700 border-gray-200"
+                          >
+                            {selectedUser.academicLevelType
+                              ? toSentenceCase(selectedUser.academicLevelType)
+                              : "N/A"}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Academic Information */}
+                  {type === "student" && (
+                    <div className="bg-white rounded-lg border p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <Users className="w-5 h-5 text-gray-600" />
+                        Academic Information
+                      </h3>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-sm font-medium text-gray-600 mb-2">
+                            Academic Level
+                          </p>
+                          <p className="text-sm text-gray-900 bg-gray-50 px-3 py-2 rounded border">
+                            {selectedUser.academicLevelType
+                              ? toSentenceCase(selectedUser.academicLevelType)
+                              : "N/A"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-600 mb-2">
+                            {selectedUser.academicLevelType === "college"
+                              ? "Course"
+                              : "Grade Level"}
+                          </p>
+                          <p className="text-sm text-gray-900 bg-gray-50 px-3 py-2 rounded border">
+                            {selectedUser.course ||
+                              selectedUser.gradeLevel ||
+                              "N/A"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Library Status */}
+                  <div className="bg-white rounded-lg border p-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-gray-600" />
+                      Library Status
+                    </h3>
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div className="text-center p-4 bg-gray-50 rounded border">
+                        <p className="text-sm font-medium text-gray-600 mb-2">
+                          Current Borrows
+                        </p>
+                        <p className="text-3xl font-bold text-gray-900">
+                          {selectedUser.currentBorrows || 0}
+                          <span className="text-lg text-gray-500">
+                            / {selectedUser.maxBorrows || 3}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="text-center p-4 bg-gray-50 rounded border">
+                        <p className="text-sm font-medium text-gray-600 mb-2">
+                          Account Status
+                        </p>
+                        <Badge
+                          variant={
+                            selectedUser.hasOverdue || selectedUser.hasFines
+                              ? "destructive"
+                              : "default"
+                          }
+                          className="text-sm px-3 py-1"
+                        >
+                          {selectedUser.hasOverdue || selectedUser.hasFines
+                            ? "Issues Present"
+                            : "Good Standing"}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="bg-gray-50 p-3 rounded border">
+                      <p className="text-sm text-gray-700">
+                        <strong>Borrowing Limits:</strong> Students can borrow
+                        up to 3 books for 3 days
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Account Timeline */}
+                  <div className="bg-white rounded-lg border p-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <Clock className="w-5 h-5 text-gray-600" />
+                      Account Timeline
+                    </h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="text-center p-4 bg-gray-50 rounded border">
+                        <p className="text-sm font-medium text-gray-600 mb-2">
+                          Date Created
+                        </p>
+                        <p className="text-sm text-gray-900 bg-white px-3 py-2 rounded border">
+                          {new Date(
+                            selectedUser.dateCreated
+                          ).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="text-center p-4 bg-gray-50 rounded border">
+                        <p className="text-sm font-medium text-gray-600 mb-2">
+                          Last Login
+                        </p>
+                        <p className="text-sm text-gray-900 bg-white px-3 py-2 rounded border">
+                          {selectedUser.lastLogin
+                            ? new Date(
+                                selectedUser.lastLogin
+                              ).toLocaleDateString()
+                            : "Never logged in"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Professional Information for Teachers/Librarians */}
+                  {type === "teacher" && (
+                    <div className="bg-white rounded-lg border p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <Users className="w-5 h-5 text-gray-600" />
+                        Professional Information
+                      </h3>
+                      <div className="p-4 bg-gray-50 rounded border">
+                        <p className="text-sm font-medium text-gray-600 mb-2">
+                          Department
+                        </p>
+                        <p className="text-sm text-gray-900 bg-white px-3 py-2 rounded border">
+                          {selectedUser.department || "N/A"}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {type === "librarian" && (
+                    <div className="bg-white rounded-lg border p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <Users className="w-5 h-5 text-gray-600" />
+                        Professional Information
+                      </h3>
+                      <div className="p-4 bg-gray-50 rounded border">
+                        <p className="text-sm font-medium text-gray-600 mb-2">
+                          Librarian Role
+                        </p>
+                        <p className="text-sm text-gray-900 bg-white px-3 py-2 rounded border">
+                          {selectedUser.librarianRole || "N/A"}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Column - Photos and QR Code */}
+                <div className="space-y-6">
+                  {/* Identification Photos */}
+                  {type === "student" && (
+                    <div className="bg-white rounded-lg border p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <Camera className="w-5 h-5 text-gray-600" />
+                        Identification Photos
+                      </h3>
+
+                      <div className="mb-4 p-3 bg-blue-50 rounded border border-blue-200">
+                        <p className="text-xs text-blue-800">
+                          <strong>Librarian Approval Required:</strong> Both
+                          photos must be uploaded and verified before account
+                          activation
+                        </p>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div>
+                          <p className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                            <Camera className="w-4 h-4" />
+                            Student Photo
+                          </p>
+                          <div className="w-full h-32 bg-gray-50 rounded border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
+                            {selectedUser.studentPhoto &&
+                            selectedUser.studentPhoto.trim() !== "" ? (
+                              <>
+                                <img
+                                  src={
+                                    selectedUser.studentPhoto.startsWith("http")
+                                      ? selectedUser.studentPhoto
+                                      : `https://res.cloudinary.com/${
+                                          process.env
+                                            .NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||
+                                          "demo"
+                                        }/image/upload/${
+                                          selectedUser.studentPhoto
+                                        }`
+                                  }
+                                  alt="Student Photo"
+                                  className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
+                                  onClick={() => {
+                                    setZoomedPhoto({
+                                      url: selectedUser.studentPhoto!,
+                                      type: "Student Photo",
+                                    });
+                                    setIsPhotoZoomOpen(true);
+                                  }}
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    target.style.display = "none";
+                                    const fallback =
+                                      target.parentElement?.querySelector(
+                                        ".photo-fallback"
+                                      );
+                                    if (fallback) {
+                                      fallback.classList.remove("hidden");
+                                    }
+                                  }}
+                                />
+                                <div className="photo-fallback hidden absolute inset-0 flex items-center justify-center bg-gray-50">
+                                  <div className="text-center">
+                                    <Camera className="w-6 h-6 text-gray-400 mx-auto mb-1" />
+                                    <p className="text-xs text-gray-600">
+                                      Photo failed to load
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      Required for approval
+                                    </p>
+                                  </div>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="text-center">
+                                <Camera className="w-6 h-6 text-gray-400 mx-auto mb-1" />
+                                <p className="text-xs text-gray-600">
+                                  No photo uploaded
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  Required for approval
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
                             <IdCard className="w-4 h-4" />
                             School ID Photo
                           </p>
-                          <div className="w-full h-48 bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden shadow-sm">
+                          <div className="w-full h-32 bg-gray-50 rounded border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
                             {selectedUser.idPhoto &&
                             selectedUser.idPhoto.trim() !== "" ? (
-                              <img
-                                src={
-                                  selectedUser.idPhoto.startsWith("http")
-                                    ? selectedUser.idPhoto
-                                    : `https://res.cloudinary.com/${
-                                        process.env
-                                          .NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||
-                                        "demo"
-                                      }/image/upload/${selectedUser.idPhoto}`
-                                }
-                                alt="School ID Photo"
-                                className="w-full h-full object-cover rounded-xl cursor-pointer hover:opacity-90 transition-opacity"
-                                onClick={() => {
-                                  setZoomedPhoto({
-                                    url: selectedUser.idPhoto!,
-                                    type: "School ID Photo",
-                                  });
-                                  setIsPhotoZoomOpen(true);
-                                }}
-                                onLoad={() => setIdPhotoLoaded(true)}
-                                onError={(e) => {
-                                  // Fallback if image fails to load
-                                  const target = e.target as HTMLImageElement;
-                                  target.style.display = "none";
-                                  setIdPhotoLoaded(false);
-                                  target.nextElementSibling?.classList.remove(
-                                    "hidden"
-                                  );
-                                }}
-                              />
-                            ) : null}
-                            <div
-                              className={`text-center ${
-                                selectedUser.idPhoto &&
-                                selectedUser.idPhoto.trim() !== ""
-                                  ? "hidden"
-                                  : ""
-                              }`}
-                            >
-                              <div className="text-5xl text-gray-400 mb-3">
-                                <IdCard className="mx-auto" />
+                              <>
+                                <img
+                                  src={
+                                    selectedUser.idPhoto.startsWith("http")
+                                      ? selectedUser.idPhoto
+                                      : `https://res.cloudinary.com/${
+                                          process.env
+                                            .NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||
+                                          "demo"
+                                        }/image/upload/${selectedUser.idPhoto}`
+                                  }
+                                  alt="School ID Photo"
+                                  className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
+                                  onClick={() => {
+                                    setZoomedPhoto({
+                                      url: selectedUser.idPhoto!,
+                                      type: "School ID Photo",
+                                    });
+                                    setIsPhotoZoomOpen(true);
+                                  }}
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    target.style.display = "none";
+                                    const fallback =
+                                      target.parentElement?.querySelector(
+                                        ".photo-fallback"
+                                      );
+                                    if (fallback) {
+                                      fallback.classList.remove("hidden");
+                                    }
+                                  }}
+                                />
+                                <div className="photo-fallback hidden absolute inset-0 flex items-center justify-center bg-gray-50">
+                                  <div className="text-center">
+                                    <IdCard className="w-6 h-6 text-gray-400 mx-auto mb-1" />
+                                    <p className="text-xs text-gray-600">
+                                      ID photo failed to load
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      Required for approval
+                                    </p>
+                                  </div>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="text-center">
+                                <IdCard className="w-6 h-6 text-gray-400 mx-auto mb-1" />
+                                <p className="text-xs text-gray-600">
+                                  No ID uploaded
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  Required for approval
+                                </p>
                               </div>
-                              <p className="text-sm text-gray-600 font-medium mb-1">
-                                No ID uploaded
-                              </p>
-                              <p className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded-full">
-                                Required for approval
-                              </p>
-                            </div>
+                            )}
                           </div>
                         </div>
                       </div>
+                    </div>
+                  )}
 
-                      {/* QR Code - Below Photos */}
-                      <div className="mt-6 text-center">
-                        <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center justify-center gap-2">
-                          <QrCode className="w-4 h-4" />
-                          Student QR Code
-                        </p>
-                        <div className="flex justify-center">
-                          <StudentQRCode
-                            studentId={selectedUser.id}
-                            firstName={selectedUser.firstName}
-                            lastName={selectedUser.lastName}
-                            email={selectedUser.email}
-                            academicLevelType={selectedUser.academicLevelType}
-                            gradeLevel={selectedUser.gradeLevel}
-                            course={selectedUser.course}
-                            size={120}
-                            showActions={false}
-                          />
-                        </div>
+                  {/* QR Code - Standalone */}
+                  {type === "student" && (
+                    <div className="bg-white rounded-lg border p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                        <QrCode className="w-5 h-5 text-gray-600" />
+                        Student QR Code
+                      </h3>
+                      <div className="flex justify-center">
+                        <StudentQRCode
+                          studentId={selectedUser.id}
+                          firstName={selectedUser.firstName}
+                          lastName={selectedUser.lastName}
+                          email={selectedUser.email}
+                          academicLevelType={selectedUser.academicLevelType}
+                          gradeLevel={selectedUser.gradeLevel}
+                          course={selectedUser.course}
+                          size={120}
+                          showActions={false}
+                        />
                       </div>
                     </div>
                   )}
@@ -2171,9 +2145,9 @@ export function UserManagement({ type }: UserManagementProps) {
               </div>
 
               {/* Action Buttons */}
-              <div className="mt-8 p-6 bg-gray-50 rounded-xl border-t">
+              <div className="mt-6 p-6 bg-gray-50 rounded-lg border-t">
                 <div className="flex justify-between items-center">
-                  <div className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                  <div className="text-sm font-medium text-gray-700 flex items-center gap-2">
                     <div className="w-4 h-4 bg-gray-200 rounded-full flex items-center justify-center">
                       <div className="w-2 h-2 bg-gray-600 rounded-full"></div>
                     </div>

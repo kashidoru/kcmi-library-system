@@ -56,7 +56,8 @@ export async function POST(
     }
 
     // Calculate new due date (14 days from current due date)
-    const newDueDate = new Date(borrowTransaction.dueDate.getTime() + 14 * 24 * 60 * 60 * 1000)
+    const oldDueDate = borrowTransaction.dueDate
+    const newDueDate = new Date(oldDueDate.getTime() + 14 * 24 * 60 * 60 * 1000)
 
     // Update borrow transaction
     const updatedTransaction = await prisma.borrowtransaction.update({
@@ -65,15 +66,6 @@ export async function POST(
         dueDate: newDueDate
         // Note: renewalCount field doesn't exist in schema
         // renewalCount: renewalCount + 1
-      },
-      include: {
-        book: {
-          select: {
-            id: true,
-            title: true,
-            author: true
-          }
-        }
       }
     })
 
@@ -84,13 +76,11 @@ export async function POST(
       data: {
         id: updatedTransaction.id,
         bookId: updatedTransaction.bookId,
-        bookTitle: updatedTransaction.book.title,
-        bookAuthor: updatedTransaction.book.author,
-        borrowDate: updatedTransaction.borrowDate,
-        dueDate: updatedTransaction.dueDate,
+        oldDueDate,
+        newDueDate,
         renewalCount: renewalCount + 1,
         maxRenewals,
-        status: 'borrowed'
+        message: 'Book renewed successfully'
       }
     })
 

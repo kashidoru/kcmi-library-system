@@ -54,7 +54,8 @@ export async function POST(
       data: {
         returnDate: actualReturnDate,
         returnCondition: condition || borrowTransaction.bookcopy.condition,
-        notes: notes
+        notes: notes,
+        status: 'RETURNED'
       }
     })
 
@@ -67,21 +68,26 @@ export async function POST(
       }
     })
 
-    // Create fine if overdue (temporarily disabled due to schema mismatch)
+    // Create fine if overdue
     let fineAmount = 0
     if (isOverdue && overdueDays > 0) {
       fineAmount = overdueDays * 1.00 // $1 per day
       
-      // Note: Fine creation is temporarily disabled due to schema mismatch
-      // await prisma.fine.create({
-      //   data: {
-      //     userId: userId,
-      //     borrowTransactionId: borrowTransaction.id,
-      //     amount: fineAmount,
-      //     reason: `Overdue book: ${borrowTransaction.book.title}`,
-      //     status: 'PENDING'
-      //   }
-      // })
+      // Create fine record
+      await prisma.fine.create({
+        data: {
+          id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          transactionId: borrowTransaction.id,
+          userId: userId,
+          amount: fineAmount,
+          amountPaid: 0,
+          amountDue: fineAmount,
+          fineType: 'Overdue fine',
+          daysOverdue: overdueDays,
+          status: 'UNPAID',
+          notes: `Overdue book: ${borrowTransaction.book.title}`
+        }
+      })
     }
 
     console.log('Mobile Return API: Successfully returned book', bookId, 'for user', userId)
@@ -91,13 +97,10 @@ export async function POST(
       data: {
         id: borrowTransaction.id,
         bookId: borrowTransaction.bookId,
-        bookTitle: borrowTransaction.book.title,
-        bookAuthor: borrowTransaction.book.author,
         returnDate: actualReturnDate,
-        isOverdue,
-        overdueDays,
+        condition: condition || borrowTransaction.bookcopy.condition,
         fineAmount,
-        status: 'returned'
+        message: 'Book returned successfully'
       }
     })
 

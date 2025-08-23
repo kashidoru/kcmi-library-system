@@ -66,6 +66,7 @@ import {
   UserPlus,
   Check,
   X,
+  BookOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { StudentQRCode } from "@/components/ui/student-qr-code";
@@ -1693,32 +1694,52 @@ export function UserManagement({ type }: UserManagementProps) {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
                   {/* Main Profile Section */}
-                  <div className="bg-white rounded-lg p-6 border">
-                    <div className="flex items-start space-x-6">
-                      {/* 2x2 Photo - Left Side (where black arrow points) */}
+                  <div className="bg-white rounded-xl p-8 border shadow-sm">
+                    <div className="flex items-start space-x-8">
+                      {/* Profile Photo - Left Side */}
                       <div className="relative">
-                        <div className="w-32 h-32 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
-                          {selectedUser.studentPhoto ? (
+                        <div className="w-36 h-36 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-2xl border-2 border-dashed border-blue-300 flex items-center justify-center overflow-hidden shadow-lg">
+                          {selectedUser.studentPhoto &&
+                          selectedUser.studentPhoto.trim() !== "" ? (
                             <img
                               src={selectedUser.studentPhoto}
-                              alt="2x2 Photo"
-                              className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-80"
+                              alt="Profile Photo"
+                              className="w-full h-full object-cover rounded-2xl cursor-pointer hover:opacity-90 transition-all duration-200 hover:scale-105"
                               onClick={() => {
                                 setZoomedPhoto({
                                   url: selectedUser.studentPhoto!,
-                                  type: "2x2 Photo",
+                                  type: "Profile Photo",
                                 });
                                 setIsPhotoZoomOpen(true);
                               }}
+                              onError={(e) => {
+                                // Fallback if image fails to load
+                                const target = e.target as HTMLImageElement;
+                                target.style.display = "none";
+                                target.nextElementSibling?.classList.remove(
+                                  "hidden"
+                                );
+                              }}
                             />
-                          ) : (
-                            <div className="text-center">
-                              <div className="text-4xl text-gray-400 mb-2">
-                                📷
-                              </div>
-                              <p className="text-sm text-gray-500">No photo</p>
+                          ) : null}
+                          <div
+                            className={`text-center ${
+                              selectedUser.studentPhoto &&
+                              selectedUser.studentPhoto.trim() !== ""
+                                ? "hidden"
+                                : ""
+                            }`}
+                          >
+                            <div className="text-6xl text-blue-400 mb-3">
+                              <Camera className="mx-auto" />
                             </div>
-                          )}
+                            <p className="text-sm text-blue-600 font-semibold mb-1">
+                              No photo
+                            </p>
+                            <p className="text-xs text-blue-500 bg-blue-50 px-3 py-1 rounded-full">
+                              Click to upload
+                            </p>
+                          </div>
                         </div>
                         <Badge
                           variant={
@@ -1728,7 +1749,7 @@ export function UserManagement({ type }: UserManagementProps) {
                               ? "secondary"
                               : "destructive"
                           }
-                          className="absolute bottom-2 left-2"
+                          className="absolute -bottom-2 -right-2 shadow-lg px-3 py-1"
                         >
                           {selectedUser.status}
                         </Badge>
@@ -1736,37 +1757,43 @@ export function UserManagement({ type }: UserManagementProps) {
 
                       {/* User Name and Details */}
                       <div className="flex-1">
-                        <h2 className="text-3xl font-bold text-gray-900 mb-4">
+                        <h2 className="text-4xl font-bold text-gray-900 mb-6">
                           {selectedUser.firstName} {selectedUser.lastName}
                         </h2>
 
-                        <div className="grid grid-cols-2 gap-4 mb-4">
+                        <div className="grid grid-cols-2 gap-6 mb-6">
                           <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-semibold text-gray-600 mb-2">
                               Student ID:
                             </p>
-                            <p className="text-sm text-gray-900 bg-gray-100 px-3 py-1 rounded">
+                            <p className="text-sm text-gray-900 bg-gray-50 px-4 py-2 rounded-lg border font-mono">
                               {selectedUser.id}
                             </p>
                           </div>
                           <div>
-                            <p className="text-sm font-medium text-gray-500">
+                            <p className="text-sm font-semibold text-gray-600 mb-2">
                               Email:
                             </p>
-                            <p className="text-sm text-gray-900 bg-gray-100 px-3 py-1 rounded">
+                            <p className="text-sm text-gray-900 bg-gray-50 px-4 py-2 rounded-lg border font-mono">
                               {selectedUser.email}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex space-x-2">
-                          <Badge variant="outline" className="text-sm">
+                        <div className="flex space-x-3">
+                          <Badge
+                            variant="outline"
+                            className="text-sm px-3 py-1 bg-blue-50 text-blue-700 border-blue-200"
+                          >
                             {selectedUser.academicLevelType
                               ? toSentenceCase(selectedUser.academicLevelType)
                               : "N/A"}
                           </Badge>
                           {selectedUser.course && (
-                            <Badge variant="outline" className="text-sm">
+                            <Badge
+                              variant="outline"
+                              className="text-sm px-3 py-1 bg-green-50 text-green-700 border-green-200"
+                            >
                               {selectedUser.course}
                             </Badge>
                           )}
@@ -1794,26 +1821,31 @@ export function UserManagement({ type }: UserManagementProps) {
 
                   {/* Academic Information */}
                   {type === "student" && (
-                    <div className="bg-white rounded-lg p-6 border">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    <div className="bg-white rounded-xl p-8 border shadow-sm">
+                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                        <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                          <Users className="w-5 h-5 text-green-600" />
+                        </div>
                         Academic Information
                       </h3>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-2 gap-6">
                         <div>
-                          <p className="text-sm font-medium text-gray-500">
+                          <p className="text-sm font-semibold text-gray-600 mb-2">
                             Academic Level
                           </p>
-                          <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
+                          <p className="text-lg text-gray-900 bg-gradient-to-r from-green-50 to-emerald-50 px-6 py-3 rounded-xl border border-green-200 font-medium">
                             {selectedUser.academicLevelType
                               ? toSentenceCase(selectedUser.academicLevelType)
                               : "N/A"}
                           </p>
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-gray-500">
-                            Course
+                          <p className="text-sm font-semibold text-gray-600 mb-2">
+                            {selectedUser.academicLevelType === "college"
+                              ? "Course"
+                              : "Grade Level"}
                           </p>
-                          <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
+                          <p className="text-lg text-gray-900 bg-gradient-to-r from-green-50 to-emerald-50 px-6 py-3 rounded-xl border border-green-200 font-medium">
                             {selectedUser.course ||
                               selectedUser.gradeLevel ||
                               "N/A"}
@@ -1824,25 +1856,28 @@ export function UserManagement({ type }: UserManagementProps) {
                   )}
 
                   {/* Library Status */}
-                  <div className="bg-white rounded-lg p-6 border">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  <div className="bg-white rounded-xl p-8 border shadow-sm">
+                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                      <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+                        <BookOpen className="w-5 h-5 text-purple-600" />
+                      </div>
                       Library Status
                     </h3>
-                    <div className="grid grid-cols-2 gap-4 mb-4">
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">
+                    <div className="grid grid-cols-2 gap-6 mb-6">
+                      <div className="text-center p-6 bg-gradient-to-br from-purple-50 to-violet-50 rounded-xl border border-purple-200">
+                        <p className="text-sm font-semibold text-purple-600 mb-3">
                           Current Borrows
                         </p>
-                        <p className="text-4xl font-bold text-gray-900">
+                        <p className="text-5xl font-bold text-purple-900">
                           {selectedUser.currentBorrows || 0}
-                          <span className="text-lg text-gray-500">
+                          <span className="text-xl text-purple-500">
                             / {selectedUser.maxBorrows || 3}
                           </span>
                         </p>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">
-                          Status
+                      <div className="text-center p-6 bg-gradient-to-br from-purple-50 to-violet-50 rounded-xl border border-purple-200">
+                        <p className="text-sm font-semibold text-purple-600 mb-3">
+                          Account Status
                         </p>
                         <Badge
                           variant={
@@ -1850,7 +1885,7 @@ export function UserManagement({ type }: UserManagementProps) {
                               ? "destructive"
                               : "default"
                           }
-                          className="text-sm"
+                          className="text-lg px-4 py-2"
                         >
                           {selectedUser.hasOverdue || selectedUser.hasFines
                             ? "Issues Present"
@@ -1858,35 +1893,38 @@ export function UserManagement({ type }: UserManagementProps) {
                         </Badge>
                       </div>
                     </div>
-                    <div className="bg-blue-50 p-3 rounded-lg">
-                      <p className="text-sm text-blue-700">
-                        <strong>Borrowing Limits:</strong> Students can borrow
-                        up to 3 books for 3 days
+                    <div className="bg-gradient-to-r from-purple-50 to-violet-50 p-4 rounded-xl border border-purple-200">
+                      <p className="text-sm text-purple-800 font-medium">
+                        <strong>📚 Borrowing Limits:</strong> Students can
+                        borrow up to 3 books for 3 days
                       </p>
                     </div>
                   </div>
 
                   {/* Account Timeline */}
-                  <div className="bg-white rounded-lg p-6 border">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  <div className="bg-white rounded-xl p-8 border shadow-sm">
+                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                      <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                        <Clock className="w-5 h-5 text-orange-600" />
+                      </div>
                       Account Timeline
                     </h3>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">
+                    <div className="grid grid-cols-2 gap-6">
+                      <div className="text-center p-6 bg-gradient-to-br from-orange-50 to-amber-50 rounded-xl border border-orange-200">
+                        <p className="text-sm font-semibold text-orange-600 mb-3">
                           Date Created
                         </p>
-                        <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
+                        <p className="text-lg text-orange-900 bg-white px-4 py-2 rounded-lg border border-orange-200 font-medium">
                           {new Date(
                             selectedUser.dateCreated
                           ).toLocaleDateString()}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">
+                      <div className="text-center p-6 bg-gradient-to-br from-orange-50 to-amber-50 rounded-xl border border-orange-200">
+                        <p className="text-sm font-semibold text-orange-600 mb-3">
                           Last Login
                         </p>
-                        <p className="text-lg text-gray-900 bg-gray-100 px-4 py-2 rounded">
+                        <p className="text-lg text-orange-900 bg-white px-4 py-2 rounded-lg border border-orange-200 font-medium">
                           {selectedUser.lastLogin
                             ? new Date(
                                 selectedUser.lastLogin
@@ -1930,15 +1968,18 @@ export function UserManagement({ type }: UserManagementProps) {
                   )}
 
                   {type === "teacher" && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                    <div className="bg-white rounded-xl p-8 border shadow-sm">
+                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                        <div className="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center">
+                          <Users className="w-5 h-5 text-indigo-600" />
+                        </div>
                         Professional Information
                       </h3>
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">
+                      <div className="p-6 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-xl border border-indigo-200">
+                        <p className="text-sm font-semibold text-indigo-600 mb-2">
                           Department
                         </p>
-                        <p className="text-sm text-gray-900">
+                        <p className="text-lg text-indigo-900 bg-white px-4 py-2 rounded-lg border border-indigo-200 font-medium">
                           {selectedUser.department || "N/A"}
                         </p>
                       </div>
@@ -1946,15 +1987,18 @@ export function UserManagement({ type }: UserManagementProps) {
                   )}
 
                   {type === "librarian" && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                    <div className="bg-white rounded-xl p-8 border shadow-sm">
+                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                        <div className="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
+                          <Users className="w-5 h-5 text-red-600" />
+                        </div>
                         Professional Information
                       </h3>
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">
+                      <div className="p-6 bg-gradient-to-br from-red-50 to-pink-50 rounded-xl border border-red-200">
+                        <p className="text-sm font-semibold text-red-600 mb-2">
                           Librarian Role
                         </p>
-                        <p className="text-sm text-gray-900">
+                        <p className="text-lg text-red-900 bg-white px-4 py-2 rounded-lg border border-red-200 font-medium">
                           {selectedUser.librarianRole || "N/A"}
                         </p>
                       </div>
@@ -1965,85 +2009,121 @@ export function UserManagement({ type }: UserManagementProps) {
                 <div className="space-y-4">
                   {/* Identification Photos */}
                   {type === "student" && (
-                    <div className="bg-white rounded-lg p-6 border">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    <div className="bg-white rounded-xl p-8 border shadow-sm">
+                      <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                        <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                          <Camera className="w-5 h-5 text-blue-600" />
+                        </div>
                         Identification Photos
                       </h3>
 
-                      <div className="mb-4 p-3 bg-blue-50 rounded-lg">
-                        <p className="text-sm text-blue-700">
-                          <strong>Librarian Approval Required:</strong>
+                      <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
+                        <p className="text-sm text-blue-800 font-medium">
+                          <strong>📋 Librarian Approval Required:</strong>
                           <br />
-                          Both photos must be uploaded and verified
+                          Both photos must be uploaded and verified before
+                          account activation
                         </p>
                       </div>
 
-                      <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="text-center">
-                          <p className="text-sm font-medium text-gray-900 mb-2">
+                          <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center justify-center gap-2">
+                            <Camera className="w-4 h-4" />
                             Student Photo
                           </p>
-                          <div className="w-full h-40 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
-                            {selectedUser.studentPhoto ? (
+                          <div className="w-full h-48 bg-gradient-to-br from-green-50 to-emerald-100 rounded-xl border-2 border-dashed border-green-300 flex items-center justify-center overflow-hidden shadow-sm">
+                            {selectedUser.studentPhoto &&
+                            selectedUser.studentPhoto.trim() !== "" ? (
                               <img
                                 src={selectedUser.studentPhoto}
-                                alt="2x2 Photo"
-                                className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-80"
+                                alt="Student Photo"
+                                className="w-full h-full object-cover rounded-xl cursor-pointer hover:opacity-90 transition-opacity"
                                 onClick={() => {
                                   setZoomedPhoto({
                                     url: selectedUser.studentPhoto!,
-                                    type: "2x2 Photo",
+                                    type: "Student Photo",
                                   });
                                   setIsPhotoZoomOpen(true);
                                 }}
+                                onError={(e) => {
+                                  // Fallback if image fails to load
+                                  const target = e.target as HTMLImageElement;
+                                  target.style.display = "none";
+                                  target.nextElementSibling?.classList.remove(
+                                    "hidden"
+                                  );
+                                }}
                               />
-                            ) : (
-                              <div className="text-center">
-                                <div className="text-4xl text-gray-400 mb-2">
-                                  📷
-                                </div>
-                                <p className="text-sm text-gray-500">
-                                  No photo uploaded
-                                </p>
-                                <p className="text-xs text-red-500">
-                                  Required for approval
-                                </p>
+                            ) : null}
+                            <div
+                              className={`text-center ${
+                                selectedUser.studentPhoto &&
+                                selectedUser.studentPhoto.trim() !== ""
+                                  ? "hidden"
+                                  : ""
+                              }`}
+                            >
+                              <div className="text-5xl text-green-400 mb-3">
+                                <Camera className="mx-auto" />
                               </div>
-                            )}
+                              <p className="text-sm text-green-600 font-medium mb-1">
+                                No photo uploaded
+                              </p>
+                              <p className="text-xs text-green-500 bg-green-50 px-2 py-1 rounded-full">
+                                Required for approval
+                              </p>
+                            </div>
                           </div>
                         </div>
 
                         <div className="text-center">
-                          <p className="text-sm font-medium text-gray-900 mb-2">
+                          <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center justify-center gap-2">
+                            <IdCard className="w-4 h-4" />
                             School ID Photo
                           </p>
-                          <div className="w-full h-32 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
-                            {selectedUser.idPhoto ? (
+                          <div className="w-full h-48 bg-gradient-to-br from-purple-50 to-violet-100 rounded-xl border-2 border-dashed border-purple-300 flex items-center justify-center overflow-hidden shadow-sm">
+                            {selectedUser.idPhoto &&
+                            selectedUser.idPhoto.trim() !== "" ? (
                               <img
                                 src={selectedUser.idPhoto}
-                                alt="ID Photo"
-                                className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-80"
+                                alt="School ID Photo"
+                                className="w-full h-full object-cover rounded-xl cursor-pointer hover:opacity-90 transition-opacity"
                                 onClick={() => {
                                   setZoomedPhoto({
                                     url: selectedUser.idPhoto!,
-                                    type: "ID Photo",
+                                    type: "School ID Photo",
                                   });
                                   setIsPhotoZoomOpen(true);
                                 }}
+                                onError={(e) => {
+                                  // Fallback if image fails to load
+                                  const target = e.target as HTMLImageElement;
+                                  target.style.display = "none";
+                                  target.nextElementSibling?.classList.remove(
+                                    "hidden"
+                                  );
+                                }}
                               />
-                            ) : (
-                              <div className="text-center">
-                                <div className="text-4xl text-gray-400 mb-2">
-                                  🆔
-                                </div>
-                                <p className="text-sm text-gray-500">
-                                  No ID uploaded
-                                </p>
-                                <p className="text-xs text-red-500">
-                                  Required for approval
-                                </p>
+                            ) : null}
+                            <div
+                              className={`text-center ${
+                                selectedUser.idPhoto &&
+                                selectedUser.idPhoto.trim() !== ""
+                                  ? "hidden"
+                                  : ""
+                              }`}
+                            >
+                              <div className="text-5xl text-purple-400 mb-3">
+                                <IdCard className="mx-auto" />
                               </div>
-                            )}
+                              <p className="text-sm text-purple-600 font-medium mb-1">
+                                No ID uploaded
+                              </p>
+                              <p className="text-xs text-purple-500 bg-purple-50 px-2 py-1 rounded-full">
+                                Required for approval
+                              </p>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -2053,10 +2133,15 @@ export function UserManagement({ type }: UserManagementProps) {
               </div>
 
               {/* Action Buttons */}
-              <div className="mt-6 p-4 bg-gray-50 rounded-lg border-t">
+              <div className="mt-8 p-6 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl border-t">
                 <div className="flex justify-between items-center">
-                  <div className="text-sm text-gray-600">Actions</div>
-                  <div className="flex space-x-2">
+                  <div className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <div className="w-4 h-4 bg-blue-100 rounded-full flex items-center justify-center">
+                      <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                    </div>
+                    Available Actions
+                  </div>
+                  <div className="flex space-x-3">
                     <Button
                       variant="outline"
                       size="sm"
@@ -2064,10 +2149,11 @@ export function UserManagement({ type }: UserManagementProps) {
                         setIsViewDialogOpen(false);
                         // View action (already viewing)
                       }}
-                      className="p-2"
+                      className="p-3 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 transition-colors"
                       title="View Details"
                     >
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-4 h-4 mr-2" />
+                      View
                     </Button>
                     <Button
                       variant="outline"
@@ -2076,20 +2162,22 @@ export function UserManagement({ type }: UserManagementProps) {
                         setIsViewDialogOpen(false);
                         handleEdit(selectedUser);
                       }}
-                      className="p-2"
+                      className="p-3 bg-green-50 text-green-700 border-green-200 hover:bg-green-100 transition-colors"
                       title="Edit User"
                     >
-                      <Pencil className="w-4 h-4" />
+                      <Pencil className="w-4 h-4 mr-2" />
+                      Edit
                     </Button>
                     {selectedUser.status === "ACTIVE" && (
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => setReactivateDialogUser(selectedUser)}
-                        className="p-2 text-orange-600 border-orange-600 hover:bg-orange-50"
+                        className="p-3 bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 transition-colors"
                         title="Deactivate User"
                       >
-                        <UserMinus className="w-4 h-4" />
+                        <UserMinus className="w-4 h-4 mr-2" />
+                        Deactivate
                       </Button>
                     )}
                     {selectedUser.status === "PENDING" && (
@@ -2101,10 +2189,11 @@ export function UserManagement({ type }: UserManagementProps) {
                             setConfirmAction("approve");
                             setConfirmUser(selectedUser);
                           }}
-                          className="p-2 text-green-600 border-green-600 hover:bg-green-50"
+                          className="p-3 bg-green-50 text-green-700 border-green-200 hover:bg-green-100 transition-colors"
                           title="Approve User"
                         >
-                          <Check className="w-4 h-4" />
+                          <Check className="w-4 h-4 mr-2" />
+                          Approve
                         </Button>
                         <Button
                           variant="outline"
@@ -2113,10 +2202,11 @@ export function UserManagement({ type }: UserManagementProps) {
                             setConfirmAction("reject");
                             setConfirmUser(selectedUser);
                           }}
-                          className="p-2 text-red-600 border-red-600 hover:bg-red-50"
+                          className="p-3 bg-red-50 text-red-700 border-red-200 hover:bg-red-100 transition-colors"
                           title="Reject User"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4 mr-2" />
+                          Reject
                         </Button>
                       </>
                     )}
@@ -2125,10 +2215,11 @@ export function UserManagement({ type }: UserManagementProps) {
                         variant="outline"
                         size="sm"
                         onClick={() => setReactivateDialogUser(selectedUser)}
-                        className="p-2 text-blue-600 border-blue-600 hover:bg-blue-50"
+                        className="p-3 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 transition-colors"
                         title="Reactivate User"
                       >
-                        <UserPlus className="w-4 h-4" />
+                        <UserPlus className="w-4 h-4 mr-2" />
+                        Reactivate
                       </Button>
                     )}
                   </div>

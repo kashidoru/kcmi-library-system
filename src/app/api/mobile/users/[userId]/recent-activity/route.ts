@@ -31,7 +31,7 @@ export async function GET(
     }
 
     // Get recent borrow transactions
-    const recentBorrows = await prisma.borrowTransaction.findMany({
+    const recentBorrows = await prisma.borrowtransaction.findMany({
       where: {
         userId: userId
       },
@@ -46,19 +46,13 @@ export async function GET(
     });
 
     // Get recent return transactions
-    const recentReturns = await prisma.returnTransaction.findMany({
+    const recentReturns = await prisma.return_transaction.findMany({
       where: {
-        borrowTransaction: {
-          userId: userId
-        }
+        userId: userId
       },
       include: {
-        borrowTransaction: {
-          include: {
-            book: true,
-            bookcopy: true
-          }
-        }
+        book: true,
+        bookcopy: true
       },
       orderBy: {
         returnDate: "desc"
@@ -67,15 +61,12 @@ export async function GET(
     });
 
     // Get recent book requests
-    const recentRequests = await prisma.bookRequest.findMany({
+    const recentRequests = await prisma.bookrequest.findMany({
       where: {
         userId: userId
       },
-      include: {
-        book: true
-      },
       orderBy: {
-        requestDate: "desc"
+        dateRequested: "desc"
       },
       take: limit * 2
     });
@@ -140,7 +131,7 @@ export async function GET(
       activities.push({
         id: `returned_${returnTx.id}`,
         type: "returned",
-        title: returnTx.borrowTransaction.book.title,
+        title: returnTx.book.title,
         subtitle: "Returned successfully",
         status: "Completed",
         icon: "✅",
@@ -164,11 +155,11 @@ export async function GET(
       activities.push({
         id: `requested_${request.id}`,
         type: "requested",
-        title: request.book.title,
+        title: request.bookTitle,
         subtitle: `Request ${status.toLowerCase()}`,
         status: status,
         icon: icon,
-        date: request.requestDate
+        date: request.dateRequested
       });
     }
 

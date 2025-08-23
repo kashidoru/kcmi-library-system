@@ -48,6 +48,7 @@ import {
   User,
   XCircle,
   Clock,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { QRScanner } from "@/components/ui/qr-scanner";
@@ -101,6 +102,13 @@ interface BookCopyType {
   };
 }
 
+interface BulkBorrowItem {
+  book: BookType;
+  bookCopy: any;
+  borrower: any;
+  expectedReturnDate?: string;
+}
+
 export function BorrowBooks() {
   const [selectedBorrower, setSelectedBorrower] = useState<UserType | null>(
     null
@@ -123,6 +131,11 @@ export function BorrowBooks() {
   const [fromReservation, setFromReservation] = useState(false);
   const [reservationData, setReservationData] = useState<any>(null);
 
+  // Bulk borrowing state
+  const [bulkBorrowItems, setBulkBorrowItems] = useState<BulkBorrowItem[]>([]);
+  const [isBulkBorrowMode, setIsBulkBorrowMode] = useState(false);
+  const [bulkBorrowProcessing, setBulkBorrowProcessing] = useState(false);
+
   // Use hooks for real data
   const {
     users: allUsers,
@@ -136,8 +149,11 @@ export function BorrowBooks() {
     getAvailableCopies,
     updateCopyStatus,
   } = useBookCopies();
-  const { createTransaction, loading: transactionLoading } =
-    useBorrowTransactions();
+  const {
+    createTransaction,
+    loading: transactionLoading,
+    transactions,
+  } = useBorrowTransactions();
 
   // Handle pre-filled reservation data
   useEffect(() => {
@@ -371,6 +387,75 @@ export function BorrowBooks() {
     }
   };
 
+  // Add book to bulk borrow list
+  const addToBulkBorrow = () => {
+    if (!scannedBook || !selectedBookCopy || !selectedBorrower) {
+      toast({
+        title: "Missing Information",
+        description:
+          "Please select both a book and a borrower before adding to bulk borrow.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!canBorrowMore(selectedBorrower.id)) {
+      toast({
+        title: "Borrowing Limit Reached",
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} has already borrowed 3 books and cannot borrow more.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const remainingSlots = getRemainingBorrowSlots(selectedBorrower.id);
+    if (bulkBorrowItems.length >= remainingSlots) {
+      toast({
+        title: "Borrowing Limit Exceeded",
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} can only borrow ${remainingSlots} more book(s).`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if book is already in the list
+    const isAlreadyAdded = bulkBorrowItems.some(
+      (item) =>
+        item.book.id === scannedBook.id &&
+        item.borrower.id === selectedBorrower.id
+    );
+
+    if (isAlreadyAdded) {
+      toast({
+        title: "Book Already Added",
+        description:
+          "This book is already in the bulk borrow list for this borrower.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const newItem: BulkBorrowItem = {
+      book: scannedBook,
+      bookCopy: selectedBookCopy,
+      borrower: selectedBorrower,
+      expectedReturnDate: new Date(
+        Date.now() + 14 * 24 * 60 * 60 * 1000
+      ).toISOString(),
+    };
+
+    setBulkBorrowItems([...bulkBorrowItems, newItem]);
+    toast({
+      title: "Book Added to Bulk Borrow",
+      description: `${scannedBook.title} added to bulk borrow list for ${selectedBorrower.firstName} ${selectedBorrower.lastName}`,
+    });
+
+    // Clear the current selection
+    setScannedBook(null);
+    setSelectedBookCopy(null);
+    setConditionAssessment("");
+  };
+
   // Handle QR scan for user
   const handleUserScan = (scanData: any) => {
     if (scanData.type === "LIBRARY_USER" && scanData.userId) {
@@ -422,6 +507,130 @@ export function BorrowBooks() {
         copy.book.author.toLowerCase().includes(bookSearch.toLowerCase()) ||
         copy.book.id.toLowerCase().includes(bookSearch.toLowerCase()))
   );
+
+  // Check if user can borrow more books
+  const canBorrowMore = (userId: string) => {
+    // Check current borrows by looking at active transactions
+    const currentBorrows = transactions.filter(
+      (transaction) => transaction.userId === userId && !transaction.returnDate
+    ).length;
+    return currentBorrows < 3;
+  };
+
+  // Check how many more books a user can borrow
+  const getRemainingBorrowSlots = (userId: string) => {
+    const currentBorrows = transactions.filter(
+      (transaction) => transaction.userId === userId && !transaction.returnDate
+    ).length;
+    return Math.max(0, 3 - currentBorrows);
+  };
+
+  // Remove book from bulk borrow list
+  const removeFromBulkBorrow = (index: number) => {
+    const removedItem = bulkBorrowItems[index];
+    setBulkBorrowItems(bulkBorrowItems.filter((_, i) => i !== index));
+    toast({
+      title: "Book Removed",
+      description: `${removedItem.book.title} removed from bulk borrow list`,
+    });
+  };
+
+  // Process bulk borrow
+  const processBulkBorrow = async () => {
+    if (bulkBorrowItems.length === 0) {
+      toast({
+        title: "No Books to Borrow",
+        description: "Please add books to the bulk borrow list first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setBulkBorrowProcessing(true);
+
+    try {
+      const results = [];
+      const errors = [];
+
+      for (const item of bulkBorrowItems) {
+        try {
+          // Check borrowing limit again before processing
+          if (!canBorrowMore(item.borrower.id)) {
+            errors.push(
+              `${item.book.title} - ${item.borrower.firstName} ${item.borrower.lastName} has reached borrowing limit`
+            );
+            continue;
+          }
+
+          const result = await createTransaction({
+            userId: item.borrower.id,
+            bookCopyId: item.bookCopy.id,
+            initialCondition: item.bookCopy.condition || "GOOD",
+          });
+
+          if (result.success) {
+            results.push(
+              `${item.book.title} - Successfully borrowed by ${item.borrower.firstName} ${item.borrower.lastName}`
+            );
+          } else {
+            errors.push(
+              `${item.book.title} - ${result.error?.message || "Unknown error"}`
+            );
+          }
+        } catch (error) {
+          errors.push(
+            `${item.book.title} - ${
+              error instanceof Error ? error.message : "Unknown error"
+            }`
+          );
+        }
+      }
+
+      // Show results
+      if (results.length > 0) {
+        toast({
+          title: "Bulk Borrow Results",
+          description: `Successfully borrowed ${results.length} book(s). ${
+            errors.length > 0 ? `${errors.length} failed.` : ""
+          }`,
+        });
+      }
+
+      if (errors.length > 0) {
+        toast({
+          title: "Some Books Failed to Borrow",
+          description: errors.join("\n"),
+          variant: "destructive",
+        });
+      }
+
+      // Clear bulk borrow list if all successful
+      if (errors.length === 0) {
+        setBulkBorrowItems([]);
+        setIsBulkBorrowMode(false);
+      }
+    } catch (error) {
+      toast({
+        title: "Bulk Borrow Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "An error occurred during bulk borrowing",
+        variant: "destructive",
+      });
+    } finally {
+      setBulkBorrowProcessing(false);
+    }
+  };
+
+  // Clear bulk borrow list
+  const clearBulkBorrow = () => {
+    setBulkBorrowItems([]);
+    toast({
+      title: "Bulk Borrow Cleared",
+      description: "All books have been removed from the bulk borrow list",
+    });
+  };
 
   if (usersLoading || copiesLoading) {
     return (
@@ -877,6 +1086,39 @@ export function BorrowBooks() {
                         </div>
                       </div>
                     )}
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-3 pt-4 border-t">
+                    <Button
+                      onClick={handleBorrow}
+                      disabled={isProcessing || !conditionAssessment}
+                      className="flex-1 bg-blue-600 hover:bg-blue-700"
+                    >
+                      {isProcessing ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          <BookOpen className="h-4 w-4 mr-2" />
+                          Borrow Book
+                        </>
+                      )}
+                    </Button>
+
+                    {isBulkBorrowMode && (
+                      <Button
+                        onClick={addToBulkBorrow}
+                        disabled={!conditionAssessment || !selectedBorrower}
+                        variant="outline"
+                        className="flex-1"
+                      >
+                        <BookOpen className="h-4 w-4 mr-2" />
+                        Add to Bulk Borrow
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -932,6 +1174,221 @@ export function BorrowBooks() {
                   >
                     {isProcessing ? "Processing..." : "Process Borrowing"}
                   </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* Right Column */}
+        <div className="space-y-6">
+          {/* Bulk Borrow Toggle */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5" />
+                Bulk Borrow Mode
+              </CardTitle>
+              <CardDescription>
+                Borrow multiple books at once while respecting borrowing limits
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-4">
+                <Button
+                  onClick={() => setIsBulkBorrowMode(!isBulkBorrowMode)}
+                  variant={isBulkBorrowMode ? "destructive" : "default"}
+                  className="flex items-center gap-2"
+                >
+                  {isBulkBorrowMode ? (
+                    <>
+                      <XCircle className="h-4 w-4" />
+                      Exit Bulk Mode
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen className="h-4 w-4" />
+                      Enable Bulk Borrow
+                    </>
+                  )}
+                </Button>
+
+                {isBulkBorrowMode && (
+                  <div className="text-sm text-gray-600">
+                    <span className="font-medium">Current Items:</span>{" "}
+                    {bulkBorrowItems.length}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Bulk Borrow List */}
+          {isBulkBorrowMode && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Bulk Borrow List
+                </CardTitle>
+                <CardDescription>
+                  Books to be borrowed in this session
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {bulkBorrowItems.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    <BookOpen className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+                    <p>No books added to bulk borrow list yet.</p>
+                    <p className="text-sm">
+                      Scan books or search manually to add them.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {bulkBorrowItems.map((item, index) => (
+                      <div
+                        key={`${item.book.id}-${item.borrower.id}`}
+                        className="p-4 border rounded-lg bg-gray-50"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="font-semibold text-gray-900 mb-1">
+                              {item.book.title}
+                            </div>
+                            <div className="text-sm text-gray-600 mb-2">
+                              <span className="font-medium">Author:</span>{" "}
+                              {item.book.author}
+                            </div>
+                            <div className="text-sm text-gray-600 mb-2">
+                              <span className="font-medium">Borrower:</span>{" "}
+                              {item.borrower.firstName} {item.borrower.lastName}
+                            </div>
+                            <div className="text-sm text-gray-600">
+                              <span className="font-medium">Due Date:</span>{" "}
+                              {new Date(
+                                item.expectedReturnDate || ""
+                              ).toLocaleDateString()}
+                            </div>
+                          </div>
+                          <Button
+                            onClick={() => removeFromBulkBorrow(index)}
+                            variant="outline"
+                            size="sm"
+                            className="ml-4"
+                          >
+                            <XCircle className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+
+                    <div className="flex gap-3 pt-4 border-t">
+                      <Button
+                        onClick={processBulkBorrow}
+                        disabled={bulkBorrowProcessing}
+                        className="flex-1 bg-green-600 hover:bg-green-700"
+                      >
+                        {bulkBorrowProcessing ? (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <BookOpen className="h-4 w-4 mr-2" />
+                            Process Bulk Borrow ({bulkBorrowItems.length} books)
+                          </>
+                        )}
+                      </Button>
+
+                      <Button
+                        onClick={clearBulkBorrow}
+                        variant="outline"
+                        disabled={bulkBorrowProcessing}
+                      >
+                        Clear All
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Selected Book Information */}
+          {selectedBookCopy && !isBulkBorrowMode && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  Selected Book Information
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setScannedBook(null);
+                      setSelectedBookCopy(null);
+                      setConditionAssessment("");
+                    }}
+                  >
+                    Clear Book
+                  </Button>
+                </CardTitle>
+                <CardDescription>
+                  Details of the book copy selected for borrowing
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="p-3 bg-blue-50 rounded-lg">
+                    <div className="font-medium">{scannedBook?.title}</div>
+                    <div className="text-sm text-gray-600">
+                      {scannedBook?.author}
+                    </div>
+                    <div className="text-sm text-gray-600">
+                      Copy #{selectedBookCopy?.copyNumber} • Condition:{" "}
+                      {conditionAssessment}
+                    </div>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="condition">
+                      Current Condition Assessment
+                    </Label>
+                    <Select
+                      value={conditionAssessment}
+                      onValueChange={(value) =>
+                        setConditionAssessment(value as BookType["condition"])
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Assess current condition" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="EXCELLENT">Excellent</SelectItem>
+                        <SelectItem value="GOOD">Good</SelectItem>
+                        <SelectItem value="FAIR">Fair</SelectItem>
+                        <SelectItem value="POOR">Poor</SelectItem>
+                        <SelectItem value="DAMAGED">Damaged</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {conditionAssessment &&
+                    conditionAssessment !== scannedBook?.condition && (
+                      <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <div className="flex items-center text-yellow-800">
+                          <AlertCircle className="w-4 h-4 mr-2" />
+                          <span className="text-sm font-medium">
+                            Condition Changed
+                          </span>
+                        </div>
+                        <div className="text-sm text-yellow-700 mt-1">
+                          Condition changed from {scannedBook?.condition} to{" "}
+                          {conditionAssessment}
+                        </div>
+                      </div>
+                    )}
                 </div>
               </CardContent>
             </Card>

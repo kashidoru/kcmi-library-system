@@ -131,6 +131,11 @@ export function ReturnBooks() {
   const [fineAmount, setFineAmount] = useState(0);
   const [daysOverdue, setDaysOverdue] = useState(0);
 
+  // Error dialog states
+  const [showErrorDialog, setShowErrorDialog] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [errorTitle, setErrorTitle] = useState("");
+
   // Use hooks for real data
   const {
     transactions: borrowTransactions,
@@ -280,50 +285,67 @@ export function ReturnBooks() {
 
   // Handle QR scan for book return
   const handleBookScan = (scanData: any) => {
-    if (scanData.type === "LIBRARY_BOOK_COPY" && scanData.bookCopyId) {
-      const foundBorrow = activeBorrows.find(
-        (borrow) => borrow.bookCopyId === scanData.bookCopyId
-      );
+    try {
+      if (scanData.type === "LIBRARY_BOOK_COPY" && scanData.bookCopyId) {
+        const foundBorrow = activeBorrows.find(
+          (borrow) => borrow.bookCopyId === scanData.bookCopyId
+        );
 
-      if (foundBorrow) {
-        setSelectedReturn(foundBorrow);
-        setBookCondition(foundBorrow.initialCondition);
+        if (foundBorrow) {
+          setSelectedReturn(foundBorrow);
+          setBookCondition(foundBorrow.initialCondition);
 
-        // Check if book is overdue - if so, disable renewal but allow return
-        const status = getBorrowStatus(foundBorrow);
-        if (status.isOverdue) {
-          setActionType("return");
-          setCanRenew(false);
-          setRenewalReason(
-            `Book is ${
-              status.daysOverdue
-            } days overdue with ₱${status.fineAmount.toFixed(
-              2
-            )} fine. Overdue books cannot be renewed.`
-          );
-        } else {
-          // Check renewal eligibility for non-overdue books
-          checkRenewalEligibility(foundBorrow).then((result) => {
-            setCanRenew(result.canRenew);
-            if (!result.canRenew) {
-              setRenewalReason(result.reason);
-            } else {
-              setRenewalReason("");
-            }
+          // Check if book is overdue - if so, disable renewal but allow return
+          const status = getBorrowStatus(foundBorrow);
+          if (status.isOverdue) {
+            setActionType("return");
+            setCanRenew(false);
+            setRenewalReason(
+              `Book is ${
+                status.daysOverdue
+              } days overdue with ₱${status.fineAmount.toFixed(
+                2
+              )} fine. Overdue books cannot be renewed.`
+            );
+          } else {
+            // Check renewal eligibility for non-overdue books
+            checkRenewalEligibility(foundBorrow).then((result) => {
+              setCanRenew(result.canRenew);
+              if (!result.canRenew) {
+                setRenewalReason(result.reason);
+              } else {
+                setRenewalReason("");
+              }
+            });
+          }
+
+          toast({
+            title: "Book Found",
+            description: `Found borrowed book: ${foundBorrow.book.title}`,
           });
+        } else {
+          // Show error dialog for book not borrowed
+          setErrorTitle("Book Not Borrowed");
+          setErrorMessage(
+            "This book is not currently borrowed. Please scan a book that has been borrowed by a user."
+          );
+          setShowErrorDialog(true);
         }
-
-        toast({
-          title: "Book Found",
-          description: `Found borrowed book: ${foundBorrow.book.title}`,
-        });
       } else {
-        toast({
-          title: "Book Not Found",
-          description: "This book is not currently borrowed.",
-          variant: "destructive",
-        });
+        // Show error dialog for invalid QR code type
+        setErrorTitle("Invalid QR Code");
+        setErrorMessage(
+          "This QR code is not a valid book copy. Please scan a book copy QR code."
+        );
+        setShowErrorDialog(true);
       }
+    } catch (error) {
+      console.error("Error parsing QR data:", error);
+      setErrorTitle("Invalid QR Code");
+      setErrorMessage(
+        "The scanned QR code is not valid. Please scan a valid book copy QR code."
+      );
+      setShowErrorDialog(true);
     }
   };
 
@@ -551,22 +573,22 @@ export function ReturnBooks() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 p-6 max-w-7xl mx-auto">
       {/* Header Section */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
             Return & Renew Books
           </h1>
-          <p className="text-muted-foreground">
+          <p className="text-gray-600 mt-2">
             Process book returns and renewals with fine calculations and overdue
             tracking
           </p>
         </div>
       </div>
 
-      {/* Main Content Grid - Similar to Borrow Books */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 w-full">
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         {/* Left Column */}
         <div className="space-y-6">
           {/* QR Code Scanner */}
@@ -583,16 +605,16 @@ export function ReturnBooks() {
                 <>
                   <Button
                     onClick={() => setIsCameraActive(true)}
-                    className="w-full flex items-center gap-2"
+                    className="w-full flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
                   >
                     <Camera className="h-4 w-4" />
                     Start Camera Scanner
                   </Button>
-                  <div className="text-center text-muted-foreground">
-                    <div className="mx-auto w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center mb-2">
-                      <Camera className="h-8 w-8 text-gray-400" />
+                  <div className="text-center text-gray-600">
+                    <div className="mx-auto w-20 h-20 bg-gray-100 rounded-xl flex items-center justify-center mb-3 border-2 border-dashed border-gray-300">
+                      <Camera className="h-10 w-10 text-gray-400" />
                     </div>
-                    <p>
+                    <p className="text-sm">
                       Click 'Start Camera Scanner' to scan book and user QR
                       codes
                     </p>
@@ -601,9 +623,9 @@ export function ReturnBooks() {
               ) : (
                 <>
                   <div className="space-y-4">
-                    <div className="w-full h-64 bg-gray-100 rounded-lg flex items-center justify-center">
+                    <div className="w-full h-80 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden">
                       <div id="qr-reader" className="w-full h-full"></div>
-                      <QRScanner onScan={handleBookScan} />
+                      <QRScanner onScan={handleBookScan} isActive={true} />
                     </div>
                     <Button
                       onClick={() => setIsCameraActive(false)}
@@ -648,26 +670,30 @@ export function ReturnBooks() {
         <div className="space-y-6">
           {/* Selected Book Information */}
           {selectedReturn ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <BookOpen className="h-5 w-5" />
+            <Card className="border-2 border-gray-200 shadow-lg">
+              <CardHeader className="bg-gray-50">
+                <CardTitle className="flex items-center gap-2 text-gray-900">
+                  <BookOpen className="h-5 w-5 text-blue-600" />
                   Selected Book
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-gray-600">
                   Book information for return or renewal
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="p-4 bg-blue-50 rounded-lg">
-                  <div className="font-medium text-blue-900 mb-2">
+              <CardContent className="space-y-4 p-6">
+                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
+                  <div className="font-semibold text-blue-900 mb-2 text-lg">
                     {selectedReturn.book.title}
                   </div>
-                  <div className="text-sm text-blue-700">
+                  <div className="text-sm text-blue-700 mb-2">
+                    <span className="font-medium">Author:</span>{" "}
                     {selectedReturn.book.author}
                   </div>
                   <div className="text-sm text-blue-700">
-                    Copy #{selectedReturn.bookcopy.copyNumber} • Borrower:{" "}
+                    <span className="font-medium">
+                      Copy #{selectedReturn.bookcopy.copyNumber}
+                    </span>{" "}
+                    • <span className="font-medium">Borrower:</span>{" "}
                     {selectedReturn.user.firstName}{" "}
                     {selectedReturn.user.lastName}
                   </div>
@@ -853,23 +879,25 @@ export function ReturnBooks() {
               </CardContent>
             </Card>
           ) : (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <BookOpen className="h-5 w-5" />
+            <Card className="border-2 border-gray-200 shadow-lg">
+              <CardHeader className="bg-gray-50">
+                <CardTitle className="flex items-center gap-2 text-gray-900">
+                  <BookOpen className="h-5 w-5 text-blue-600" />
                   Selected Book
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-gray-600">
                   Book information from QR scan or search
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="text-center text-muted-foreground">
-                  <div className="mx-auto w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center mb-2">
-                    <BookOpen className="h-8 w-8 text-gray-400" />
+              <CardContent className="p-8">
+                <div className="text-center text-gray-600">
+                  <div className="mx-auto w-24 h-24 bg-gray-100 rounded-xl flex items-center justify-center mb-4 border-2 border-dashed border-gray-300">
+                    <BookOpen className="h-12 w-12 text-gray-400" />
                   </div>
-                  <p>No book selected yet</p>
-                  <p className="text-sm">
+                  <p className="text-lg font-medium mb-2">
+                    No book selected yet
+                  </p>
+                  <p className="text-sm text-gray-500">
                     Scan a book QR code or search to see details
                   </p>
                 </div>
@@ -1427,6 +1455,26 @@ export function ReturnBooks() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Error Dialog */}
+      <AlertDialog open={showErrorDialog} onOpenChange={setShowErrorDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <XCircle className="h-5 w-5 text-red-500" />
+              {errorTitle}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-700">
+              {errorMessage}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setShowErrorDialog(false)}>
+              OK
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

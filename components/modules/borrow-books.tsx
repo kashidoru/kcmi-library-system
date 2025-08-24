@@ -562,18 +562,26 @@ export function BorrowBooks() {
   };
 
   // Toggle book selection
-  const toggleBookSelection = (bookId: string) => {
+  const toggleBookSelection = (bookCopyId: string) => {
+    console.log("Toggling selection for book copy:", bookCopyId);
     const newSelected = new Set(selectedBooks);
-    if (newSelected.has(bookId)) {
-      newSelected.delete(bookId);
+    if (newSelected.has(bookCopyId)) {
+      newSelected.delete(bookCopyId);
+      console.log("Removed from selection");
     } else {
-      newSelected.add(bookId);
+      newSelected.add(bookCopyId);
+      console.log("Added to selection");
     }
+    console.log("Current selection:", Array.from(newSelected));
     setSelectedBooks(newSelected);
   };
 
   // Add selected books to borrow list
   const addSelectedBooksToBorrowList = () => {
+    console.log("Adding selected books to borrow list");
+    console.log("Selected books:", Array.from(selectedBooks));
+    console.log("Selected borrower:", selectedBorrower);
+    
     if (selectedBooks.size === 0) {
       toast({
         title: "No Books Selected",
@@ -598,6 +606,8 @@ export function BorrowBooks() {
         transaction.userId === selectedBorrower.id && !transaction.returnDate
     ).length;
 
+    console.log("Current borrows:", currentBorrows);
+
     if (currentBorrows >= 3) {
       toast({
         title: "Borrowing Limit Reached",
@@ -619,8 +629,11 @@ export function BorrowBooks() {
 
     // Add selected books to borrow list
     const newItems: BulkBorrowItem[] = [];
-    selectedBooks.forEach((bookId) => {
-      const copy = allCopies.find((c) => c.id === bookId);
+    selectedBooks.forEach((bookCopyId) => {
+      console.log("Processing book copy ID:", bookCopyId);
+      const copy = allCopies.find((c) => c.id === bookCopyId);
+      console.log("Found copy:", copy);
+      
       if (copy && copy.status === "AVAILABLE") {
         const bookData: BookType = {
           id: copy.book.id,
@@ -643,8 +656,21 @@ export function BorrowBooks() {
         };
 
         newItems.push(newItem);
+        console.log("Added new item:", newItem);
       }
     });
+
+    console.log("Total new items:", newItems.length);
+    console.log("Current bulk borrow items:", bulkBorrowItems.length);
+
+    if (newItems.length === 0) {
+      toast({
+        title: "No Valid Books",
+        description: "None of the selected books are available for borrowing.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     setBulkBorrowItems([...bulkBorrowItems, ...newItems]);
     setSelectedBooks(new Set());

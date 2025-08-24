@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { BookConditionService } from '../../../../../../../../lib/services/book-condition-service'
 
 export async function POST(
   request: Request,
@@ -63,10 +64,22 @@ export async function POST(
     await prisma.bookcopy.update({
       where: { id: borrowTransaction.bookcopy.id },
       data: { 
-        status: 'AVAILABLE',
-        condition: condition || borrowTransaction.bookcopy.condition
+        status: 'AVAILABLE'
       }
     })
+
+    // Update book copy condition and record in history using the condition service
+    const newCondition = condition || borrowTransaction.bookcopy.condition
+    const conditionUpdated = await BookConditionService.updateConditionOnReturn({
+      bookCopyId: borrowTransaction.bookcopy.id,
+      returnCondition: newCondition,
+      librarianId: userId, // In production, this should be the actual librarian ID
+      notes: notes || 'Condition assessed during return'
+    })
+
+    if (!conditionUpdated) {
+      console.warn('Mobile Return API: Failed to update book condition history')
+    }
 
     // Create fine if overdue
     let fineAmount = 0

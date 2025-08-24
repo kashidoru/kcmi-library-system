@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { BookCondition } from '@prisma/client'
+import { book_condition } from '@prisma/client'
+import { BookConditionService } from '../../../../../lib/services/book-condition-service'
 
 // Define condition hierarchy for validation
-const CONDITION_HIERARCHY = {
+const CONDITION_HIERARCHY: Record<book_condition, number> = {
   'EXCELLENT': 5,
   'GOOD': 4,
   'FAIR': 3,
@@ -12,7 +13,7 @@ const CONDITION_HIERARCHY = {
 }
 
 // Function to validate condition change
-function isValidConditionChange(currentCondition: BookCondition, newCondition: BookCondition): boolean {
+function isValidConditionChange(currentCondition: book_condition, newCondition: book_condition): boolean {
   const currentLevel = CONDITION_HIERARCHY[currentCondition]
   const newLevel = CONDITION_HIERARCHY[newCondition]
   
@@ -55,9 +56,9 @@ export async function PATCH(
     const book = await prisma.book.findUnique({
       where: { id: params.id },
       include: { 
-        copies: {
+        bookcopy: {
           include: {
-            conditionHistory: {
+            conditionchange: {
               orderBy: {
                 date: 'desc'
               }
@@ -75,7 +76,7 @@ export async function PATCH(
     }
 
     // Validate the condition change
-    if (!isValidConditionChange(book.condition as BookCondition, data.newCondition.toUpperCase() as BookCondition)) {
+    if (!isValidConditionChange(book.condition as book_condition, data.newCondition.toUpperCase() as book_condition)) {
       return NextResponse.json(
         { error: `Invalid condition change: ${book.condition} cannot be changed to ${data.newCondition}. Please check the condition hierarchy rules.` },
         { status: 400 }
@@ -86,12 +87,12 @@ export async function PATCH(
     const updatedBook = await prisma.book.update({
       where: { id: params.id },
       data: {
-        condition: data.newCondition.toUpperCase() as BookCondition,
+        condition: data.newCondition.toUpperCase() as book_condition,
       },
       include: { 
-        copies: {
+        bookcopy: {
           include: {
-            conditionHistory: {
+            conditionchange: {
               orderBy: {
                 date: 'desc'
               }
@@ -101,39 +102,32 @@ export async function PATCH(
       }
     })
 
-    // Create condition change history for each copy
-    const conditionChanges = book.copies.map(copy => ({
-      bookCopyId: copy.id,
-      date: new Date(),
-      previousCondition: copy.condition,
-      newCondition: data.newCondition.toUpperCase() as BookCondition,
-      reason: data.reason,
-      librarianId: 'LIB001', // This should come from the authenticated user
-    }))
-
-    // Update all copies with the new condition
-    await prisma.bookCopy.updateMany({
-      where: { bookId: params.id },
-      data: {
-        condition: data.newCondition.toUpperCase() as BookCondition,
-        lastUpdated: new Date(),
-      },
-    })
-
-    // Create condition change records
-    if (conditionChanges.length > 0) {
-      await prisma.conditionChange.createMany({
-        data: conditionChanges,
+    // Update condition for each copy using the condition service
+    const updatePromises = book.bookcopy.map(copy => 
+      BookConditionService.manualConditionUpdate({
+        bookCopyId: copy.id,
+        newCondition: data.newCondition.toUpperCase() as book_condition,
+        reason: data.reason,
+        librarianId: 'LIB001', // This should come from the authenticated user
+        notes: 'Manual condition update via book management'
       })
+    )
+
+    // Wait for all condition updates to complete
+    const updateResults = await Promise.all(updatePromises)
+    const successCount = updateResults.filter(result => result).length
+
+    if (successCount !== book.bookcopy.length) {
+      console.warn(`Book Condition API: Only ${successCount}/${book.bookcopy.length} copies were updated successfully`)
     }
 
     // Fetch the updated book with fresh condition history
     const finalBook = await prisma.book.findUnique({
       where: { id: params.id },
       include: { 
-        copies: {
+        bookcopy: {
           include: {
-            conditionHistory: {
+            conditionchange: {
               orderBy: {
                 date: 'desc'
               }
@@ -145,13 +139,13 @@ export async function PATCH(
 
     // Transform to include condition history at book level
     if (finalBook) {
-      const allConditionChanges = finalBook.copies.flatMap(copy => 
-        copy.conditionHistory.map(change => ({
+      const allConditionChanges = finalBook.bookcopy.flatMap((copy: any) => 
+        copy.conditionchange.map((change: any) => ({
           ...change,
           bookCopyId: copy.id,
           copyNumber: copy.copyNumber
         }))
-      ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      ).sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
       const bookWithConditionHistory = {
         ...finalBook,

@@ -17,11 +17,11 @@ export default function LandingPage() {
       <div className="absolute inset-0 bg-black bg-opacity-50"></div>
       <div className="relative z-10">
         {/* Header */}
-        <header className="bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 shadow-2xl border-b-4 border-yellow-400">
+        <header className="bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 shadow-2xl border-b-4 border-white">
           <div className="container mx-auto px-6 py-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-6">
-                <div className="relative h-20 w-20 rounded-full overflow-hidden bg-white shadow-xl border-4 border-yellow-400 transform hover:scale-105 transition-transform duration-300">
+                <div className="relative h-20 w-20 rounded-full overflow-hidden bg-white shadow-xl border-4 border-white transform hover:scale-105 transition-transform duration-300">
                   <Image
                     src="/images/logo.png"
                     alt="KCMI Library Logo"
@@ -34,14 +34,14 @@ export default function LandingPage() {
                   <h1 className="text-3xl font-bold mb-1 drop-shadow-lg">
                     KCMI Library
                   </h1>
-                  <p className="text-yellow-300 font-medium">
+                  <p className="text-gray-300 font-medium">
                     King's College of Marbel Inc.
                   </p>
-                  <p className="text-blue-200 text-sm">Founded 1959</p>
+                  <p className="text-gray-400 text-sm">Founded 1959</p>
                 </div>
               </div>
               <Link href="/login">
-                <Button className="hidden md:flex bg-yellow-400 hover:bg-yellow-300 text-blue-900 border-0 font-bold px-8 py-3 shadow-lg transform hover:scale-105 transition-all duration-300">
+                <Button className="hidden md:flex bg-white hover:bg-gray-100 text-gray-900 border-0 font-bold px-8 py-3 shadow-lg transform hover:scale-105 transition-all duration-300">
                   <Shield className="h-5 w-5 mr-3" />
                   Librarian Login
                 </Button>
@@ -71,7 +71,7 @@ export default function LandingPage() {
             <div className="flex justify-center mb-8">
               <Button
                 size="lg"
-                className="bg-green-600 hover:bg-green-700 text-white px-10 py-4 text-xl font-bold shadow-lg transform hover:scale-105 transition-all duration-200"
+                className="bg-white hover:bg-gray-100 text-gray-900 px-10 py-4 text-xl font-bold shadow-lg transform hover:scale-105 transition-all duration-200 border-2 border-gray-300"
                 onClick={() => window.open("/api/download/android", "_blank")}
               >
                 <Download className="h-6 w-6 mr-3" />
@@ -82,46 +82,27 @@ export default function LandingPage() {
         </section>
 
         {/* Footer */}
-        <footer className="bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 shadow-2xl border-t-4 border-yellow-400 mt-16">
+        <footer className="bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 shadow-2xl border-t-4 border-white mt-16">
           <div className="container mx-auto px-6 py-8">
             <div className="text-center">
               <div className="flex items-center justify-center space-x-4 mb-4">
                 <div className="relative h-12 w-12 rounded-full bg-white p-2 shadow-lg">
-                  <Library className="h-8 w-8 text-blue-900" />
+                  <Library className="h-8 w-8 text-gray-900" />
                 </div>
                 <h3 className="text-2xl font-bold text-white drop-shadow-lg">
                   KCMI Library
                 </h3>
               </div>
-              <div className="grid md:grid-cols-3 gap-6 mb-6">
+              <div className="mb-6">
                 <div className="text-center">
-                  <h4 className="text-yellow-300 font-semibold mb-2">
-                    Contact
-                  </h4>
-                  <p className="text-blue-200 text-sm">(083) 228-1922</p>
-                  <p className="text-blue-200 text-sm">kingsmarbel@yahoo.com</p>
-                </div>
-                <div className="text-center">
-                  <h4 className="text-yellow-300 font-semibold mb-2">
-                    Location
-                  </h4>
-                  <p className="text-blue-200 text-sm">
-                    Marbel, South Cotabato
-                  </p>
-                  <p className="text-blue-200 text-sm">Philippines</p>
-                </div>
-                <div className="text-center">
-                  <h4 className="text-yellow-300 font-semibold mb-2">
-                    Established
-                  </h4>
-                  <p className="text-blue-200 text-sm">
+                  <h4 className="text-white font-semibold mb-2">
                     King's College of Marbel Inc.
-                  </p>
-                  <p className="text-blue-200 text-sm">Founded 1959</p>
+                  </h4>
+                  <p className="text-gray-300 text-sm">Founded 1959</p>
                 </div>
               </div>
-              <div className="border-t border-yellow-400 pt-4">
-                <p className="text-blue-200 text-sm">
+              <div className="border-t border-white pt-4">
+                <p className="text-gray-300 text-sm">
                   &copy; 2024 KCMI Library. All rights reserved.
                 </p>
               </div>

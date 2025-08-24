@@ -133,7 +133,6 @@ export function BorrowBooks() {
 
   // Bulk borrowing state
   const [bulkBorrowItems, setBulkBorrowItems] = useState<BulkBorrowItem[]>([]);
-  const [isBulkBorrowMode, setIsBulkBorrowMode] = useState(false);
   const [bulkBorrowProcessing, setBulkBorrowProcessing] = useState(false);
 
   // Use hooks for real data
@@ -714,7 +713,6 @@ export function BorrowBooks() {
       // Clear bulk borrow list if all successful
       if (errors.length === 0) {
         setBulkBorrowItems([]);
-        setIsBulkBorrowMode(false);
 
         // Refresh transactions to show updated borrowing status
         await refreshBorrows();
@@ -1217,17 +1215,15 @@ export function BorrowBooks() {
                       )}
                     </Button>
 
-                    {isBulkBorrowMode && (
-                      <Button
-                        onClick={addToBulkBorrow}
-                        disabled={!conditionAssessment || !selectedBorrower}
-                        variant="outline"
-                        className="flex-1"
-                      >
-                        <BookOpen className="h-4 w-4 mr-2" />
-                        Add to Bulk Borrow
-                      </Button>
-                    )}
+                    <Button
+                      onClick={addToBulkBorrow}
+                      disabled={!conditionAssessment || !selectedBorrower}
+                      variant="outline"
+                      className="flex-1"
+                    >
+                      <BookOpen className="h-4 w-4 mr-2" />
+                      Add to Borrow List
+                    </Button>
                   </div>
                 </div>
               </CardContent>
@@ -1297,49 +1293,27 @@ export function BorrowBooks() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <BookOpen className="h-5 w-5" />
-                Bulk Borrow Mode
+                Multiple Book Borrowing
               </CardTitle>
               <CardDescription>
                 Borrow multiple books at once while respecting borrowing limits
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center gap-4">
-                <Button
-                  onClick={() => setIsBulkBorrowMode(!isBulkBorrowMode)}
-                  variant={isBulkBorrowMode ? "destructive" : "default"}
-                  className="flex items-center gap-2"
-                >
-                  {isBulkBorrowMode ? (
-                    <>
-                      <XCircle className="h-4 w-4" />
-                      Exit Bulk Mode
-                    </>
-                  ) : (
-                    <>
-                      <BookOpen className="h-4 w-4" />
-                      Enable Bulk Borrow
-                    </>
-                  )}
-                </Button>
-
-                {isBulkBorrowMode && (
-                  <div className="text-sm text-gray-600">
-                    <span className="font-medium">Current Items:</span>{" "}
-                    {bulkBorrowItems.length}
-                  </div>
-                )}
+              <div className="text-sm text-gray-600">
+                <span className="font-medium">Current Items:</span>{" "}
+                {bulkBorrowItems.length}
               </div>
             </CardContent>
           </Card>
 
           {/* Bulk Borrow List */}
-          {isBulkBorrowMode && (
+          {bulkBorrowItems.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <BookOpen className="h-5 w-5" />
-                  Bulk Borrow List
+                  Borrow List ({bulkBorrowItems.length} books)
                 </CardTitle>
                 <CardDescription>
                   Books to be borrowed in this session
@@ -1427,7 +1401,7 @@ export function BorrowBooks() {
           )}
 
           {/* Selected Book Information */}
-          {selectedBookCopy && !isBulkBorrowMode && (
+          {selectedBookCopy && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">

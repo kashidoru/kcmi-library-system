@@ -133,7 +133,6 @@ export function ReturnBooks() {
 
   // Bulk return state
   const [bulkReturnItems, setBulkReturnItems] = useState<ActiveBorrow[]>([]);
-  const [isBulkReturnMode, setIsBulkReturnMode] = useState(false);
   const [bulkReturnProcessing, setBulkReturnProcessing] = useState(false);
   const [bulkReturnConditions, setBulkReturnConditions] = useState<
     Record<string, string>
@@ -682,7 +681,6 @@ export function ReturnBooks() {
       if (errors.length === 0) {
         setBulkReturnItems([]);
         setBulkReturnConditions({});
-        setIsBulkReturnMode(false);
 
         // Refresh data
         await refreshBorrows();
@@ -755,47 +753,6 @@ export function ReturnBooks() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         {/* Left Column */}
         <div className="space-y-6">
-          {/* Bulk Return Toggle */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BookOpen className="h-5 w-5" />
-                Bulk Return Mode
-              </CardTitle>
-              <CardDescription>
-                Return multiple books at once with combined fine calculations
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-4">
-                <Button
-                  onClick={() => setIsBulkReturnMode(!isBulkReturnMode)}
-                  variant={isBulkReturnMode ? "destructive" : "default"}
-                  className="flex items-center gap-2"
-                >
-                  {isBulkReturnMode ? (
-                    <>
-                      <XCircle className="h-4 w-4" />
-                      Exit Bulk Mode
-                    </>
-                  ) : (
-                    <>
-                      <BookOpen className="h-4 w-4" />
-                      Enable Bulk Return
-                    </>
-                  )}
-                </Button>
-
-                {isBulkReturnMode && (
-                  <div className="text-sm text-gray-600">
-                    <span className="font-medium">Current Items:</span>{" "}
-                    {bulkReturnItems.length}
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
           {/* QR Code Scanner */}
           <Card>
             <CardHeader>
@@ -806,67 +763,34 @@ export function ReturnBooks() {
               <CardDescription>Scan book or borrower QR codes</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {!isCameraActive ? (
-                <>
-                  <Button
-                    onClick={() => setIsCameraActive(true)}
-                    className="w-full flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
-                  >
-                    <Camera className="h-4 w-4" />
-                    Start Camera Scanner
-                  </Button>
-                  <div className="text-center text-gray-600">
-                    <div className="mx-auto w-20 h-20 bg-gray-100 rounded-xl flex items-center justify-center mb-3 border-2 border-dashed border-gray-300">
-                      <Camera className="h-10 w-10 text-gray-400" />
-                    </div>
-                    <p className="text-sm">
-                      Click 'Start Camera Scanner' to scan book and user QR
-                      codes
-                    </p>
+              <div className="w-full h-80 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
+                <QRScanner
+                  onScan={handleBookScan}
+                  isActive={true}
+                  onError={(error) => {
+                    toast({
+                      title: "QR Scan Error",
+                      description: error,
+                      variant: "destructive",
+                    });
+                  }}
+                  className="w-full h-full"
+                />
+                {/* Scanning overlay */}
+                <div className="absolute inset-0 pointer-events-none">
+                  <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 border-2 border-white rounded-lg">
+                    <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-blue-500 rounded-tl-lg"></div>
+                    <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-blue-500 rounded-tr-lg"></div>
+                    <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-blue-500 rounded-bl-lg"></div>
+                    <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-blue-500 rounded-br-lg"></div>
                   </div>
-                </>
-              ) : (
-                <>
-                  <div className="space-y-4">
-                    <div className="w-full h-80 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
-                      <QRScanner
-                        onScan={handleBookScan}
-                        isActive={isCameraActive}
-                        onError={(error) => {
-                          toast({
-                            title: "QR Scan Error",
-                            description: error,
-                            variant: "destructive",
-                          });
-                        }}
-                        className="w-full h-full"
-                      />
-                      {/* Scanning overlay */}
-                      <div className="absolute inset-0 pointer-events-none">
-                        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 border-2 border-white rounded-lg">
-                          <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-blue-500 rounded-tl-lg"></div>
-                          <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-blue-500 rounded-tr-lg"></div>
-                          <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-blue-500 rounded-bl-lg"></div>
-                          <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-blue-500 rounded-br-lg"></div>
-                        </div>
-                      </div>
-                    </div>
-                    <Button
-                      onClick={() => setIsCameraActive(false)}
-                      variant="destructive"
-                      className="w-full flex items-center gap-2"
-                    >
-                      <CameraOff className="h-4 w-4" />
-                      Stop Camera Scanner
-                    </Button>
-                    <div className="text-center text-gray-600">
-                      <p className="text-sm">
-                        Point your camera at a book or user QR code to scan
-                      </p>
-                    </div>
-                  </div>
-                </>
-              )}
+                </div>
+              </div>
+              <div className="text-center text-gray-600">
+                <p className="text-sm">
+                  Point your camera at a book or user QR code to scan
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -1137,12 +1061,12 @@ export function ReturnBooks() {
       </div>
 
       {/* Bulk Return List */}
-      {isBulkReturnMode && (
+      {bulkReturnItems.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookOpen className="h-5 w-5" />
-              Bulk Return List
+              Return List ({bulkReturnItems.length} books)
             </CardTitle>
             <CardDescription>
               Books to be returned in this session
@@ -1380,20 +1304,18 @@ export function ReturnBooks() {
                               <ArrowRight className="h-4 w-4" />
                               Process
                             </Button>
-                            {isBulkReturnMode && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => addToBulkReturn(borrow)}
-                                disabled={bulkReturnItems.some(
-                                  (item) => item.id === borrow.id
-                                )}
-                                className="flex items-center gap-2"
-                              >
-                                <BookOpen className="h-4 w-4" />
-                                Add to Bulk
-                              </Button>
-                            )}
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => addToBulkReturn(borrow)}
+                              disabled={bulkReturnItems.some(
+                                (item) => item.id === borrow.id
+                              )}
+                              className="flex items-center gap-2"
+                            >
+                              <BookOpen className="h-4 w-4" />
+                              Add to Return List
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>

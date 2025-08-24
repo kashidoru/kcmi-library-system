@@ -258,6 +258,46 @@ debugCloudinaryConfig();
 
 ---
 
+## 🚀 **Vercel Deployment Setup**
+
+### **For Production Deployment (Vercel)**
+
+You need to add **both** environment variables in your Vercel dashboard:
+
+#### **Option 1: Keep Your Current Setup (Recommended)**
+Keep your existing `CLOUDINARY_URL` and add the cloud name as a public variable:
+
+1. **Go to your Vercel project dashboard**
+2. **Navigate to Settings → Environment Variables**
+3. **Add these variables:**
+
+```bash
+# Keep your existing variable
+CLOUDINARY_URL=cloudinary://826176156772362:5abRmJbDD0ZiQPg8Yf6iauFARqs@dabtmqfym
+
+# Add this new public variable (required for client-side)
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=dabtmqfym
+```
+
+#### **Option 2: Use Individual Variables**
+```bash
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=dabtmqfym
+CLOUDINARY_API_KEY=826176156772362
+CLOUDINARY_API_SECRET=5abRmJbDD0ZiQPg8Yf6iauFARqs
+```
+
+### **Why This is Needed**
+- `CLOUDINARY_URL` is **server-side only** (not available in browser)
+- `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` is **client-side accessible**
+- The system needs the cloud name on both server and client
+
+### **After Adding Variables**
+1. **Redeploy your Vercel project**
+2. **Test the deployed version**
+3. **Photos should now display correctly**
+
+---
+
 ## 🎯 **Next Steps**
 
 ### **1. Test Your Setup**

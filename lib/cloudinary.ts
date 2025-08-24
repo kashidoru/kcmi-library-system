@@ -11,13 +11,37 @@ export interface CloudinaryConfig {
 export class CloudinaryService {
   private static instance: CloudinaryService;
   private config: CloudinaryConfig;
+  private configPromise: Promise<CloudinaryConfig> | null = null;
 
   private constructor() {
-    this.config = this.parseCloudinaryConfig();
+    this.config = { cloudName: 'demo' }; // Default fallback
+    this.initializeConfig();
   }
 
-  private parseCloudinaryConfig(): CloudinaryConfig {
-    // Try to parse CLOUDINARY_URL first
+  private async initializeConfig() {
+    try {
+      this.config = await this.parseCloudinaryConfig();
+    } catch (error) {
+      console.warn('Failed to initialize Cloudinary config:', error);
+      this.config = { cloudName: 'demo' };
+    }
+  }
+
+  private async parseCloudinaryConfig(): Promise<CloudinaryConfig> {
+    // For client-side, we need to use NEXT_PUBLIC_ variables
+    // For server-side, we can use CLOUDINARY_URL
+    
+    // First, try client-side public variables
+    const publicCloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+    if (publicCloudName) {
+      return {
+        cloudName: publicCloudName,
+        apiKey: process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY,
+        apiSecret: process.env.NEXT_PUBLIC_CLOUDINARY_API_SECRET,
+      };
+    }
+
+    // Try to parse CLOUDINARY_URL (server-side only)
     const cloudinaryUrl = process.env.CLOUDINARY_URL;
     if (cloudinaryUrl) {
       try {
@@ -39,11 +63,34 @@ export class CloudinaryService {
     }
 
     // Fallback to individual environment variables
-    return {
-      cloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'demo',
+    const fallbackConfig = {
+      cloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 
+                 process.env.CLOUDINARY_CLOUD_NAME || 
+                 'demo',
       apiKey: process.env.CLOUDINARY_API_KEY,
       apiSecret: process.env.CLOUDINARY_API_SECRET,
     };
+
+    // If we're on client-side and don't have a cloud name, fetch from API
+    if (typeof window !== 'undefined' && fallbackConfig.cloudName === 'demo') {
+      try {
+        const response = await fetch('/api/cloudinary/config');
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success && data.data.cloudName !== 'demo') {
+            return {
+              cloudName: data.data.cloudName,
+              apiKey: undefined, // Not needed on client-side
+              apiSecret: undefined // Not needed on client-side
+            };
+          }
+        }
+      } catch (error) {
+        console.warn('Failed to fetch Cloudinary config from API:', error);
+      }
+    }
+
+    return fallbackConfig;
   }
 
   public static getInstance(): CloudinaryService {
@@ -72,6 +119,17 @@ export class CloudinaryService {
    */
   public getApiSecret(): string | undefined {
     return this.config.apiSecret;
+  }
+
+  /**
+   * Ensure configuration is loaded (for async operations)
+   */
+  public async ensureConfig(): Promise<void> {
+    if (this.config.cloudName === 'demo' && !this.configPromise) {
+      this.configPromise = this.parseCloudinaryConfig();
+      this.config = await this.configPromise;
+      this.configPromise = null;
+    }
   }
 
   /**
@@ -251,7 +309,9 @@ export class CloudinaryService {
       cloudName: this.config.cloudName,
       hasApiKey: !!this.config.apiKey,
       hasApiSecret: !!this.config.apiSecret,
-      source: process.env.CLOUDINARY_URL ? 'CLOUDINARY_URL' : 'individual variables'
+      source: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ? 'NEXT_PUBLIC variables' : 
+              process.env.CLOUDINARY_URL ? 'CLOUDINARY_URL' : 'individual variables',
+      environment: typeof window !== 'undefined' ? 'client' : 'server'
     });
   }
 }

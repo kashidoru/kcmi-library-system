@@ -182,6 +182,14 @@ export function UserManagement({ type }: UserManagementProps) {
   >(null);
   const [confirmUser, setConfirmUser] = useState<User | null>(null);
 
+  // Add state for user borrowing status
+  const [userBorrowingStatus, setUserBorrowingStatus] = useState<{
+    currentBorrows: number;
+    hasOverdue: boolean;
+    hasFines: boolean;
+    fineAmount: number;
+  } | null>(null);
+
   // Form states
   const [formData, setFormData] = useState({
     firstName: "",
@@ -211,6 +219,42 @@ export function UserManagement({ type }: UserManagementProps) {
     email: "",
     password: "",
   });
+
+  // Function to fetch user borrowing status
+  const fetchUserBorrowingStatus = useCallback(async (userId: string) => {
+    try {
+      const response = await fetch(
+        `/api/mobile/users/${userId}/books?status=borrowed`
+      );
+      if (!response.ok) {
+        throw new Error("Failed to fetch borrowing status");
+      }
+
+      const data = await response.json();
+      if (data.success) {
+        const borrowedBooks = data.data.borrowedBooks || [];
+        const overdueBooks = data.data.overdueBooks || [];
+
+        const currentBorrows = borrowedBooks.length + overdueBooks.length;
+        const hasOverdue = overdueBooks.length > 0;
+        const fineAmount = overdueBooks.reduce(
+          (sum: number, book: any) => sum + book.fineAmount,
+          0
+        );
+        const hasFines = fineAmount > 0;
+
+        setUserBorrowingStatus({
+          currentBorrows,
+          hasOverdue,
+          hasFines,
+          fineAmount,
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching borrowing status:", error);
+      setUserBorrowingStatus(null);
+    }
+  }, []);
 
   const fetchArchivedUsers = useCallback(async () => {
     try {
@@ -285,6 +329,8 @@ export function UserManagement({ type }: UserManagementProps) {
       setIsViewDialogOpen(true);
       const fresh = await safeFetch(`/api/users/${user.id}`);
       setSelectedUser(fresh);
+      // Fetch borrowing status
+      fetchUserBorrowingStatus(user.id);
     } catch (e) {
       console.error("Failed to fetch fresh user data:", e);
     }
@@ -1672,7 +1718,16 @@ export function UserManagement({ type }: UserManagementProps) {
       </Dialog>
 
       {/* View Dialog */}
-      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+      <Dialog
+        open={isViewDialogOpen}
+        onOpenChange={(open) => {
+          setIsViewDialogOpen(open);
+          if (!open) {
+            setSelectedUser(null);
+            setUserBorrowingStatus(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[1000px] max-h-[90vh] overflow-y-auto p-0">
           <DialogHeader className="p-6 pb-4 border-b">
             <DialogTitle className="flex items-center justify-between">
@@ -1861,7 +1916,9 @@ export function UserManagement({ type }: UserManagementProps) {
                           Current Borrows
                         </p>
                         <p className="text-3xl font-bold text-gray-900">
-                          {selectedUser.currentBorrows || 0}
+                          {userBorrowingStatus
+                            ? userBorrowingStatus.currentBorrows
+                            : selectedUser.currentBorrows || 0}
                           <span className="text-lg text-gray-500">
                             / {selectedUser.maxBorrows || 3}
                           </span>
@@ -1873,13 +1930,23 @@ export function UserManagement({ type }: UserManagementProps) {
                         </p>
                         <Badge
                           variant={
-                            selectedUser.hasOverdue || selectedUser.hasFines
+                            (userBorrowingStatus
+                              ? userBorrowingStatus.hasOverdue ||
+                                userBorrowingStatus.hasFines
+                              : false) ||
+                            selectedUser.hasOverdue ||
+                            selectedUser.hasFines
                               ? "destructive"
                               : "default"
                           }
                           className="text-sm px-3 py-1"
                         >
-                          {selectedUser.hasOverdue || selectedUser.hasFines
+                          {(userBorrowingStatus
+                            ? userBorrowingStatus.hasOverdue ||
+                              userBorrowingStatus.hasFines
+                            : false) ||
+                          selectedUser.hasOverdue ||
+                          selectedUser.hasFines
                             ? "Issues Present"
                             : "Good Standing"}
                         </Badge>

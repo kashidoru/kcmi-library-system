@@ -189,7 +189,6 @@ export function LoginForm() {
             </button>
           </div>
         </form>
-        </div>
       </div>
     </div>
   );

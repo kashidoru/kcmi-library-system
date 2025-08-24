@@ -32,7 +32,7 @@ export function Sidebar({
   setActiveModule,
   setActiveSubmodule,
 }: SidebarProps) {
-  const [expandedModules, setExpandedModules] = useState<string[]>(["user"]);
+  const [expandedModules, setExpandedModules] = useState<string[]>([]);
 
   const toggleModule = (module: string) => {
     setExpandedModules((prev) =>

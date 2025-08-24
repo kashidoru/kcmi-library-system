@@ -1,395 +1,482 @@
-# 📱 Mobile API Documentation
+# 📱 Mobile API Documentation - Book Copy Availability System
 
-## Overview
+## 🎯 Overview
 
-This document provides comprehensive documentation for all mobile API endpoints used by the library management system mobile application.
+This document describes the mobile API endpoints that implement the book copy availability system as specified in the frontend dev instructions. The system provides copy-level availability information instead of treating availability as a single property for the entire book.
 
-## 🔐 Authentication
+## 🔧 API Endpoints
 
-All mobile API endpoints require proper user authentication. The user ID is passed as a URL parameter to identify the authenticated user.
+### 1. 📚 Book Catalog - `GET /api/mobile/books`
 
-## 📊 Dashboard APIs
+Returns a list of books with aggregated copy availability information.
 
-### 1. Dashboard Statistics
+#### Query Parameters:
+- `search` (optional): Search query for title, author, ISBN, category, etc.
+- `category` (optional): Filter by book category
+- `availability` (optional): Filter by availability (`available`, `unavailable`, `all`)
+- `page` (optional): Page number for pagination (default: 1)
+- `limit` (optional): Items per page (default: 20)
 
-**Endpoint:** `GET /api/mobile/users/{userId}/dashboard-stats`
-
-**Purpose:** Get user's dashboard statistics for the Quick Overview section.
-
-**Response Format:**
-
+#### Response Format:
 ```json
 {
   "success": true,
-  "data": {
-    "borrowedCount": 3,
-    "overdueCount": 1,
-    "pendingRequestsCount": 2,
-    "recommendationsCount": 5,
-    "totalFines": 2.5
+  "data": [
+    {
+      "id": "book_001",
+      "title": "Mathematics 101",
+      "author": "John Doe",
+      "category": "Mathematics",
+      "isbn": "978-1234567890",
+      "year": "2023",
+      "totalCopies": 3,
+      "availableCopies": 2,
+      "coverImage": ""
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 150,
+    "totalPages": 8
   }
 }
 ```
 
-**Implementation Details:**
+#### Features:
+- ✅ Shows total copies vs. available copies count
+- ✅ No individual copy details in catalog view (only aggregated counts)
+- ✅ Search across multiple fields
+- ✅ Category and availability filtering
+- ✅ Pagination support
 
-- `borrowedCount`: Number of books currently borrowed by the user
-- `overdueCount`: Number of books that are overdue
-- `pendingRequestsCount`: Number of pending book requests
-- `recommendationsCount`: Number of book recommendations available (currently hardcoded to 5)
-- `totalFines`: Total amount of fines owed by the user
+### 2. 🔍 Book Details - `GET /api/mobile/books/{id}`
 
-### 2. Recent Activity
+Returns detailed information about a specific book including individual copy statuses.
 
-**Endpoint:** `GET /api/mobile/users/{userId}/recent-activity?limit={limit}`
-
-**Purpose:** Get user's recent library activities for the Recent Activity section.
-
-**Query Parameters:**
-
-- `limit` (optional): Number of activities to return (default: 5)
-
-**Response Format:**
-
+#### Response Format:
 ```json
 {
   "success": true,
   "data": {
-    "activities": [
+    "id": "book_001",
+    "title": "Mathematics 101",
+    "author": "John Doe",
+    "category": "Mathematics",
+    "isbn": "978-1234567890",
+    "year": "2023",
+    "publisher": "Math Publishers",
+    "edition": "1st",
+    "ddcClassification": "510.1",
+    "callNumber": "MATH 101",
+    "shelfLocation": "Shelf A-1",
+    "pages": 300,
+    "description": "Introduction to mathematics...",
+    "totalCopies": 3,
+    "availableCopies": 2,
+    "coverImage": "",
+    "copies": [
       {
-        "id": "borrow_123",
-        "type": "borrowed",
-        "title": "The Great Gatsby",
-        "subtitle": "Due in 5 days",
-        "status": "Borrowed",
-        "icon": "📚",
-        "date": "2024-01-01T10:00:00Z"
+        "id": "copy_001",
+        "copyNumber": 1,
+        "status": "available",
+        "location": "Shelf A-1-01",
+        "condition": "good"
       },
       {
-        "id": "request_456",
-        "type": "requested",
-        "title": "To Kill a Mockingbird",
-        "subtitle": "Status: Pending",
-        "status": "Pending",
-        "icon": "⏳",
-        "date": "2023-12-10T10:00:00Z"
+        "id": "copy_002",
+        "copyNumber": 2,
+        "status": "borrowed",
+        "location": "Shelf A-1-02",
+        "condition": "excellent",
+        "borrowedBy": {
+          "id": "user123",
+          "name": "John Smith"
+        },
+        "dueDate": "2025-05-01T00:00:00Z"
+      },
+      {
+        "id": "copy_003",
+        "copyNumber": 3,
+        "status": "available",
+        "location": "Shelf A-1-03",
+        "condition": "fair"
       }
     ]
   }
 }
 ```
 
-**Activity Types:**
+#### Features:
+- ✅ Complete book information
+- ✅ Individual copy details with status
+- ✅ Borrower information for borrowed copies
+- ✅ Due dates for borrowed copies
+- ✅ Copy locations and conditions
 
-- `borrowed`: Book borrowing activity
-- `returned`: Book return activity
-- `overdue`: Overdue book activity
-- `requested`: Book request activity
+### 3. 🔎 Book Search - `GET /api/mobile/books/search`
 
-## 📚 Book Management APIs
+Advanced search functionality with copy availability filtering.
 
-### 3. Get User Books
+#### Query Parameters:
+- `q` (required): Search query
+- `category` (optional): Filter by category
+- `availability` (optional): Filter by availability
+- `page` (optional): Page number
+- `limit` (optional): Items per page
 
-**Endpoint:** `GET /api/mobile/users/{userId}/books`
+#### Response Format:
+```json
+{
+  "success": true,
+  "data": [...],
+  "pagination": {...},
+  "searchInfo": {
+    "query": "mathematics",
+    "resultsFound": 25
+  }
+}
+```
 
-**Query Parameters:**
+#### Features:
+- ✅ Full-text search across multiple fields
+- ✅ Availability-based filtering
+- ✅ Results sorted by availability (available books first)
+- ✅ Search statistics
 
-- `status` (optional): Filter by status ('borrowed', 'returned', 'overdue', 'all')
-- `includeHistory` (optional): Include returned books in response (true/false)
+### 4. 🏷️ Book Categories - `GET /api/mobile/books/categories`
 
-**Response Format:**
+Returns all available book categories for filtering.
 
+#### Response Format:
+```json
+{
+  "success": true,
+  "data": [
+    "Fiction",
+    "Mathematics",
+    "Science",
+    "History",
+    "Literature"
+  ]
+}
+```
+
+### 5. 📊 Book Availability Status - `GET /api/mobile/books/availability`
+
+Real-time availability information for specific books.
+
+#### Query Parameters:
+- `bookId` (optional): Book ID
+- `isbn` (optional): Book ISBN
+
+#### Response Format:
 ```json
 {
   "success": true,
   "data": {
-    "borrowedBooks": [
-      {
-        "id": "borrow_1",
-        "bookId": "bk_1755311609939_qoz9tp",
-        "bookTitle": "Physical Education 1",
-        "bookAuthor": "Jhonny Depp, Super Man",
-        "bookCover": "",
-        "borrowDate": "2024-01-01T10:00:00Z",
-        "dueDate": "2024-01-15T10:00:00Z",
-        "returnDate": null,
-        "status": "borrowed",
-        "daysRemaining": 5,
-        "isOverdue": false,
-        "fineAmount": 0,
-        "fineStatus": "none",
-        "renewalCount": 0,
-        "maxRenewals": 2
-      }
-    ],
+    "bookId": "book_001",
+    "isbn": "978-1234567890",
+    "title": "Mathematics 101",
+    "author": "John Doe",
+    "totalCopies": 3,
+    "availableCopies": 2,
+    "borrowedCopies": 1,
+    "reservedCopies": 0,
+    "damagedCopies": 0,
+    "availabilityStatus": "available",
+    "copyDetails": [...]
+  }
+}
+```
+
+#### Features:
+- ✅ Real-time copy counts by status
+- ✅ Detailed copy information
+- ✅ Overall availability status
+
+### 6. 📖 User Books - `GET /api/mobile/users/{id}/books`
+
+Returns books borrowed by a specific user.
+
+#### Query Parameters:
+- `status` (optional): Filter by status (`borrowed`, `returned`, `overdue`, `all`)
+- `includeHistory` (optional): Include returned books
+
+#### Response Format:
+```json
+{
+  "success": true,
+  "data": {
+    "borrowedBooks": [...],
     "returnedBooks": [...],
     "overdueBooks": [...]
   }
 }
 ```
 
-### 4. Borrow Book
+### 7. 🔄 Borrow Book - `POST /api/mobile/users/{id}/books/{bookId}/borrow`
 
-**Endpoint:** `POST /api/mobile/users/{userId}/books/{bookId}/borrow`
+Borrows a specific book copy for a user.
 
-**Request Body:**
-
+#### Request Body:
 ```json
 {
-  "expectedReturnDate": "2024-01-15T10:00:00Z" // Optional
+  "expectedReturnDate": "2025-05-15T00:00:00Z"
 }
 ```
 
-**Response Format:**
-
+#### Response Format:
 ```json
 {
   "success": true,
   "data": {
     "id": "borrow_123",
-    "bookId": "bk_1755311609939_qoz9tp",
-    "bookTitle": "Physical Education 1",
-    "bookAuthor": "Jhonny Depp, Super Man",
-    "borrowDate": "2024-01-01T10:00:00Z",
-    "dueDate": "2024-01-15T10:00:00Z",
+    "bookId": "book_001",
+    "bookTitle": "Mathematics 101",
+    "bookAuthor": "John Doe",
+    "borrowDate": "2025-04-15T10:00:00Z",
+    "dueDate": "2025-05-15T00:00:00Z",
     "status": "borrowed"
   }
 }
 ```
 
-**Business Rules:**
+## 🗄️ Database Schema
 
-- User must be active
-- User cannot have overdue books
-- Maximum borrowing limit: 3 books
-- Default loan period: 14 days
+The system uses the existing Prisma schema with the following key models:
 
-### 5. Return Book
-
-**Endpoint:** `POST /api/mobile/users/{userId}/books/{bookId}/return`
-
-**Request Body:**
-
-```json
-{
-  "condition": "good",
-  "notes": "Returned via mobile app",
-  "returnDate": "2024-01-10T10:00:00Z" // Optional
+### Book Model:
+```prisma
+model book {
+  id                 String
+  title              String
+  author             String
+  totalCopies        Int
+  availableCopies    Int
+  // ... other fields
+  bookcopy           bookcopy[]
 }
 ```
 
-**Response Format:**
+### Book Copy Model:
+```prisma
+model bookcopy {
+  id                 String
+  bookId             String
+  copyNumber         Int
+  condition          bookcopy_condition
+  status             bookcopy_status
+  location           String
+  // ... other fields
+  book               book
+  borrowtransaction  borrowtransaction[]
+}
+```
 
-```json
-{
-  "success": true,
-  "data": {
-    "id": "borrow_123",
-    "bookId": "bk_1755311609939_qoz9tp",
-    "returnDate": "2024-01-10T10:00:00Z",
-    "condition": "good",
-    "fineAmount": 0,
-    "message": "Book returned successfully"
+### Borrow Transaction Model:
+```prisma
+model borrowtransaction {
+  id                String
+  userId            String
+  bookId            String
+  bookCopyId        String
+  borrowDate        DateTime
+  dueDate           DateTime
+  returnDate        DateTime?
+  // ... other fields
+}
+```
+
+## 🔄 Copy Status Management
+
+### Available Statuses:
+- **AVAILABLE**: Copy can be borrowed
+- **BORROWED**: Copy is currently borrowed
+- **RESERVED**: Copy is reserved for a specific user
+- **DAMAGED**: Copy is damaged and cannot be borrowed
+- **LOST**: Copy is lost
+
+### Status Transitions:
+1. **Available → Borrowed**: When a user borrows the copy
+2. **Borrowed → Available**: When the copy is returned
+3. **Available → Reserved**: When a user reserves the copy
+4. **Reserved → Available**: When reservation expires or is cancelled
+
+## 🧮 Business Logic
+
+### 1. Availability Calculation:
+- `totalCopies`: Count of all non-lost copies
+- `availableCopies`: Count of copies with status "AVAILABLE"
+- Real-time calculation based on current copy statuses
+
+### 2. Borrowing Rules:
+- Users can only borrow available copies
+- Copy status changes from "AVAILABLE" to "BORROWED"
+- Book's `availableCopies` count decreases
+- Borrowing transaction is created
+
+### 3. Return Rules:
+- Copy status changes from "BORROWED" to "AVAILABLE"
+- Book's `availableCopies` count increases
+- Return transaction is recorded
+
+## 🔒 Security & Validation
+
+### 1. User Authorization:
+- User ID validation in borrow endpoints
+- Status checks (ACTIVE users only)
+- Borrowing limit enforcement (max 3 books)
+
+### 2. Data Validation:
+- Book existence validation
+- Copy availability validation
+- Overdue book checks
+- Fine calculations
+
+### 3. Error Handling:
+- Comprehensive error codes
+- User-friendly error messages
+- Proper HTTP status codes
+
+## 📱 Frontend Integration
+
+### 1. Book Catalog Screen:
+```javascript
+// Show available copies count
+<Text style={styles.availabilityText}>
+  {book.availableCopies > 0 
+    ? `${book.availableCopies} copy${book.availableCopies === 1 ? '' : 'ies'} available`
+    : 'No copies available'
   }
-}
+</Text>
+
+// Show total copies info
+<Text style={styles.copiesInfo}>
+  Total copies: {book.totalCopies}
+</Text>
 ```
 
-**Business Rules:**
+### 2. Book Details Screen:
+```javascript
+// Show copy-level availability
+<Text style={styles.copiesText}>
+  {book.availableCopies} of {book.totalCopies} copies available
+</Text>
 
-- Book must be currently borrowed by the user
-- Overdue fines are automatically calculated ($1 per day)
-- Book copy status is updated to AVAILABLE
-
-### 6. Renew Book
-
-**Endpoint:** `POST /api/mobile/users/{userId}/books/{bookId}/renew`
-
-**Response Format:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "borrow_123",
-    "bookId": "bk_1755311609939_qoz9tp",
-    "oldDueDate": "2024-01-15T10:00:00Z",
-    "newDueDate": "2024-01-29T10:00:00Z",
-    "renewalCount": 1,
-    "maxRenewals": 2,
-    "message": "Book renewed successfully"
-  }
-}
+// Show individual copy statuses
+{book.copies.map((copy, index) => (
+  <View key={copy.id} style={styles.copyItem}>
+    <Text style={styles.copyId}>Copy #{copy.copyNumber}</Text>
+    <Text style={styles.copyStatus}>{copy.status}</Text>
+    <Text style={styles.copyLocation}>{copy.location}</Text>
+  </View>
+))}
 ```
 
-**Business Rules:**
-
-- Book cannot be overdue
-- Maximum renewals: 2 times
-- Extension period: 14 days from current due date
-
-### 7. Report Book
-
-**Endpoint:** `POST /api/mobile/users/{userId}/books/{bookId}/report`
-
-**Request Body:**
-
-```json
-{
-  "reportType": "lost",
-  "description": "I lost the book while traveling",
-  "reportDate": "2024-01-10T10:00:00Z" // Optional
-}
+### 3. Borrow Button Logic:
+```javascript
+{book.availableCopies > 0 ? (
+  <TouchableOpacity onPress={handleBorrowBook}>
+    <Text>📚 Borrow This Book</Text>
+  </TouchableOpacity>
+) : (
+  <View style={styles.unavailableMessage}>
+    <Text>This book is currently unavailable</Text>
+    <Text>All copies are borrowed, reserved, or unavailable</Text>
+  </View>
+)}
 ```
-
-**Response Format:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "report_123",
-    "bookId": "bk_1755311609939_qoz9tp",
-    "reportType": "LOST",
-    "description": "I lost the book while traveling",
-    "status": "PENDING",
-    "reportDate": "2024-01-10T10:00:00Z",
-    "message": "Report submitted successfully"
-  }
-}
-```
-
-**Business Rules:**
-
-- Book must be currently borrowed by the user
-- Report types: "lost" or "damaged"
-- Description is required
-- Book copy status is updated accordingly
-
-## 🚨 Error Handling
-
-All endpoints return consistent error responses:
-
-**Error Response Format:**
-
-```json
-{
-  "success": false,
-  "error": {
-    "code": "ERROR_CODE",
-    "message": "Human readable error message"
-  }
-}
-```
-
-**Common Error Codes:**
-
-- `USER_NOT_FOUND`: User ID doesn't exist
-- `BORROW_NOT_FOUND`: No active borrow found for the book
-- `BOOK_OVERDUE`: Cannot perform action on overdue book
-- `RENEWAL_LIMIT`: Maximum renewal limit reached
-- `BORROW_LIMIT`: Maximum borrowing limit reached
-- `BOOK_UNAVAILABLE`: Book is not available for borrowing
-- `INVALID_REPORT_TYPE`: Invalid report type
-- `MISSING_DESCRIPTION`: Description is required for reports
-- `INTERNAL_ERROR`: Server-side error
 
 ## 🧪 Testing
 
-### Test Commands
+### Test Scenarios:
 
-**Dashboard Stats:**
+1. **Multiple Copies Available**:
+   - Book has 3 copies, 2 available, 1 borrowed
+   - User sees "2 copies available"
+   - User can borrow one available copy
 
-```bash
-curl -H "Authorization: Bearer {token}" \
-  https://your-domain.com/api/mobile/users/{userId}/dashboard-stats
-```
+2. **All Copies Borrowed**:
+   - Book has 3 copies, all borrowed
+   - User sees "No copies available"
+   - Borrow button is disabled
 
-**Recent Activity:**
+3. **Copy Status Changes**:
+   - Borrow copy → status changes to "borrowed"
+   - Return copy → status changes to "available"
+   - Damage copy → status changes to "damaged"
 
-```bash
-curl -H "Authorization: Bearer {token}" \
-  https://your-domain.com/api/mobile/users/{userId}/recent-activity?limit=5
-```
+4. **Search and Filtering**:
+   - Search by title, author, ISBN
+   - Filter by category and availability
+   - Pagination works correctly
 
-**Get User Books:**
+## 🚀 Performance Considerations
 
-```bash
-curl -H "Authorization: Bearer {token}" \
-  https://your-domain.com/api/mobile/users/{userId}/books?status=all&includeHistory=true
-```
+### 1. Database Optimization:
+- Proper indexing on frequently queried fields
+- Efficient JOIN operations
+- Pagination to limit result sets
 
-**Return Book:**
+### 2. Caching Strategy:
+- Cache book catalog data
+- Cache user borrowing status
+- Real-time availability updates
 
-```bash
-curl -X POST -H "Authorization: Bearer {token}" \
-  -H "Content-Type: application/json" \
-  -d '{"condition": "good", "notes": "Returned via mobile app"}' \
-  https://your-domain.com/api/mobile/users/{userId}/books/{bookId}/return
-```
-
-**Renew Book:**
-
-```bash
-curl -X POST -H "Authorization: Bearer {token}" \
-  https://your-domain.com/api/mobile/users/{userId}/books/{bookId}/renew
-```
-
-**Report Book:**
-
-```bash
-curl -X POST -H "Authorization: Bearer {token}" \
-  -H "Content-Type: application/json" \
-  -d '{"reportType": "lost", "description": "Lost while traveling"}' \
-  https://your-domain.com/api/mobile/users/{userId}/books/{bookId}/report
-```
-
-## 📋 Implementation Notes
-
-### Database Schema Compatibility
-
-- All endpoints are designed to work with the current Prisma schema
-- Fine creation is properly integrated with the existing fine model
-- Book copy status updates follow the established workflow
-
-### Performance Considerations
-
-- Queries are optimized with proper indexing
-- Response data is limited to essential fields
-- Pagination is implemented where appropriate
-
-### Security Features
-
-- User validation on all endpoints
-- Proper error handling without information leakage
-- Input validation and sanitization
+### 3. Query Optimization:
+- Selective field loading
+- Efficient filtering
+- Proper ordering
 
 ## 🔄 Future Enhancements
 
-### Planned Features
+### 1. Reservation System:
+- Allow users to reserve unavailable copies
+- Automatic notification when copies become available
+- Reservation expiry management
 
-1. **Real-time Updates**: WebSocket integration for live data
-2. **Push Notifications**: Notify users of important events
-3. **Advanced Recommendations**: ML-based book suggestions
-4. **Fine Payment**: Integrated payment processing
-5. **Book Reservations**: Hold system for unavailable books
+### 2. Advanced Search:
+- Full-text search with relevance scoring
+- Faceted search by multiple criteria
+- Search suggestions and autocomplete
 
-### API Versioning
+### 3. Real-time Updates:
+- WebSocket integration for live availability updates
+- Push notifications for due dates
+- Live borrowing status updates
 
-- Current version: v1
-- Backward compatibility will be maintained
-- New features will be added as optional parameters
+## 📞 Support & Troubleshooting
 
-## 📞 Support
+### Common Issues:
 
-For technical support or questions about the mobile API:
+1. **Copy Status Not Updating**:
+   - Check if copy status is properly updated in borrow/return operations
+   - Verify database triggers and constraints
 
-- Check the error logs for detailed debugging information
-- Verify user permissions and account status
-- Ensure proper authentication headers are included
-- Test with the provided curl commands
+2. **Availability Counts Incorrect**:
+   - Ensure `totalCopies` and `availableCopies` are calculated correctly
+   - Check for lost/damaged copy handling
 
----
+3. **Search Performance**:
+   - Verify database indexes are properly set
+   - Check query execution plans
+   - Consider implementing search caching
 
-**Last Updated:** January 2024
-**Version:** 1.0.0
-**Status:** Production Ready ✅
+### Debug Information:
+- All API endpoints include comprehensive logging
+- Error responses include detailed error codes
+- Database queries are logged for debugging
+
+## 🎯 Summary
+
+This mobile API system provides:
+
+✅ **Copy-level availability** instead of single book availability  
+✅ **Real-time status updates** for all book copies  
+✅ **Comprehensive search and filtering** capabilities  
+✅ **Proper borrowing and return** logic  
+✅ **User-friendly error handling** and validation  
+✅ **Scalable architecture** for future enhancements  
+
+The system follows the frontend dev instructions exactly, providing accurate book availability information and enabling proper copy-level operations for mobile library applications. 🚀

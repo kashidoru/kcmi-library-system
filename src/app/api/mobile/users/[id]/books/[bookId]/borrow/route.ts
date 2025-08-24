@@ -31,6 +31,10 @@ export async function POST(
       )
     }
 
+    // Note: In a real mobile app, you would validate the user's authentication token here
+    // For now, we trust the userId from the URL path since this is a mobile API
+    // In production, you should implement proper JWT token validation
+
     // Check if user has overdue books
     const overdueBooks = await prisma.borrowtransaction.findMany({
       where: {

@@ -71,6 +71,8 @@ import {
 import { toast } from "sonner";
 import { StudentQRCode } from "@/components/ui/student-qr-code";
 import { safeFetch } from "@/lib/safe-fetch";
+import { CurrentBorrowedBooks } from "@/components/ui/current-borrowed-books";
+import { buildProfilePhotoUrl, buildThumbnailUrl } from "@/lib/cloudinary";
 
 // Email masking function
 const maskEmail = (email: string): string => {
@@ -1704,19 +1706,22 @@ export function UserManagement({ type }: UserManagementProps) {
                       {/* Profile Photo */}
                       <div className="relative">
                         <div className="w-32 h-32 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
-                          {selectedUser.studentPhoto && selectedUser.studentPhoto.trim() !== "" ? (
+                          {selectedUser.studentPhoto &&
+                          selectedUser.studentPhoto.trim() !== "" ? (
                             <>
                               <img
-                                src={
-                                  selectedUser.studentPhoto.startsWith("http")
-                                    ? selectedUser.studentPhoto
-                                    : `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "demo"}/image/upload/${selectedUser.studentPhoto}`
-                                }
+                                src={buildProfilePhotoUrl(
+                                  selectedUser.studentPhoto,
+                                  128
+                                )}
                                 alt="Profile Photo"
                                 className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
                                 onClick={() => {
                                   setZoomedPhoto({
-                                    url: selectedUser.studentPhoto!,
+                                    url: buildProfilePhotoUrl(
+                                      selectedUser.studentPhoto!,
+                                      400
+                                    ),
                                     type: "Profile Photo",
                                   });
                                   setIsPhotoZoomOpen(true);
@@ -1724,25 +1729,36 @@ export function UserManagement({ type }: UserManagementProps) {
                                 onError={(e) => {
                                   const target = e.target as HTMLImageElement;
                                   target.style.display = "none";
-                                  const fallback = target.parentElement?.querySelector('.profile-fallback');
+                                  const fallback =
+                                    target.parentElement?.querySelector(
+                                      ".profile-fallback"
+                                    );
                                   if (fallback) {
-                                    fallback.classList.remove('hidden');
+                                    fallback.classList.remove("hidden");
                                   }
                                 }}
                               />
                               <div className="profile-fallback hidden absolute inset-0 flex items-center justify-center bg-gray-50">
                                 <div className="text-center">
                                   <Camera className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                                  <p className="text-sm text-gray-600 font-medium">Photo failed to load</p>
-                                  <p className="text-xs text-gray-500">Click to upload</p>
+                                  <p className="text-sm text-gray-600 font-medium">
+                                    Photo failed to load
+                                  </p>
+                                  <p className="text-xs text-gray-500">
+                                    Click to upload
+                                  </p>
                                 </div>
                               </div>
                             </>
                           ) : (
                             <div className="text-center">
                               <Camera className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                              <p className="text-sm text-gray-600 font-medium">No photo</p>
-                              <p className="text-xs text-gray-500">Click to upload</p>
+                              <p className="text-sm text-gray-600 font-medium">
+                                No photo
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                Click to upload
+                              </p>
                             </div>
                           )}
                         </div>
@@ -1877,6 +1893,15 @@ export function UserManagement({ type }: UserManagementProps) {
                     </div>
                   </div>
 
+                  {/* Current Borrow Books */}
+                  <div className="bg-white rounded-lg border p-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-gray-600" />
+                      Current Borrowed Books
+                    </h3>
+                    <CurrentBorrowedBooks userId={selectedUser.id} />
+                  </div>
+
                   {/* Account Timeline */}
                   <div className="bg-white rounded-lg border p-6">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
@@ -1980,7 +2005,9 @@ export function UserManagement({ type }: UserManagementProps) {
 
                       <div className="mb-4 p-3 bg-blue-50 rounded border border-blue-200">
                         <p className="text-xs text-blue-800">
-                          <strong>Librarian Approval Required:</strong> Both photos must be uploaded and verified before account activation
+                          <strong>Librarian Approval Required:</strong> Both
+                          photos must be uploaded and verified before account
+                          activation
                         </p>
                       </div>
 
@@ -1991,19 +2018,19 @@ export function UserManagement({ type }: UserManagementProps) {
                             Student Photo
                           </p>
                           <div className="w-full h-32 bg-gray-50 rounded border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
-                            {selectedUser.studentPhoto && selectedUser.studentPhoto.trim() !== "" ? (
+                            {selectedUser.studentPhoto &&
+                            selectedUser.studentPhoto.trim() !== "" ? (
                               <>
                                 <img
-                                  src={
-                                    selectedUser.studentPhoto.startsWith("http")
-                                      ? selectedUser.studentPhoto
-                                      : `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "demo"}/image/upload/${selectedUser.studentPhoto}`
-                                  }
+                                  src={buildThumbnailUrl(
+                                    selectedUser.studentPhoto,
+                                    128
+                                  )}
                                   alt="Student Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
                                   onClick={() => {
                                     setZoomedPhoto({
-                                      url: selectedUser.studentPhoto!,
+                                      url: buildProfilePhotoUrl(selectedUser.studentPhoto!, 400),
                                       type: "Student Photo",
                                     });
                                     setIsPhotoZoomOpen(true);
@@ -2011,25 +2038,36 @@ export function UserManagement({ type }: UserManagementProps) {
                                   onError={(e) => {
                                     const target = e.target as HTMLImageElement;
                                     target.style.display = "none";
-                                    const fallback = target.parentElement?.querySelector('.photo-fallback');
+                                    const fallback =
+                                      target.parentElement?.querySelector(
+                                        ".photo-fallback"
+                                      );
                                     if (fallback) {
-                                      fallback.classList.remove('hidden');
+                                      fallback.classList.remove("hidden");
                                     }
                                   }}
                                 />
                                 <div className="photo-fallback hidden absolute inset-0 flex items-center justify-center bg-gray-50">
                                   <div className="text-center">
                                     <Camera className="w-6 h-6 text-gray-400 mx-auto mb-1" />
-                                    <p className="text-xs text-gray-600">Photo failed to load</p>
-                                    <p className="text-xs text-gray-500">Required for approval</p>
+                                    <p className="text-xs text-gray-600">
+                                      Photo failed to load
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      Required for approval
+                                    </p>
                                   </div>
                                 </div>
                               </>
                             ) : (
                               <div className="text-center">
                                 <Camera className="w-6 h-6 text-gray-400 mx-auto mb-1" />
-                                <p className="text-xs text-gray-600">No photo uploaded</p>
-                                <p className="text-xs text-gray-500">Required for approval</p>
+                                <p className="text-xs text-gray-600">
+                                  No photo uploaded
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  Required for approval
+                                </p>
                               </div>
                             )}
                           </div>
@@ -2041,19 +2079,16 @@ export function UserManagement({ type }: UserManagementProps) {
                             School ID Photo
                           </p>
                           <div className="w-full h-32 bg-gray-50 rounded border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
-                            {selectedUser.idPhoto && selectedUser.idPhoto.trim() !== "" ? (
+                            {selectedUser.idPhoto &&
+                            selectedUser.idPhoto.trim() !== "" ? (
                               <>
                                 <img
-                                  src={
-                                    selectedUser.idPhoto.startsWith("http")
-                                      ? selectedUser.idPhoto
-                                      : `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "demo"}/image/upload/${selectedUser.idPhoto}`
-                                  }
+                                  src={buildThumbnailUrl(selectedUser.idPhoto, 128)}
                                   alt="School ID Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
                                   onClick={() => {
                                     setZoomedPhoto({
-                                      url: selectedUser.idPhoto!,
+                                      url: buildProfilePhotoUrl(selectedUser.idPhoto!, 400),
                                       type: "School ID Photo",
                                     });
                                     setIsPhotoZoomOpen(true);
@@ -2061,25 +2096,36 @@ export function UserManagement({ type }: UserManagementProps) {
                                   onError={(e) => {
                                     const target = e.target as HTMLImageElement;
                                     target.style.display = "none";
-                                    const fallback = target.parentElement?.querySelector('.photo-fallback');
+                                    const fallback =
+                                      target.parentElement?.querySelector(
+                                        ".photo-fallback"
+                                      );
                                     if (fallback) {
-                                      fallback.classList.remove('hidden');
+                                      fallback.classList.remove("hidden");
                                     }
                                   }}
                                 />
                                 <div className="photo-fallback hidden absolute inset-0 flex items-center justify-center bg-gray-50">
                                   <div className="text-center">
                                     <IdCard className="w-6 h-6 text-gray-400 mx-auto mb-1" />
-                                    <p className="text-xs text-gray-600">ID photo failed to load</p>
-                                    <p className="text-xs text-gray-500">Required for approval</p>
+                                    <p className="text-xs text-gray-600">
+                                      ID photo failed to load
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      Required for approval
+                                    </p>
                                   </div>
                                 </div>
                               </>
                             ) : (
                               <div className="text-center">
                                 <IdCard className="w-6 h-6 text-gray-400 mx-auto mb-1" />
-                                <p className="text-xs text-gray-600">No ID uploaded</p>
-                                <p className="text-xs text-gray-500">Required for approval</p>
+                                <p className="text-xs text-gray-600">
+                                  No ID uploaded
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  Required for approval
+                                </p>
                               </div>
                             )}
                           </div>

@@ -131,6 +131,14 @@ export function ReturnBooks() {
   const [fineAmount, setFineAmount] = useState(0);
   const [daysOverdue, setDaysOverdue] = useState(0);
 
+  // Bulk return state
+  const [bulkReturnItems, setBulkReturnItems] = useState<ActiveBorrow[]>([]);
+  const [isBulkReturnMode, setIsBulkReturnMode] = useState(false);
+  const [bulkReturnProcessing, setBulkReturnProcessing] = useState(false);
+  const [bulkReturnConditions, setBulkReturnConditions] = useState<
+    Record<string, string>
+  >({});
+
   // Error dialog states
   const [showErrorDialog, setShowErrorDialog] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -547,6 +555,162 @@ export function ReturnBooks() {
     }
   };
 
+  // Add book to bulk return list
+  const addToBulkReturn = (borrow: ActiveBorrow) => {
+    // Check if already in list
+    if (bulkReturnItems.some((item) => item.id === borrow.id)) {
+      toast({
+        title: "Book Already Added",
+        description: "This book is already in the bulk return list.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setBulkReturnItems([...bulkReturnItems, borrow]);
+    setBulkReturnConditions((prev) => ({
+      ...prev,
+      [borrow.id]: borrow.initialCondition,
+    }));
+
+    toast({
+      title: "Book Added to Bulk Return",
+      description: `${borrow.book.title} added to bulk return list`,
+    });
+  };
+
+  // Remove book from bulk return list
+  const removeFromBulkReturn = (borrowId: string) => {
+    const removedItem = bulkReturnItems.find((item) => item.id === borrowId);
+    setBulkReturnItems(bulkReturnItems.filter((item) => item.id !== borrowId));
+
+    const newConditions = { ...bulkReturnConditions };
+    delete newConditions[borrowId];
+    setBulkReturnConditions(newConditions);
+
+    if (removedItem) {
+      toast({
+        title: "Book Removed",
+        description: `${removedItem.book.title} removed from bulk return list`,
+      });
+    }
+  };
+
+  // Process bulk return
+  const processBulkReturn = async () => {
+    if (bulkReturnItems.length === 0) {
+      toast({
+        title: "No Books to Return",
+        description: "Please add books to the bulk return list first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if all books have conditions selected
+    const missingConditions = bulkReturnItems.filter(
+      (item) => !bulkReturnConditions[item.id]
+    );
+
+    if (missingConditions.length > 0) {
+      toast({
+        title: "Missing Conditions",
+        description: `Please select conditions for ${missingConditions.length} book(s).`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setBulkReturnProcessing(true);
+
+    try {
+      const results = [];
+      const errors = [];
+      let totalFines = 0;
+
+      for (const item of bulkReturnItems) {
+        try {
+          const condition = bulkReturnConditions[item.id];
+          const status = getBorrowStatus(item);
+
+          // Process return transaction
+          await createReturnTransaction({
+            borrowTransactionId: item.id,
+            returnCondition: condition as any,
+            notes: `Returned via bulk return module. Fine: ₱${status.fineAmount.toFixed(
+              2
+            )}`,
+            librarianId:
+              allUsers.find((u) => u.role === "LIBRARIAN")?.id || "system",
+          });
+
+          results.push(
+            `${item.book.title} - Successfully returned by ${item.user.firstName} ${item.user.lastName}`
+          );
+
+          if (status.fineAmount > 0) {
+            totalFines += status.fineAmount;
+          }
+        } catch (error) {
+          errors.push(
+            `${item.book.title} - ${
+              error instanceof Error ? error.message : "Unknown error"
+            }`
+          );
+        }
+      }
+
+      // Show results
+      if (results.length > 0) {
+        toast({
+          title: "Bulk Return Results",
+          description: `Successfully returned ${results.length} book(s). ${
+            errors.length > 0 ? `${errors.length} failed.` : ""
+          } ${totalFines > 0 ? `Total fines: ₱${totalFines.toFixed(2)}` : ""}`,
+        });
+      }
+
+      if (errors.length > 0) {
+        toast({
+          title: "Some Books Failed to Return",
+          description: errors.join("\n"),
+          variant: "destructive",
+        });
+      }
+
+      // Clear bulk return list if all successful
+      if (errors.length === 0) {
+        setBulkReturnItems([]);
+        setBulkReturnConditions({});
+        setIsBulkReturnMode(false);
+
+        // Refresh data
+        await refreshBorrows();
+      }
+    } catch (error) {
+      toast({
+        title: "Bulk Return Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "An error occurred during bulk return",
+        variant: "destructive",
+      });
+    } finally {
+      setBulkReturnProcessing(false);
+    }
+  };
+
+  // Clear bulk return list
+  const clearBulkReturn = () => {
+    setBulkReturnItems([]);
+    setBulkReturnConditions({});
+    toast({
+      title: "Bulk Return Cleared",
+      description: "All books have been removed from the bulk return list",
+    });
+  };
+
   if (borrowsLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -591,6 +755,47 @@ export function ReturnBooks() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         {/* Left Column */}
         <div className="space-y-6">
+          {/* Bulk Return Toggle */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5" />
+                Bulk Return Mode
+              </CardTitle>
+              <CardDescription>
+                Return multiple books at once with combined fine calculations
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-4">
+                <Button
+                  onClick={() => setIsBulkReturnMode(!isBulkReturnMode)}
+                  variant={isBulkReturnMode ? "destructive" : "default"}
+                  className="flex items-center gap-2"
+                >
+                  {isBulkReturnMode ? (
+                    <>
+                      <XCircle className="h-4 w-4" />
+                      Exit Bulk Mode
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen className="h-4 w-4" />
+                      Enable Bulk Return
+                    </>
+                  )}
+                </Button>
+
+                {isBulkReturnMode && (
+                  <div className="text-sm text-gray-600">
+                    <span className="font-medium">Current Items:</span>{" "}
+                    {bulkReturnItems.length}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
           {/* QR Code Scanner */}
           <Card>
             <CardHeader>
@@ -623,9 +828,28 @@ export function ReturnBooks() {
               ) : (
                 <>
                   <div className="space-y-4">
-                    <div className="w-full h-80 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden">
-                      <div id="qr-reader" className="w-full h-full"></div>
-                      <QRScanner onScan={handleBookScan} isActive={true} />
+                    <div className="w-full h-80 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
+                      <QRScanner
+                        onScan={handleBookScan}
+                        isActive={isCameraActive}
+                        onError={(error) => {
+                          toast({
+                            title: "QR Scan Error",
+                            description: error,
+                            variant: "destructive",
+                          });
+                        }}
+                        className="w-full h-full"
+                      />
+                      {/* Scanning overlay */}
+                      <div className="absolute inset-0 pointer-events-none">
+                        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 border-2 border-white rounded-lg">
+                          <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-blue-500 rounded-tl-lg"></div>
+                          <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-blue-500 rounded-tr-lg"></div>
+                          <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-blue-500 rounded-bl-lg"></div>
+                          <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-blue-500 rounded-br-lg"></div>
+                        </div>
+                      </div>
                     </div>
                     <Button
                       onClick={() => setIsCameraActive(false)}
@@ -635,6 +859,11 @@ export function ReturnBooks() {
                       <CameraOff className="h-4 w-4" />
                       Stop Camera Scanner
                     </Button>
+                    <div className="text-center text-gray-600">
+                      <p className="text-sm">
+                        Point your camera at a book or user QR code to scan
+                      </p>
+                    </div>
                   </div>
                 </>
               )}
@@ -907,6 +1136,130 @@ export function ReturnBooks() {
         </div>
       </div>
 
+      {/* Bulk Return List */}
+      {isBulkReturnMode && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5" />
+              Bulk Return List
+            </CardTitle>
+            <CardDescription>
+              Books to be returned in this session
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {bulkReturnItems.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <BookOpen className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+                <p>No books added to bulk return list yet.</p>
+                <p className="text-sm">
+                  Select books from the table below to add them.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {bulkReturnItems.map((item) => {
+                  const status = getBorrowStatus(item);
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-4 border rounded-lg bg-gray-50"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="font-semibold text-gray-900 mb-1">
+                            {item.book.title}
+                          </div>
+                          <div className="text-sm text-gray-600 mb-2">
+                            <span className="font-medium">Author:</span>{" "}
+                            {item.book.author}
+                          </div>
+                          <div className="text-sm text-gray-600 mb-2">
+                            <span className="font-medium">Borrower:</span>{" "}
+                            {item.user.firstName} {item.user.lastName}
+                          </div>
+                          <div className="text-sm text-gray-600 mb-2">
+                            <span className="font-medium">Copy:</span> #
+                            {item.bookcopy.copyNumber}
+                          </div>
+                          {status.isOverdue && (
+                            <div className="text-sm text-red-600">
+                              <span className="font-medium">Fine:</span> ₱
+                              {status.fineAmount.toFixed(2)} (
+                              {status.daysOverdue} days overdue)
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-2 ml-4">
+                          <Select
+                            value={bulkReturnConditions[item.id] || ""}
+                            onValueChange={(value) =>
+                              setBulkReturnConditions((prev) => ({
+                                ...prev,
+                                [item.id]: value,
+                              }))
+                            }
+                          >
+                            <SelectTrigger className="w-32">
+                              <SelectValue placeholder="Condition" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="EXCELLENT">
+                                Excellent
+                              </SelectItem>
+                              <SelectItem value="GOOD">Good</SelectItem>
+                              <SelectItem value="FAIR">Fair</SelectItem>
+                              <SelectItem value="POOR">Poor</SelectItem>
+                              <SelectItem value="DAMAGED">Damaged</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            onClick={() => removeFromBulkReturn(item.id)}
+                            variant="outline"
+                            size="sm"
+                          >
+                            <XCircle className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div className="flex gap-3 pt-4 border-t">
+                  <Button
+                    onClick={processBulkReturn}
+                    disabled={bulkReturnProcessing}
+                    className="flex-1 bg-green-600 hover:bg-green-700"
+                  >
+                    {bulkReturnProcessing ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                        Process Bulk Return ({bulkReturnItems.length} books)
+                      </>
+                    )}
+                  </Button>
+
+                  <Button
+                    onClick={clearBulkReturn}
+                    variant="outline"
+                    disabled={bulkReturnProcessing}
+                  >
+                    Clear All
+                  </Button>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Borrowed Books Table - Full Width Below */}
       <Card>
         <CardHeader>
@@ -1017,15 +1370,31 @@ export function ReturnBooks() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleSelectBook(borrow)}
-                            className="flex items-center gap-2"
-                          >
-                            <ArrowRight className="h-4 w-4" />
-                            Process
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleSelectBook(borrow)}
+                              className="flex items-center gap-2"
+                            >
+                              <ArrowRight className="h-4 w-4" />
+                              Process
+                            </Button>
+                            {isBulkReturnMode && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => addToBulkReturn(borrow)}
+                                disabled={bulkReturnItems.some(
+                                  (item) => item.id === borrow.id
+                                )}
+                                className="flex items-center gap-2"
+                              >
+                                <BookOpen className="h-4 w-4" />
+                                Add to Bulk
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

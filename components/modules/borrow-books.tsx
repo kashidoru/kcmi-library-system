@@ -153,6 +153,7 @@ export function BorrowBooks() {
     createTransaction,
     loading: transactionLoading,
     transactions,
+    refreshTransactions: refreshBorrows,
   } = useBorrowTransactions();
 
   // Handle pre-filled reservation data
@@ -215,14 +216,53 @@ export function BorrowBooks() {
     hasFines: boolean;
     fineAmount: number;
   } => {
-    // Placeholder implementation: no mock randomness.
-    // Real implementation should query `/api/borrow-transactions?userId=...` and `/api/fines?userId=...`.
+    // Get current borrows from transactions
+    const currentBorrows = transactions.filter(
+      (transaction) => transaction.userId === userId && !transaction.returnDate
+    ).length;
+
+    // Check for overdue books
+    const overdueBooks = transactions.filter(
+      (transaction) =>
+        transaction.userId === userId &&
+        !transaction.returnDate &&
+        new Date(transaction.dueDate) < new Date()
+    );
+
+    const hasOverdue = overdueBooks.length > 0;
+
+    // Calculate total fines (simplified - in real app this would come from fines API)
+    const fineAmount = overdueBooks.reduce((total, book) => {
+      const dueDate = new Date(book.dueDate);
+      const today = new Date();
+      const daysOverdue = Math.max(
+        0,
+        Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24))
+      );
+
+      let fine = 0;
+      if (daysOverdue > 0) {
+        if (daysOverdue === 1) {
+          fine = 2; // Day 1: ₱2
+        } else if (daysOverdue <= 25) {
+          fine = 2 + (daysOverdue - 1); // ₱2 for first day + ₱1 for each additional day
+        } else {
+          const baseAmount = 25;
+          const doubledAmount = baseAmount * 2;
+          const additionalDays = daysOverdue - 25;
+          const additionalAmount = additionalDays * 25;
+          fine = doubledAmount + additionalAmount;
+        }
+      }
+      return total + fine;
+    }, 0);
+
     return {
-      currentBorrows: 0,
+      currentBorrows,
       maxBorrows: 3,
-      hasOverdue: false,
-      hasFines: false,
-      fineAmount: 0,
+      hasOverdue,
+      hasFines: fineAmount > 0,
+      fineAmount,
     };
   };
 
@@ -306,6 +346,50 @@ export function BorrowBooks() {
     };
     setTransactionDetails(details);
     setShowTransactionDialog(true);
+  };
+
+  // Handle single book borrowing
+  const handleBorrow = async () => {
+    if (!selectedBorrower || !selectedBookCopy || !conditionAssessment) {
+      toast({
+        title: "Error",
+        description: "Missing required information for borrowing transaction.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check borrowing limit
+    const currentBorrows = transactions.filter(
+      (transaction) =>
+        transaction.userId === selectedBorrower.id && !transaction.returnDate
+    ).length;
+
+    if (currentBorrows >= 3) {
+      toast({
+        title: "Borrowing Limit Reached",
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} has already borrowed 3 books and cannot borrow more.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Show borrowing limit info
+    const remainingSlots = 3 - currentBorrows;
+    if (remainingSlots === 1) {
+      toast({
+        title: "Last Book Slot",
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} currently has ${currentBorrows} borrowed book(s). This will be their last available slot.`,
+      });
+    } else if (remainingSlots === 2) {
+      toast({
+        title: "Book Slots Available",
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} currently has ${currentBorrows} borrowed book(s). They can borrow ${remainingSlots} more book(s).`,
+      });
+    }
+
+    // Process the borrowing
+    await processBorrowing();
   };
 
   const completeBorrowing = async () => {
@@ -399,7 +483,13 @@ export function BorrowBooks() {
       return;
     }
 
-    if (!canBorrowMore(selectedBorrower.id)) {
+    // Check current borrowing status
+    const currentBorrows = transactions.filter(
+      (transaction) =>
+        transaction.userId === selectedBorrower.id && !transaction.returnDate
+    ).length;
+
+    if (currentBorrows >= 3) {
       toast({
         title: "Borrowing Limit Reached",
         description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} has already borrowed 3 books and cannot borrow more.`,
@@ -408,11 +498,11 @@ export function BorrowBooks() {
       return;
     }
 
-    const remainingSlots = getRemainingBorrowSlots(selectedBorrower.id);
+    const remainingSlots = 3 - currentBorrows;
     if (bulkBorrowItems.length >= remainingSlots) {
       toast({
         title: "Borrowing Limit Exceeded",
-        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} can only borrow ${remainingSlots} more book(s).`,
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} can only borrow ${remainingSlots} more book(s). Current bulk list: ${bulkBorrowItems.length} book(s).`,
         variant: "destructive",
       });
       return;
@@ -445,9 +535,24 @@ export function BorrowBooks() {
     };
 
     setBulkBorrowItems([...bulkBorrowItems, newItem]);
+
+    // Show success message with borrowing status
+    const newTotal = bulkBorrowItems.length + 1;
+    const newRemaining = remainingSlots - newTotal;
+
+    let statusMessage = `${scannedBook.title} added to bulk borrow list for ${selectedBorrower.firstName} ${selectedBorrower.lastName}`;
+
+    if (newRemaining === 0) {
+      statusMessage += `. This completes their borrowing limit (3/3 books).`;
+    } else if (newRemaining === 1) {
+      statusMessage += `. They can borrow ${newRemaining} more book.`;
+    } else {
+      statusMessage += `. They can borrow ${newRemaining} more books.`;
+    }
+
     toast({
       title: "Book Added to Bulk Borrow",
-      description: `${scannedBook.title} added to bulk borrow list for ${selectedBorrower.firstName} ${selectedBorrower.lastName}`,
+      description: statusMessage,
     });
 
     // Clear the current selection
@@ -508,23 +613,6 @@ export function BorrowBooks() {
         copy.book.id.toLowerCase().includes(bookSearch.toLowerCase()))
   );
 
-  // Check if user can borrow more books
-  const canBorrowMore = (userId: string) => {
-    // Check current borrows by looking at active transactions
-    const currentBorrows = transactions.filter(
-      (transaction) => transaction.userId === userId && !transaction.returnDate
-    ).length;
-    return currentBorrows < 3;
-  };
-
-  // Check how many more books a user can borrow
-  const getRemainingBorrowSlots = (userId: string) => {
-    const currentBorrows = transactions.filter(
-      (transaction) => transaction.userId === userId && !transaction.returnDate
-    ).length;
-    return Math.max(0, 3 - currentBorrows);
-  };
-
   // Remove book from bulk borrow list
   const removeFromBulkBorrow = (index: number) => {
     const removedItem = bulkBorrowItems[index];
@@ -555,9 +643,27 @@ export function BorrowBooks() {
       for (const item of bulkBorrowItems) {
         try {
           // Check borrowing limit again before processing
-          if (!canBorrowMore(item.borrower.id)) {
+          const currentBorrows = transactions.filter(
+            (transaction) =>
+              transaction.userId === item.borrower.id && !transaction.returnDate
+          ).length;
+
+          if (currentBorrows >= 3) {
             errors.push(
-              `${item.book.title} - ${item.borrower.firstName} ${item.borrower.lastName} has reached borrowing limit`
+              `${item.book.title} - ${item.borrower.firstName} ${item.borrower.lastName} has reached borrowing limit (${currentBorrows}/3)`
+            );
+            continue;
+          }
+
+          // Check if this specific book copy is still available
+          const isStillAvailable = allCopies.find(
+            (copy) =>
+              copy.id === item.bookCopy.id && copy.status === "AVAILABLE"
+          );
+
+          if (!isStillAvailable) {
+            errors.push(
+              `${item.book.title} - Copy #${item.bookCopy.copyNumber} is no longer available`
             );
             continue;
           }
@@ -568,14 +674,15 @@ export function BorrowBooks() {
             initialCondition: item.bookCopy.condition || "GOOD",
           });
 
-          if (result.success) {
+          if (result) {
+            // Update copy status to borrowed
+            await updateCopyStatus(item.bookCopy.id, "BORROWED");
+
             results.push(
               `${item.book.title} - Successfully borrowed by ${item.borrower.firstName} ${item.borrower.lastName}`
             );
           } else {
-            errors.push(
-              `${item.book.title} - ${result.error?.message || "Unknown error"}`
-            );
+            errors.push(`${item.book.title} - Failed to create transaction`);
           }
         } catch (error) {
           errors.push(
@@ -608,6 +715,9 @@ export function BorrowBooks() {
       if (errors.length === 0) {
         setBulkBorrowItems([]);
         setIsBulkBorrowMode(false);
+
+        // Refresh transactions to show updated borrowing status
+        await refreshBorrows();
       }
     } catch (error) {
       toast({

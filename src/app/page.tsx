@@ -9,7 +9,10 @@ import { Download, Shield, ArrowRight, Library } from "lucide-react";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50">
+    <div
+      className="min-h-screen bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: 'url("/images/background.jpg")' }}
+    >
       {/* Header */}
       <header className="container mx-auto px-4 py-6">
         <div className="flex items-center justify-between">
@@ -23,7 +26,7 @@ export default function LandingPage() {
                 priority
               />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">LibraryNext</h1>
+            <h1 className="text-2xl font-bold text-gray-900">KCMI Library</h1>
           </div>
           <Link href="/login">
             <Button variant="outline" className="hidden md:flex">
@@ -116,10 +119,12 @@ export default function LandingPage() {
         <div className="text-center">
           <div className="flex items-center justify-center space-x-3 mb-2">
             <Library className="h-6 w-6 text-gray-600" />
-            <h3 className="text-lg font-semibold text-gray-900">LibraryNext</h3>
+            <h3 className="text-lg font-semibold text-gray-900">
+              KCMI Library
+            </h3>
           </div>
           <p className="text-sm text-gray-500">
-            &copy; 2024 LibraryNext. All rights reserved.
+            &copy; 2024 KCMI Library. All rights reserved.
           </p>
         </div>
       </footer>

@@ -2030,7 +2030,10 @@ export function UserManagement({ type }: UserManagementProps) {
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
                                   onClick={() => {
                                     setZoomedPhoto({
-                                      url: buildProfilePhotoUrl(selectedUser.studentPhoto!, 400),
+                                      url: buildProfilePhotoUrl(
+                                        selectedUser.studentPhoto!,
+                                        400
+                                      ),
                                       type: "Student Photo",
                                     });
                                     setIsPhotoZoomOpen(true);
@@ -2083,12 +2086,18 @@ export function UserManagement({ type }: UserManagementProps) {
                             selectedUser.idPhoto.trim() !== "" ? (
                               <>
                                 <img
-                                  src={buildThumbnailUrl(selectedUser.idPhoto, 128)}
+                                  src={buildThumbnailUrl(
+                                    selectedUser.idPhoto,
+                                    128
+                                  )}
                                   alt="School ID Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
                                   onClick={() => {
                                     setZoomedPhoto({
-                                      url: buildProfilePhotoUrl(selectedUser.idPhoto!, 400),
+                                      url: buildProfilePhotoUrl(
+                                        selectedUser.idPhoto!,
+                                        400
+                                      ),
                                       type: "School ID Photo",
                                     });
                                     setIsPhotoZoomOpen(true);

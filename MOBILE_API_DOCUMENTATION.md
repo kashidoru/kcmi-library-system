@@ -11,6 +11,7 @@ This document describes the mobile API endpoints that implement the book copy av
 Returns a list of books with aggregated copy availability information.
 
 #### Query Parameters:
+
 - `search` (optional): Search query for title, author, ISBN, category, etc.
 - `category` (optional): Filter by book category
 - `availability` (optional): Filter by availability (`available`, `unavailable`, `all`)
@@ -18,6 +19,7 @@ Returns a list of books with aggregated copy availability information.
 - `limit` (optional): Items per page (default: 20)
 
 #### Response Format:
+
 ```json
 {
   "success": true,
@@ -44,6 +46,7 @@ Returns a list of books with aggregated copy availability information.
 ```
 
 #### Features:
+
 - ✅ Shows total copies vs. available copies count
 - ✅ No individual copy details in catalog view (only aggregated counts)
 - ✅ Search across multiple fields
@@ -55,6 +58,7 @@ Returns a list of books with aggregated copy availability information.
 Returns detailed information about a specific book including individual copy statuses.
 
 #### Response Format:
+
 ```json
 {
   "success": true,
@@ -108,6 +112,7 @@ Returns detailed information about a specific book including individual copy sta
 ```
 
 #### Features:
+
 - ✅ Complete book information
 - ✅ Individual copy details with status
 - ✅ Borrower information for borrowed copies
@@ -119,6 +124,7 @@ Returns detailed information about a specific book including individual copy sta
 Advanced search functionality with copy availability filtering.
 
 #### Query Parameters:
+
 - `q` (required): Search query
 - `category` (optional): Filter by category
 - `availability` (optional): Filter by availability
@@ -126,6 +132,7 @@ Advanced search functionality with copy availability filtering.
 - `limit` (optional): Items per page
 
 #### Response Format:
+
 ```json
 {
   "success": true,
@@ -139,6 +146,7 @@ Advanced search functionality with copy availability filtering.
 ```
 
 #### Features:
+
 - ✅ Full-text search across multiple fields
 - ✅ Availability-based filtering
 - ✅ Results sorted by availability (available books first)
@@ -149,16 +157,11 @@ Advanced search functionality with copy availability filtering.
 Returns all available book categories for filtering.
 
 #### Response Format:
+
 ```json
 {
   "success": true,
-  "data": [
-    "Fiction",
-    "Mathematics",
-    "Science",
-    "History",
-    "Literature"
-  ]
+  "data": ["Fiction", "Mathematics", "Science", "History", "Literature"]
 }
 ```
 
@@ -167,10 +170,12 @@ Returns all available book categories for filtering.
 Real-time availability information for specific books.
 
 #### Query Parameters:
+
 - `bookId` (optional): Book ID
 - `isbn` (optional): Book ISBN
 
 #### Response Format:
+
 ```json
 {
   "success": true,
@@ -191,6 +196,7 @@ Real-time availability information for specific books.
 ```
 
 #### Features:
+
 - ✅ Real-time copy counts by status
 - ✅ Detailed copy information
 - ✅ Overall availability status
@@ -200,10 +206,12 @@ Real-time availability information for specific books.
 Returns books borrowed by a specific user.
 
 #### Query Parameters:
+
 - `status` (optional): Filter by status (`borrowed`, `returned`, `overdue`, `all`)
 - `includeHistory` (optional): Include returned books
 
 #### Response Format:
+
 ```json
 {
   "success": true,
@@ -220,6 +228,7 @@ Returns books borrowed by a specific user.
 Borrows a specific book copy for a user.
 
 #### Request Body:
+
 ```json
 {
   "expectedReturnDate": "2025-05-15T00:00:00Z"
@@ -227,6 +236,7 @@ Borrows a specific book copy for a user.
 ```
 
 #### Response Format:
+
 ```json
 {
   "success": true,
@@ -247,6 +257,7 @@ Borrows a specific book copy for a user.
 The system uses the existing Prisma schema with the following key models:
 
 ### Book Model:
+
 ```prisma
 model book {
   id                 String
@@ -260,6 +271,7 @@ model book {
 ```
 
 ### Book Copy Model:
+
 ```prisma
 model bookcopy {
   id                 String
@@ -275,6 +287,7 @@ model bookcopy {
 ```
 
 ### Borrow Transaction Model:
+
 ```prisma
 model borrowtransaction {
   id                String
@@ -291,6 +304,7 @@ model borrowtransaction {
 ## 🔄 Copy Status Management
 
 ### Available Statuses:
+
 - **AVAILABLE**: Copy can be borrowed
 - **BORROWED**: Copy is currently borrowed
 - **RESERVED**: Copy is reserved for a specific user
@@ -298,6 +312,7 @@ model borrowtransaction {
 - **LOST**: Copy is lost
 
 ### Status Transitions:
+
 1. **Available → Borrowed**: When a user borrows the copy
 2. **Borrowed → Available**: When the copy is returned
 3. **Available → Reserved**: When a user reserves the copy
@@ -306,17 +321,20 @@ model borrowtransaction {
 ## 🧮 Business Logic
 
 ### 1. Availability Calculation:
+
 - `totalCopies`: Count of all non-lost copies
 - `availableCopies`: Count of copies with status "AVAILABLE"
 - Real-time calculation based on current copy statuses
 
 ### 2. Borrowing Rules:
+
 - Users can only borrow available copies
 - Copy status changes from "AVAILABLE" to "BORROWED"
 - Book's `availableCopies` count decreases
 - Borrowing transaction is created
 
 ### 3. Return Rules:
+
 - Copy status changes from "BORROWED" to "AVAILABLE"
 - Book's `availableCopies` count increases
 - Return transaction is recorded
@@ -324,17 +342,20 @@ model borrowtransaction {
 ## 🔒 Security & Validation
 
 ### 1. User Authorization:
+
 - User ID validation in borrow endpoints
 - Status checks (ACTIVE users only)
 - Borrowing limit enforcement (max 3 books)
 
 ### 2. Data Validation:
+
 - Book existence validation
 - Copy availability validation
 - Overdue book checks
 - Fine calculations
 
 ### 3. Error Handling:
+
 - Comprehensive error codes
 - User-friendly error messages
 - Proper HTTP status codes
@@ -342,10 +363,11 @@ model borrowtransaction {
 ## 📱 Frontend Integration
 
 ### 1. Book Catalog Screen:
+
 ```javascript
 // Show available copies count
 <Text style={styles.availabilityText}>
-  {book.availableCopies > 0 
+  {book.availableCopies > 0
     ? `${book.availableCopies} copy${book.availableCopies === 1 ? '' : 'ies'} available`
     : 'No copies available'
   }
@@ -358,34 +380,40 @@ model borrowtransaction {
 ```
 
 ### 2. Book Details Screen:
+
 ```javascript
 // Show copy-level availability
 <Text style={styles.copiesText}>
   {book.availableCopies} of {book.totalCopies} copies available
-</Text>
+</Text>;
 
 // Show individual copy statuses
-{book.copies.map((copy, index) => (
-  <View key={copy.id} style={styles.copyItem}>
-    <Text style={styles.copyId}>Copy #{copy.copyNumber}</Text>
-    <Text style={styles.copyStatus}>{copy.status}</Text>
-    <Text style={styles.copyLocation}>{copy.location}</Text>
-  </View>
-))}
+{
+  book.copies.map((copy, index) => (
+    <View key={copy.id} style={styles.copyItem}>
+      <Text style={styles.copyId}>Copy #{copy.copyNumber}</Text>
+      <Text style={styles.copyStatus}>{copy.status}</Text>
+      <Text style={styles.copyLocation}>{copy.location}</Text>
+    </View>
+  ));
+}
 ```
 
 ### 3. Borrow Button Logic:
+
 ```javascript
-{book.availableCopies > 0 ? (
-  <TouchableOpacity onPress={handleBorrowBook}>
-    <Text>📚 Borrow This Book</Text>
-  </TouchableOpacity>
-) : (
-  <View style={styles.unavailableMessage}>
-    <Text>This book is currently unavailable</Text>
-    <Text>All copies are borrowed, reserved, or unavailable</Text>
-  </View>
-)}
+{
+  book.availableCopies > 0 ? (
+    <TouchableOpacity onPress={handleBorrowBook}>
+      <Text>📚 Borrow This Book</Text>
+    </TouchableOpacity>
+  ) : (
+    <View style={styles.unavailableMessage}>
+      <Text>This book is currently unavailable</Text>
+      <Text>All copies are borrowed, reserved, or unavailable</Text>
+    </View>
+  );
+}
 ```
 
 ## 🧪 Testing
@@ -393,16 +421,19 @@ model borrowtransaction {
 ### Test Scenarios:
 
 1. **Multiple Copies Available**:
+
    - Book has 3 copies, 2 available, 1 borrowed
    - User sees "2 copies available"
    - User can borrow one available copy
 
 2. **All Copies Borrowed**:
+
    - Book has 3 copies, all borrowed
    - User sees "No copies available"
    - Borrow button is disabled
 
 3. **Copy Status Changes**:
+
    - Borrow copy → status changes to "borrowed"
    - Return copy → status changes to "available"
    - Damage copy → status changes to "damaged"
@@ -415,16 +446,19 @@ model borrowtransaction {
 ## 🚀 Performance Considerations
 
 ### 1. Database Optimization:
+
 - Proper indexing on frequently queried fields
 - Efficient JOIN operations
 - Pagination to limit result sets
 
 ### 2. Caching Strategy:
+
 - Cache book catalog data
 - Cache user borrowing status
 - Real-time availability updates
 
 ### 3. Query Optimization:
+
 - Selective field loading
 - Efficient filtering
 - Proper ordering
@@ -432,16 +466,19 @@ model borrowtransaction {
 ## 🔄 Future Enhancements
 
 ### 1. Reservation System:
+
 - Allow users to reserve unavailable copies
 - Automatic notification when copies become available
 - Reservation expiry management
 
 ### 2. Advanced Search:
+
 - Full-text search with relevance scoring
 - Faceted search by multiple criteria
 - Search suggestions and autocomplete
 
 ### 3. Real-time Updates:
+
 - WebSocket integration for live availability updates
 - Push notifications for due dates
 - Live borrowing status updates
@@ -451,10 +488,12 @@ model borrowtransaction {
 ### Common Issues:
 
 1. **Copy Status Not Updating**:
+
    - Check if copy status is properly updated in borrow/return operations
    - Verify database triggers and constraints
 
 2. **Availability Counts Incorrect**:
+
    - Ensure `totalCopies` and `availableCopies` are calculated correctly
    - Check for lost/damaged copy handling
 
@@ -464,6 +503,7 @@ model borrowtransaction {
    - Consider implementing search caching
 
 ### Debug Information:
+
 - All API endpoints include comprehensive logging
 - Error responses include detailed error codes
 - Database queries are logged for debugging
@@ -477,6 +517,6 @@ This mobile API system provides:
 ✅ **Comprehensive search and filtering** capabilities  
 ✅ **Proper borrowing and return** logic  
 ✅ **User-friendly error handling** and validation  
-✅ **Scalable architecture** for future enhancements  
+✅ **Scalable architecture** for future enhancements
 
 The system follows the frontend dev instructions exactly, providing accurate book availability information and enabling proper copy-level operations for mobile library applications. 🚀

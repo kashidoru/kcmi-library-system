@@ -13,7 +13,33 @@ export class CloudinaryService {
   private config: CloudinaryConfig;
 
   private constructor() {
-    this.config = {
+    this.config = this.parseCloudinaryConfig();
+  }
+
+  private parseCloudinaryConfig(): CloudinaryConfig {
+    // Try to parse CLOUDINARY_URL first
+    const cloudinaryUrl = process.env.CLOUDINARY_URL;
+    if (cloudinaryUrl) {
+      try {
+        // Parse: cloudinary://API_KEY:API_SECRET@CLOUD_NAME
+        const url = new URL(cloudinaryUrl);
+        const auth = url.username.split(':');
+        const apiKey = auth[0];
+        const apiSecret = auth[1];
+        const cloudName = url.hostname;
+        
+        return {
+          cloudName,
+          apiKey,
+          apiSecret
+        };
+      } catch (error) {
+        console.warn('Failed to parse CLOUDINARY_URL, falling back to individual variables');
+      }
+    }
+
+    // Fallback to individual environment variables
+    return {
       cloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'demo',
       apiKey: process.env.CLOUDINARY_API_KEY,
       apiSecret: process.env.CLOUDINARY_API_SECRET,
@@ -32,6 +58,20 @@ export class CloudinaryService {
    */
   public getCloudName(): string {
     return this.config.cloudName;
+  }
+
+  /**
+   * Get the API key (for server-side operations)
+   */
+  public getApiKey(): string | undefined {
+    return this.config.apiKey;
+  }
+
+  /**
+   * Get the API secret (for server-side operations)
+   */
+  public getApiSecret(): string | undefined {
+    return this.config.apiSecret;
   }
 
   /**
@@ -202,6 +242,18 @@ export class CloudinaryService {
       .map(([size, url]) => `${url} ${size}`)
       .join(', ');
   }
+
+  /**
+   * Debug method to show current configuration
+   */
+  public debugConfig(): void {
+    console.log('Cloudinary Configuration:', {
+      cloudName: this.config.cloudName,
+      hasApiKey: !!this.config.apiKey,
+      hasApiSecret: !!this.config.apiSecret,
+      source: process.env.CLOUDINARY_URL ? 'CLOUDINARY_URL' : 'individual variables'
+    });
+  }
 }
 
 // Export singleton instance
@@ -225,3 +277,6 @@ export const isCloudinaryUrl = (url: string) =>
 
 export const extractPublicId = (url: string) => 
   cloudinaryService.extractPublicId(url);
+
+export const debugCloudinaryConfig = () => 
+  cloudinaryService.debugConfig();

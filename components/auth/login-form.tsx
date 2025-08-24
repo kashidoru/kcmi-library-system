@@ -92,9 +92,7 @@ export function LoginForm() {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             KCMI Library System
           </h1>
-          <p className="text-sm text-gray-600">
-            Kings College of Marbel Inc.
-          </p>
+          <p className="text-sm text-gray-600">Kings College of Marbel Inc.</p>
         </div>
 
         {/* Login Form */}
@@ -138,9 +136,7 @@ export function LoginForm() {
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
                 value={credentials.password}
-                onChange={(e) =>
-                  handleInputChange("password", e.target.value)
-                }
+                onChange={(e) => handleInputChange("password", e.target.value)}
                 className="h-9 border-gray-300 focus:border-blue-500 focus:ring-blue-500 pr-10"
                 required
               />

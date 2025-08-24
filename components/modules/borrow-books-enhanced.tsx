@@ -30,6 +30,7 @@ import {
   Clock,
   XCircle,
   Info,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { useUsers } from "@/hooks/use-users";
@@ -96,6 +97,11 @@ export function BorrowBooksEnhanced() {
   const [fromReservation, setFromReservation] = useState(false);
   const [reservationData, setReservationData] = useState<any>(null);
 
+  // Multiple book selection state
+  const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
+  const [bulkBorrowItems, setBulkBorrowItems] = useState<any[]>([]);
+  const [bulkBorrowProcessing, setBulkBorrowProcessing] = useState(false);
+
   // Use hooks for data
   const {
     users: allUsers,
@@ -109,6 +115,12 @@ export function BorrowBooksEnhanced() {
     getAvailableCopies,
     updateCopyStatus,
   } = useBookCopies();
+  const {
+    createTransaction,
+    loading: transactionLoading,
+    transactions,
+    refreshTransactions: refreshBorrows,
+  } = useBorrowTransactions();
 
   // Handle pre-filled reservation data
   useEffect(() => {
@@ -193,8 +205,6 @@ export function BorrowBooksEnhanced() {
       firstCopy: allCopies[0],
     });
   }, [allCopies, copiesLoading, copiesError]);
-  const { createTransaction, loading: transactionLoading } =
-    useBorrowTransactions();
 
   // Calculate due date based on user role
   const calculateDueDate = (userRole: string): Date => {
@@ -327,6 +337,243 @@ export function BorrowBooksEnhanced() {
       title: "QR Scan Error",
       description: error,
       variant: "destructive",
+    });
+  };
+
+  // Toggle book selection for multiple borrowing
+  const toggleBookSelection = (bookCopyId: string) => {
+    console.log("Toggling selection for book copy:", bookCopyId);
+    const newSelected = new Set(selectedBooks);
+    if (newSelected.has(bookCopyId)) {
+      newSelected.delete(bookCopyId);
+      console.log("Removed from selection");
+    } else {
+      newSelected.add(bookCopyId);
+      console.log("Added to selection");
+    }
+    console.log("Current selection:", Array.from(newSelected));
+    setSelectedBooks(newSelected);
+  };
+
+  // Add selected books to borrow list
+  const addSelectedBooksToBorrowList = () => {
+    console.log("Adding selected books to borrow list");
+    console.log("Selected books:", Array.from(selectedBooks));
+    console.log("Selected borrower:", selectedBorrower);
+
+    if (selectedBooks.size === 0) {
+      toast({
+        title: "No Books Selected",
+        description: "Please select books first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!selectedBorrower) {
+      toast({
+        title: "No Borrower Selected",
+        description: "Please select a borrower first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check current borrowing status
+    const currentBorrows = transactions.filter(
+      (transaction) =>
+        transaction.userId === selectedBorrower.id && !transaction.returnDate
+    ).length;
+
+    console.log("Current borrows:", currentBorrows);
+
+    if (currentBorrows >= 3) {
+      toast({
+        title: "Borrowing Limit Reached",
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} has already borrowed 3 books and cannot borrow more.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const remainingSlots = 3 - currentBorrows;
+    if (selectedBooks.size > remainingSlots) {
+      toast({
+        title: "Borrowing Limit Exceeded",
+        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} can only borrow ${remainingSlots} more book(s).`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Add selected books to borrow list
+    const newItems: any[] = [];
+    selectedBooks.forEach((bookCopyId) => {
+      console.log("Processing book copy ID:", bookCopyId);
+      const copy = allCopies.find((c) => c.id === bookCopyId);
+      console.log("Found copy:", copy);
+
+      if (copy && copy.status === "AVAILABLE") {
+        const newItem = {
+          book: copy.book,
+          bookCopy: copy,
+          borrower: selectedBorrower,
+          expectedReturnDate: new Date(
+            Date.now() + 14 * 24 * 60 * 60 * 1000
+          ).toISOString(),
+        };
+
+        newItems.push(newItem);
+        console.log("Added new item:", newItem);
+      }
+    });
+
+    console.log("Total new items:", newItems.length);
+    console.log("Current bulk borrow items:", bulkBorrowItems.length);
+
+    if (newItems.length === 0) {
+      toast({
+        title: "No Valid Books",
+        description: "None of the selected books are available for borrowing.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setBulkBorrowItems([...bulkBorrowItems, ...newItems]);
+    setSelectedBooks(new Set());
+
+    toast({
+      title: "Books Added to Borrow List",
+      description: `Added ${newItems.length} book(s) to borrow list for ${selectedBorrower.firstName} ${selectedBorrower.lastName}`,
+    });
+  };
+
+  // Process bulk borrow
+  const processBulkBorrow = async () => {
+    if (bulkBorrowItems.length === 0) {
+      toast({
+        title: "No Books to Borrow",
+        description: "Please add books to the borrow list first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setBulkBorrowProcessing(true);
+
+    try {
+      const results = [];
+      const errors = [];
+
+      for (const item of bulkBorrowItems) {
+        try {
+          // Check borrowing limit again before processing
+          const currentBorrows = transactions.filter(
+            (transaction) =>
+              transaction.userId === item.borrower.id && !transaction.returnDate
+          ).length;
+
+          if (currentBorrows >= 3) {
+            errors.push(
+              `${item.book.title} - ${item.borrower.firstName} ${item.borrower.lastName} has reached borrowing limit (${currentBorrows}/3)`
+            );
+            continue;
+          }
+
+          // Check if this specific book copy is still available
+          const isStillAvailable = allCopies.find(
+            (copy) =>
+              copy.id === item.bookCopy.id && copy.status === "AVAILABLE"
+          );
+
+          if (!isStillAvailable) {
+            errors.push(
+              `${item.book.title} - Copy #${item.bookCopy.copyNumber} is no longer available`
+            );
+            continue;
+          }
+
+          const result = await createTransaction({
+            userId: item.borrower.id,
+            bookCopyId: item.bookCopy.id,
+            initialCondition: item.bookCopy.condition || "GOOD",
+          });
+
+          if (result) {
+            // Update copy status to borrowed
+            await updateCopyStatus(item.bookCopy.id, "BORROWED");
+
+            results.push(
+              `${item.book.title} - Successfully borrowed by ${item.borrower.firstName} ${item.borrower.lastName}`
+            );
+          } else {
+            errors.push(`${item.book.title} - Failed to create transaction`);
+          }
+        } catch (error) {
+          errors.push(
+            `${item.book.title} - ${
+              error instanceof Error ? error.message : "Unknown error"
+            }`
+          );
+        }
+      }
+
+      // Show results
+      if (results.length > 0) {
+        toast({
+          title: "Bulk Borrow Results",
+          description: `Successfully borrowed ${results.length} book(s). ${
+            errors.length > 0 ? `${errors.length} failed.` : ""
+          }`,
+        });
+      }
+
+      if (errors.length > 0) {
+        toast({
+          title: "Some Books Failed to Borrow",
+          description: errors.join("\n"),
+          variant: "destructive",
+        });
+      }
+
+      // Clear bulk borrow list if all successful
+      if (errors.length === 0) {
+        setBulkBorrowItems([]);
+
+        // Refresh transactions to show updated borrowing status
+        await refreshBorrows();
+      }
+    } catch (error) {
+      toast({
+        title: "Bulk Borrow Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "An error occurred during bulk borrowing",
+        variant: "destructive",
+      });
+    } finally {
+      setBulkBorrowProcessing(false);
+    }
+  };
+
+  // Clear bulk borrow list
+  const clearBulkBorrow = () => {
+    setBulkBorrowItems([]);
+    toast({
+      title: "Borrow List Cleared",
+      description: "All books have been removed from the borrow list",
+    });
+  };
+
+  // Remove book from bulk borrow list
+  const removeFromBulkBorrow = (index: number) => {
+    const removedItem = bulkBorrowItems[index];
+    setBulkBorrowItems(bulkBorrowItems.filter((_, i) => i !== index));
+    toast({
+      title: "Book Removed",
+      description: `${removedItem.book.title} removed from borrow list`,
     });
   };
 
@@ -556,37 +803,66 @@ export function BorrowBooksEnhanced() {
                 {filteredBooks.map((copy) => (
                   <div
                     key={copy.id}
-                    className="p-4 border border-slate-200 rounded-lg cursor-pointer hover:border-slate-400 hover:bg-slate-50 transition-all duration-200 bg-white shadow-sm"
-                    onClick={() => {
-                      setScannedCopy(copy);
-                      setConditionAssessment(copy.condition);
-                      setBookSearch("");
-                    }}
+                    className={`p-4 border rounded-lg cursor-pointer hover:border-slate-400 hover:bg-slate-50 transition-all duration-200 bg-white shadow-sm ${
+                      selectedBooks.has(copy.id)
+                        ? "border-blue-500 bg-blue-50"
+                        : "border-slate-200"
+                    }`}
+                    onClick={() => toggleBookSelection(copy.id)}
                   >
-                    <div className="font-medium text-slate-900">
-                      {copy.book.title}
-                    </div>
-                    <div className="text-sm text-slate-600 mb-2">
-                      {copy.book.author}
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
-                        Copy #{copy.copyNumber}
-                      </span>
-                      <div className="flex space-x-2">
-                        <Badge variant="outline" className="text-xs">
-                          {copy.condition}
-                        </Badge>
-                        <Badge
-                          variant="default"
-                          className="text-xs bg-slate-100 text-slate-800"
-                        >
-                          Available
-                        </Badge>
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
+                          selectedBooks.has(copy.id)
+                            ? "border-blue-500 bg-blue-500 text-white"
+                            : "border-slate-300"
+                        }`}
+                      >
+                        {selectedBooks.has(copy.id) && (
+                          <div className="w-2 h-2 bg-white rounded-full"></div>
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div className="font-medium text-slate-900">
+                          {copy.book.title}
+                        </div>
+                        <div className="text-sm text-slate-600 mb-2">
+                          {copy.book.author}
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
+                            Copy #{copy.copyNumber}
+                          </span>
+                          <div className="flex space-x-2">
+                            <Badge variant="outline" className="text-xs">
+                              {copy.condition}
+                            </Badge>
+                            <Badge
+                              variant="default"
+                              className="text-xs bg-slate-100 text-slate-800"
+                            >
+                              Available
+                            </Badge>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {selectedBooks.size > 0 && selectedBorrower && (
+              <div className="pt-4 border-t">
+                <Button
+                  onClick={addSelectedBooksToBorrowList}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                  disabled={bulkBorrowProcessing}
+                >
+                  <BookOpen className="h-4 w-4 mr-2" />
+                  Add {selectedBooks.size} Selected Book
+                  {selectedBooks.size > 1 ? "s" : ""} to Borrow List
+                </Button>
               </div>
             )}
           </div>
@@ -1055,6 +1331,141 @@ export function BorrowBooksEnhanced() {
                   >
                     {isProcessing ? "Processing..." : "Process Borrowing"}
                   </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Multiple Book Borrowing */}
+          <Card className="border border-slate-200 bg-white shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5" />
+                Multiple Book Borrowing
+              </CardTitle>
+              <CardDescription className="text-slate-600">
+                Borrow multiple books at once while respecting borrowing limits
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="text-sm text-slate-600">
+                  <span className="font-medium">Selected Books:</span>{" "}
+                  {selectedBooks.size}
+                </div>
+                <div className="text-sm text-slate-600">
+                  <span className="font-medium">In Borrow List:</span>{" "}
+                  {bulkBorrowItems.length}
+                </div>
+                {selectedBorrower && (
+                  <div className="text-sm text-slate-600">
+                    <span className="font-medium">Current Borrows:</span>{" "}
+                    {
+                      transactions.filter(
+                        (transaction) =>
+                          transaction.userId === selectedBorrower.id &&
+                          !transaction.returnDate
+                      ).length
+                    }
+                    /3
+                  </div>
+                )}
+
+                {selectedBooks.size > 0 && selectedBorrower && (
+                  <div className="pt-3 border-t">
+                    <Button
+                      onClick={addSelectedBooksToBorrowList}
+                      className="w-full bg-blue-600 hover:bg-blue-700"
+                      disabled={bulkBorrowProcessing}
+                    >
+                      <BookOpen className="h-4 w-4 mr-2" />
+                      Add {selectedBooks.size} Selected Book
+                      {selectedBooks.size > 1 ? "s" : ""} to Borrow List
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Bulk Borrow List */}
+          {bulkBorrowItems.length > 0 && (
+            <Card className="border border-slate-200 bg-white shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Borrow List ({bulkBorrowItems.length} books)
+                </CardTitle>
+                <CardDescription className="text-slate-600">
+                  Books to be borrowed in this session
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {bulkBorrowItems.map((item, index) => (
+                    <div
+                      key={`${item.book.id}-${item.borrower.id}`}
+                      className="p-4 border rounded-lg bg-slate-50"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="font-semibold text-slate-900 mb-1">
+                            {item.book.title}
+                          </div>
+                          <div className="text-sm text-slate-600 mb-2">
+                            <span className="font-medium">Author:</span>{" "}
+                            {item.book.author}
+                          </div>
+                          <div className="text-sm text-slate-600 mb-2">
+                            <span className="font-medium">Borrower:</span>{" "}
+                            {item.borrower.firstName} {item.borrower.lastName}
+                          </div>
+                          <div className="text-sm text-slate-600">
+                            <span className="font-medium">Due Date:</span>{" "}
+                            {new Date(
+                              item.expectedReturnDate || ""
+                            ).toLocaleDateString()}
+                          </div>
+                        </div>
+                        <Button
+                          onClick={() => removeFromBulkBorrow(index)}
+                          variant="outline"
+                          size="sm"
+                          className="ml-4"
+                        >
+                          <XCircle className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="flex gap-3 pt-4 border-t">
+                    <Button
+                      onClick={processBulkBorrow}
+                      disabled={bulkBorrowProcessing}
+                      className="flex-1 bg-green-600 hover:bg-green-700"
+                    >
+                      {bulkBorrowProcessing ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          <BookOpen className="h-4 w-4 mr-2" />
+                          Process Bulk Borrow ({bulkBorrowItems.length} books)
+                        </>
+                      )}
+                    </Button>
+
+                    <Button
+                      onClick={clearBulkBorrow}
+                      variant="outline"
+                      disabled={bulkBorrowProcessing}
+                    >
+                      Clear All
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>

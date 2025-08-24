@@ -31,16 +31,25 @@ export function LoginForm() {
     e.preventDefault();
 
     if (credentials.username && credentials.password) {
-      const success = await login(credentials.username, credentials.password);
+      setIsLoading(true);
+      setError("");
 
-      if (success) {
-        toast({
-          title: "Login Successful",
-          description: `Welcome back!`,
-        });
-        router.push("/dashboard");
-      } else {
-        setError("Invalid username or password");
+      try {
+        const success = await login(credentials.username, credentials.password);
+
+        if (success) {
+          toast({
+            title: "Login Successful",
+            description: `Welcome back!`,
+          });
+          router.push("/dashboard");
+        } else {
+          setError("Invalid username or password");
+        }
+      } catch (error) {
+        setError("An error occurred during login. Please try again.");
+      } finally {
+        setIsLoading(false);
       }
     } else {
       setError("Please fill in all fields");

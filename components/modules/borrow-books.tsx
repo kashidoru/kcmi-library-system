@@ -581,7 +581,7 @@ export function BorrowBooks() {
     console.log("Adding selected books to borrow list");
     console.log("Selected books:", Array.from(selectedBooks));
     console.log("Selected borrower:", selectedBorrower);
-    
+
     if (selectedBooks.size === 0) {
       toast({
         title: "No Books Selected",
@@ -633,7 +633,7 @@ export function BorrowBooks() {
       console.log("Processing book copy ID:", bookCopyId);
       const copy = allCopies.find((c) => c.id === bookCopyId);
       console.log("Found copy:", copy);
-      
+
       if (copy && copy.status === "AVAILABLE") {
         const bookData: BookType = {
           id: copy.book.id,

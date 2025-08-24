@@ -557,7 +557,7 @@ export function ReturnBooks() {
   // Add book to bulk return list
   const addToBulkReturn = (borrow: ActiveBorrow) => {
     // Check if already in list
-    if (bulkReturnItems.some(item => item.id === borrow.id)) {
+    if (bulkReturnItems.some((item) => item.id === borrow.id)) {
       toast({
         title: "Book Already Added",
         description: "This book is already in the return list.",
@@ -572,7 +572,8 @@ export function ReturnBooks() {
       if (borrow.user.id !== firstUser) {
         toast({
           title: "Different User",
-          description: "You can only return books from the same user. Please clear the current list first.",
+          description:
+            "You can only return books from the same user. Please clear the current list first.",
           variant: "destructive",
         });
         return;
@@ -580,9 +581,9 @@ export function ReturnBooks() {
     }
 
     setBulkReturnItems([...bulkReturnItems, borrow]);
-    setBulkReturnConditions(prev => ({
+    setBulkReturnConditions((prev) => ({
       ...prev,
-      [borrow.id]: borrow.initialCondition
+      [borrow.id]: borrow.initialCondition,
     }));
 
     toast({
@@ -775,11 +776,10 @@ export function ReturnBooks() {
               </CardTitle>
               <CardDescription>Scan book or borrower QR codes</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="w-full h-96 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden relative">
-                <QRScanner 
-                  onScan={handleBookScan} 
-                  isActive={true}
+            <CardContent>
+              <div className="space-y-4">
+                <QRScanner
+                  onScan={handleBookScan}
                   onError={(error) => {
                     toast({
                       title: "QR Scan Error",
@@ -787,22 +787,33 @@ export function ReturnBooks() {
                       variant: "destructive",
                     });
                   }}
-                  className="w-full h-full"
+                  isActive={true}
+                  className="w-full"
                 />
-                {/* Scanning overlay */}
-                <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 border-2 border-white rounded-lg">
-                    <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-blue-500 rounded-tl-lg"></div>
-                    <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-blue-500 rounded-tr-lg"></div>
-                    <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-blue-500 rounded-bl-lg"></div>
-                    <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-blue-500 rounded-br-lg"></div>
+
+                <div className="border-t pt-4">
+                  <p className="text-sm text-gray-600 mb-2">Quick Actions:</p>
+                  <div className="space-y-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => {
+                        setSelectedReturn(null);
+                        setBookCondition("");
+                        setReturnNotes("");
+                        setActionType("return");
+                        setCanRenew(false);
+                        setRenewalReason("");
+                        setRenewalNotes("");
+                        setBulkReturnItems([]);
+                        setBulkReturnConditions({});
+                      }}
+                    >
+                      Clear All Selections
+                    </Button>
                   </div>
                 </div>
-              </div>
-              <div className="text-center text-gray-600">
-                <p className="text-sm">
-                  Point your camera at a book or user QR code to scan
-                </p>
               </div>
             </CardContent>
           </Card>
@@ -1079,7 +1090,9 @@ export function ReturnBooks() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookOpen className="h-5 w-5" />
-              Return List for {bulkReturnItems[0]?.user.firstName} {bulkReturnItems[0]?.user.lastName} ({bulkReturnItems.length} books)
+              Return List for {bulkReturnItems[0]?.user.firstName}{" "}
+              {bulkReturnItems[0]?.user.lastName} ({bulkReturnItems.length}{" "}
+              books)
             </CardTitle>
             <CardDescription>
               Books to be returned for this user

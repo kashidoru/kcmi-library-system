@@ -124,6 +124,17 @@ interface User {
   librarianRole?: string;
   studentPhoto?: string;
   idPhoto?: string;
+  // Photo approval fields
+  studentPhotoApproved?: boolean;
+  idPhotoApproved?: boolean;
+  studentPhotoRejected?: boolean;
+  idPhotoRejected?: boolean;
+  studentPhotoRejectionReason?: string;
+  idPhotoRejectionReason?: string;
+  studentPhotoApprovedBy?: string;
+  idPhotoApprovedBy?: string;
+  studentPhotoApprovedAt?: string;
+  idPhotoApprovedAt?: string;
   qrCode?: string;
   deactivationReason?: string;
   deactivationDate?: string;
@@ -190,6 +201,21 @@ export function UserManagement({ type }: UserManagementProps) {
     fineAmount: number;
   } | null>(null);
 
+  // Photo approval states
+  const [photoApprovalDialog, setPhotoApprovalDialog] = useState<{
+    isOpen: boolean;
+    user: User | null;
+    photoType: "studentPhoto" | "idPhoto" | null;
+    action: "approve" | "reject" | null;
+  }>({
+    isOpen: false,
+    user: null,
+    photoType: null,
+    action: null,
+  });
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [isProcessingApproval, setIsProcessingApproval] = useState(false);
+
   // Form states
   const [formData, setFormData] = useState({
     firstName: "",
@@ -255,6 +281,96 @@ export function UserManagement({ type }: UserManagementProps) {
       setUserBorrowingStatus(null);
     }
   }, []);
+
+  // Photo approval functions
+  const openPhotoApprovalDialog = (
+    user: User,
+    photoType: "studentPhoto" | "idPhoto",
+    action: "approve" | "reject"
+  ) => {
+    setPhotoApprovalDialog({
+      isOpen: true,
+      user,
+      photoType,
+      action,
+    });
+    setRejectionReason("");
+  };
+
+  const closePhotoApprovalDialog = () => {
+    setPhotoApprovalDialog({
+      isOpen: false,
+      user: null,
+      photoType: null,
+      action: null,
+    });
+    setRejectionReason("");
+  };
+
+  const handlePhotoApproval = async () => {
+    if (
+      !photoApprovalDialog.user ||
+      !photoApprovalDialog.photoType ||
+      !photoApprovalDialog.action
+    ) {
+      return;
+    }
+
+    setIsProcessingApproval(true);
+    try {
+      const response = await fetch(
+        `/api/users/${photoApprovalDialog.user.id}/photo-approval`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            photoType: photoApprovalDialog.photoType,
+            action: photoApprovalDialog.action,
+            rejectionReason:
+              photoApprovalDialog.action === "reject"
+                ? rejectionReason
+                : undefined,
+            librarianId: currentUser?.id,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to process photo approval");
+      }
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success(data.message);
+
+        // Refresh users list
+        await refreshUsers();
+
+        // If account was activated, show success message
+        if (data.accountActivated) {
+          toast.success(
+            `Account activated successfully! Welcome email sent to ${photoApprovalDialog.user.email}`
+          );
+        }
+
+        closePhotoApprovalDialog();
+      } else {
+        throw new Error(data.error || "Failed to process photo approval");
+      }
+    } catch (error) {
+      console.error("Photo approval error:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to process photo approval"
+      );
+    } finally {
+      setIsProcessingApproval(false);
+    }
+  };
 
   const fetchArchivedUsers = useCallback(async () => {
     try {
@@ -1357,7 +1473,8 @@ export function UserManagement({ type }: UserManagementProps) {
                           : "Role"}
                       </TableHead>
                       <TableHead className="w-28">Created</TableHead>
-                      <TableHead className="w-32">Actions</TableHead>
+                      <TableHead className="w-40">Photo Status</TableHead>
+                      <TableHead className="w-48">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1390,6 +1507,54 @@ export function UserManagement({ type }: UserManagementProps) {
                           {new Date(user.dateCreated).toLocaleDateString()}
                         </TableCell>
                         <TableCell>
+                          <div className="space-y-1">
+                            {/* Student Photo Status */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-gray-600">
+                                Student Photo:
+                              </span>
+                              {user.studentPhotoApproved ? (
+                                <Badge variant="default" className="text-xs">
+                                  ✓ Approved
+                                </Badge>
+                              ) : user.studentPhotoRejected ? (
+                                <Badge
+                                  variant="destructive"
+                                  className="text-xs"
+                                >
+                                  ✗ Rejected
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-xs">
+                                  ⏳ Pending
+                                </Badge>
+                              )}
+                            </div>
+                            {/* ID Photo Status */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-gray-600">
+                                ID Photo:
+                              </span>
+                              {user.idPhotoApproved ? (
+                                <Badge variant="default" className="text-xs">
+                                  ✓ Approved
+                                </Badge>
+                              ) : user.idPhotoRejected ? (
+                                <Badge
+                                  variant="destructive"
+                                  className="text-xs"
+                                >
+                                  ✗ Rejected
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-xs">
+                                  ⏳ Pending
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
                           <div className="flex items-center space-x-2">
                             <Button
                               variant="outline"
@@ -1398,16 +1563,73 @@ export function UserManagement({ type }: UserManagementProps) {
                             >
                               <Eye className="w-4 h-4" />
                             </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedUser(user);
-                                setIsEditDialogOpen(true);
-                              }}
-                            >
-                              <Edit className="w-4 h-4" />
-                            </Button>
+                            {/* Photo Approval Buttons */}
+                            {user.studentPhoto &&
+                              !user.studentPhotoApproved && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    openPhotoApprovalDialog(
+                                      user,
+                                      "studentPhoto",
+                                      "approve"
+                                    )
+                                  }
+                                  className="text-green-600 hover:text-green-700"
+                                >
+                                  ✓ Approve Photo
+                                </Button>
+                              )}
+                            {user.studentPhoto &&
+                              !user.studentPhotoApproved && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    openPhotoApprovalDialog(
+                                      user,
+                                      "studentPhoto",
+                                      "reject"
+                                    )
+                                  }
+                                  className="text-red-600 hover:text-red-700"
+                                >
+                                  ✗ Reject Photo
+                                </Button>
+                              )}
+                            {user.idPhoto && !user.idPhotoApproved && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  openPhotoApprovalDialog(
+                                    user,
+                                    "idPhoto",
+                                    "approve"
+                                  )
+                                }
+                                className="text-green-600 hover:text-green-700"
+                              >
+                                ✓ Approve ID
+                              </Button>
+                            )}
+                            {user.idPhoto && !user.idPhotoApproved && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  openPhotoApprovalDialog(
+                                    user,
+                                    "idPhoto",
+                                    "reject"
+                                  )
+                                }
+                                className="text-red-600 hover:text-red-700"
+                              >
+                                ✗ Reject ID
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -2468,6 +2690,81 @@ export function UserManagement({ type }: UserManagementProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Photo Approval Dialog */}
+      <Dialog
+        open={photoApprovalDialog.isOpen}
+        onOpenChange={closePhotoApprovalDialog}
+      >
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>
+              {photoApprovalDialog.action === "approve" ? "Approve" : "Reject"}{" "}
+              {photoApprovalDialog.photoType === "studentPhoto"
+                ? "Student Photo"
+                : "ID Photo"}
+            </DialogTitle>
+            <DialogDescription>
+              {photoApprovalDialog.action === "approve"
+                ? `Are you sure you want to approve the ${
+                    photoApprovalDialog.photoType === "studentPhoto"
+                      ? "student photo"
+                      : "ID photo"
+                  } for ${photoApprovalDialog.user?.firstName} ${
+                    photoApprovalDialog.user?.lastName
+                  }?`
+                : `Are you sure you want to reject the ${
+                    photoApprovalDialog.photoType === "studentPhoto"
+                      ? "student photo"
+                      : "ID photo"
+                  } for ${photoApprovalDialog.user?.firstName} ${
+                    photoApprovalDialog.user?.lastName
+                  }?`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {photoApprovalDialog.action === "reject" && (
+            <div className="space-y-2">
+              <Label htmlFor="rejectionReason">
+                Rejection Reason (Optional)
+              </Label>
+              <Input
+                id="rejectionReason"
+                placeholder="e.g., Photo is blurry, not clear enough, wrong format..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+              />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={closePhotoApprovalDialog}
+              disabled={isProcessingApproval}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={
+                photoApprovalDialog.action === "approve"
+                  ? "default"
+                  : "destructive"
+              }
+              onClick={handlePhotoApproval}
+              disabled={isProcessingApproval}
+            >
+              {isProcessingApproval
+                ? "Processing..."
+                : `${
+                    photoApprovalDialog.action === "approve"
+                      ? "Approve"
+                      : "Reject"
+                  } Photo`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -180,6 +180,17 @@ model user {
   librarianRole         String?
   studentPhoto          String?
   idPhoto               String?
+  // Photo approval fields
+  studentPhotoApproved  Boolean              @default(false)
+  idPhotoApproved       Boolean              @default(false)
+  studentPhotoRejected  Boolean              @default(false)
+  idPhotoRejected       Boolean              @default(false)
+  studentPhotoRejectionReason String?
+  idPhotoRejectionReason String?
+  studentPhotoApprovedBy String?
+  idPhotoApprovedBy     String?
+  studentPhotoApprovedAt DateTime?
+  idPhotoApprovedAt     DateTime?
   deactivationReason    String?
   deactivationDate      DateTime?
   passwordHash          String?              @db.VarChar(255)

@@ -54,6 +54,17 @@ export async function GET(request: NextRequest) {
         librarianRole: true,
         studentPhoto: true,
         idPhoto: true,
+        // Photo approval fields
+        studentPhotoApproved: true,
+        idPhotoApproved: true,
+        studentPhotoRejected: true,
+        idPhotoRejected: true,
+        studentPhotoRejectionReason: true,
+        idPhotoRejectionReason: true,
+        studentPhotoApprovedBy: true,
+        idPhotoApprovedBy: true,
+        studentPhotoApprovedAt: true,
+        idPhotoApprovedAt: true,
         deactivationReason: true,
         deactivationDate: true,
         _count: {

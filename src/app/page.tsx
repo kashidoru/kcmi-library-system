@@ -39,7 +39,7 @@ export default function LandingPage() {
                   </p>
                 </div>
               </div>
-              <Link href="/login">
+              <Link href="/login" className="hidden md:block">
                 <Button className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 text-sm md:text-base md:px-4">
                   <Shield className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
                   <span className="hidden sm:inline">Librarian</span> Login
@@ -50,8 +50,8 @@ export default function LandingPage() {
         </header>
 
         {/* Hero Section */}
-        <section className="container mx-auto px-4 py-8 md:py-16">
-          <div className="text-center mb-8 md:mb-12">
+        <section className="container mx-auto px-4 py-8 md:py-16 flex md:block flex-1">
+          <div className="text-center mb-8 md:mb-12 m-auto md:m-0">
             <Badge
               variant="secondary"
               className="mb-4 md:mb-6 px-3 md:px-4 py-2 text-xs md:text-sm font-medium bg-white text-gray-800"
@@ -66,7 +66,7 @@ export default function LandingPage() {
             </p>
 
             {/* App Download Button */}
-            <div className="flex justify-center mb-6 md:mb-8">
+            <div className="flex justify-center mb-4 md:mb-6">
               <Button
                 size="lg"
                 className="bg-green-600 hover:bg-green-700 text-white px-6 md:px-8 py-3 text-base md:text-lg font-semibold w-full max-w-xs sm:w-auto"
@@ -75,6 +75,18 @@ export default function LandingPage() {
                 <Download className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                 Download App
               </Button>
+            </div>
+            <p className="text-xs md:text-sm text-white/90 mb-2 md:mb-4 px-4 max-w-xl mx-auto">
+              For students and users: Please download the mobile app to register
+              and access your account.
+            </p>
+            <div className="hidden md:block">
+              <Link
+                href="/login"
+                className="text-white underline/50 hover:underline text-sm"
+              >
+                Librarian Login (staff only)
+              </Link>
             </div>
           </div>
         </section>

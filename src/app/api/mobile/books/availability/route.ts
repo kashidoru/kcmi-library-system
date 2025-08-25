@@ -72,8 +72,8 @@ export async function GET(request: Request) {
       return {
         id: copy.id,
         copyNumber: copy.copyNumber,
-        status: copy.status.toLowerCase(),
-        condition: copy.condition.toLowerCase(),
+        status: copy.status, // ✅ UPPERCASE as per frontend spec
+        condition: copy.condition, // ✅ UPPERCASE as per frontend spec
         location: copy.location,
         dateAcquired: copy.dateAcquired,
         lastUpdated: copy.lastUpdated

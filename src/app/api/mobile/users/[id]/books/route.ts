@@ -80,6 +80,8 @@ export async function GET(
       return {
         id: transaction.id,
         bookId: transaction.bookId,
+        copyId: transaction.bookcopy?.id || null, // ✅ REQUIRED: For return/renew operations
+        copyNumber: transaction.bookcopy?.copyNumber || null, // ✅ OPTIONAL: Human-readable copy number
         bookTitle: transaction.book.title,
         bookAuthor: transaction.book.author,
         bookCover: '', // TODO: Add cover image support

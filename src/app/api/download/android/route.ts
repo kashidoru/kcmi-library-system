@@ -2,15 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   try {
-    const apkUrl = process.env.ANDROID_APK_URL;
+    // Direct redirect to Expo APK
+    const apkUrl = "https://expo.dev/artifacts/eas/4t3EQp9eCxY2jbFV5vTcKE.apk";
     
-    if (!apkUrl) {
-      return NextResponse.json(
-        { error: "Android APK URL not configured" },
-        { status: 500 }
-      );
-    }
-
     // Redirect to the APK file
     return NextResponse.redirect(apkUrl);
   } catch (error) {

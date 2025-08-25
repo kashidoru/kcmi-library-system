@@ -443,6 +443,7 @@ enum lost_damaged_report_resolutionType {
 }
 
 enum bookreservation_status {
+  PENDING
   ACTIVE
   READY
   EXPIRED

@@ -48,6 +48,8 @@ import {
   PieChart,
 } from "lucide-react";
 
+import { Chart } from "@/components/ui/chart";
+
 export function ReportsAnalysis() {
   const [selectedReport, setSelectedReport] = useState("total-borrowed");
   const [dateRange, setDateRange] = useState("current-semester");
@@ -153,9 +155,10 @@ export function ReportsAnalysis() {
 
       if (response.ok) {
         const data = await response.json();
-        console.log(`Received data for ${selectedReport}:`, data);
-        setReportData(data);
-        generateAnalytics(data, selectedReport);
+        const normalized = data?.data?.books ?? data?.books ?? data;
+        console.log(`Received data for ${selectedReport}:`, normalized);
+        setReportData(normalized);
+        generateAnalytics(normalized, selectedReport);
       } else {
         const errorText = await response.text();
         console.error(
@@ -203,13 +206,20 @@ export function ReportsAnalysis() {
         break;
 
       case "most-borrowed":
-        // Calculate borrow count for each book - use copies array instead of bookcopy
+        // Calculate borrow count using provided aggregate or per-copy counts
         const bookBorrowCounts = data
           .map((book: any) => {
-            const borrowCount =
+            const aggregated = Number(book.borrowCount) || 0;
+            const fromCopies =
               book.copies?.reduce((total: number, copy: any) => {
-                return total + (copy.borrowtransaction?.length || 0);
+                const countFromCopy =
+                  copy._count?.borrowtransaction ??
+                  (Array.isArray(copy.borrowtransaction)
+                    ? copy.borrowtransaction.length
+                    : 0);
+                return total + countFromCopy;
               }, 0) || 0;
+            const borrowCount = aggregated || fromCopies;
             return { ...book, borrowCount };
           })
           .sort((a: any, b: any) => b.borrowCount - a.borrowCount);
@@ -830,9 +840,8 @@ export function ReportsAnalysis() {
     const chartData = analyticsData.monthlyTrend;
     if (chartData.length === 0) return null;
 
-    const maxValue = Math.max(
-      ...chartData.map(([, value]: [string, any]) => value)
-    );
+    const labels = chartData.map(([month]: [string, any]) => month);
+    const values = chartData.map(([, value]: [string, any]) => value);
 
     return (
       <Card className="mb-6 border-0 shadow-sm">
@@ -846,28 +855,44 @@ export function ReportsAnalysis() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {chartData.map(([month, value]: [string, any]) => (
-              <div key={month} className="flex items-center gap-4">
-                <div className="w-24 text-sm font-medium text-gray-700">
-                  {month}
-                </div>
-                <div className="flex-1">
-                  <div className="w-full bg-gray-100 rounded-full h-3">
-                    <div
-                      className="bg-blue-500 h-3 rounded-full transition-all duration-300"
-                      style={{
-                        width: `${Math.max(5, (value / maxValue) * 100)}%`,
-                      }}
-                    ></div>
-                  </div>
-                </div>
-                <div className="w-16 text-sm text-gray-600 font-medium">
-                  {value}
-                </div>
-              </div>
-            ))}
-          </div>
+          <Chart
+            type="line"
+            className="h-64"
+            data={{
+              labels,
+              datasets: [
+                {
+                  label: "Count",
+                  data: values,
+                  borderColor: "#2563eb",
+                  backgroundColor: "rgba(37, 99, 235, 0.15)",
+                  tension: 0.3,
+                  fill: true,
+                  pointRadius: 3,
+                  pointBackgroundColor: "#2563eb",
+                  pointBorderWidth: 1,
+                },
+              ],
+            }}
+            options={{
+              plugins: {
+                legend: { display: false },
+                tooltip: { enabled: true },
+              },
+              scales: {
+                x: {
+                  grid: { color: "#e5e7eb" },
+                  ticks: { color: "#374151" },
+                },
+                y: {
+                  grid: { color: "#e5e7eb" },
+                  ticks: { color: "#374151" },
+                  beginAtZero: true,
+                  precision: 0,
+                },
+              },
+            }}
+          />
         </CardContent>
       </Card>
     );
@@ -877,7 +902,9 @@ export function ReportsAnalysis() {
   const renderCategoryDistributionChart = () => {
     if (!analyticsData?.categoryDistribution) return null;
 
-    const categories = Object.entries(analyticsData.categoryDistribution);
+    const categories = Object.entries(
+      (analyticsData.categoryDistribution || {}) as Record<string, number>
+    ).map(([key, value]) => [key, Number(value)]) as [string, number][];
     if (categories.length === 0) return null;
 
     const colors = [
@@ -908,48 +935,55 @@ export function ReportsAnalysis() {
             <div className="flex items-center justify-center">
               <div className="relative w-48 h-48">
                 <svg className="w-full h-full" viewBox="0 0 100 100">
-                  {categories.map(([category, count], index) => {
-                    const total = categories.reduce((sum, [, c]) => sum + c, 0);
-                    const percentage = (count / total) * 100;
-                    const startAngle = categories
-                      .slice(0, index)
-                      .reduce((sum, [, c]) => sum + (c / total) * 360, 0);
-                    const endAngle = startAngle + (count / total) * 360;
+                  {categories.map(
+                    ([category, count]: [string, number], index) => {
+                      const total = categories.reduce(
+                        (sum, [, c]) => sum + (c as number),
+                        0
+                      );
+                      const percentage = (count / total) * 100;
+                      const startAngle = categories
+                        .slice(0, index)
+                        .reduce((sum, [, c]) => sum + (c / total) * 360, 0);
+                      const endAngle = startAngle + (count / total) * 360;
 
-                    const x1 = 50 + 40 * Math.cos((startAngle * Math.PI) / 180);
-                    const y1 = 50 + 40 * Math.sin((startAngle * Math.PI) / 180);
-                    const x2 = 50 + 40 * Math.cos((endAngle * Math.PI) / 180);
-                    const y2 = 50 + 40 * Math.sin((endAngle * Math.PI) / 180);
+                      const x1 =
+                        50 + 40 * Math.cos((startAngle * Math.PI) / 180);
+                      const y1 =
+                        50 + 40 * Math.sin((startAngle * Math.PI) / 180);
+                      const x2 = 50 + 40 * Math.cos((endAngle * Math.PI) / 180);
+                      const y2 = 50 + 40 * Math.sin((endAngle * Math.PI) / 180);
 
-                    const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
+                      const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
 
-                    const colorMap: { [key: string]: string } = {
-                      "bg-blue-500": "#3b82f6",
-                      "bg-green-500": "#10b981",
-                      "bg-yellow-500": "#f59e0b",
-                      "bg-red-500": "#ef4444",
-                      "bg-purple-500": "#8b5cf6",
-                      "bg-pink-500": "#ec4899",
-                      "bg-indigo-500": "#6366f1",
-                      "bg-orange-500": "#f97316",
-                    };
+                      const colorMap: { [key: string]: string } = {
+                        "bg-blue-500": "#3b82f6",
+                        "bg-green-500": "#10b981",
+                        "bg-yellow-500": "#f59e0b",
+                        "bg-red-500": "#ef4444",
+                        "bg-purple-500": "#8b5cf6",
+                        "bg-pink-500": "#ec4899",
+                        "bg-indigo-500": "#6366f1",
+                        "bg-orange-500": "#f97316",
+                      };
 
-                    return (
-                      <path
-                        key={category}
-                        d={`M 50 50 L ${x1} ${y1} A 40 40 0 ${largeArcFlag} 1 ${x2} ${y2} Z`}
-                        fill={colorMap[colors[index % colors.length]]}
-                        className="opacity-80 hover:opacity-100 transition-opacity"
-                      />
-                    );
-                  })}
+                      return (
+                        <path
+                          key={category}
+                          d={`M 50 50 L ${x1} ${y1} A 40 40 0 ${largeArcFlag} 1 ${x2} ${y2} Z`}
+                          fill={colorMap[colors[index % colors.length]]}
+                          className="opacity-80 hover:opacity-100 transition-opacity"
+                        />
+                      );
+                    }
+                  )}
                 </svg>
               </div>
             </div>
 
             {/* Legend */}
             <div className="space-y-2">
-              {categories.map(([category, count], index) => (
+              {categories.map(([category, count]: [string, number], index) => (
                 <div key={category} className="flex items-center gap-3">
                   <div
                     className={`w-4 h-4 rounded-full ${
@@ -1191,9 +1225,16 @@ export function ReportsAnalysis() {
                 <TableBody>
                   {reportData.slice(0, 10).map((book: any) => {
                     const borrowCount =
+                      Number(book.borrowCount) ||
                       book.copies?.reduce((total: number, copy: any) => {
-                        return total + (copy.borrowtransaction?.length || 0);
-                      }, 0) || 0;
+                        const countFromCopy =
+                          copy._count?.borrowtransaction ??
+                          (Array.isArray(copy.borrowtransaction)
+                            ? copy.borrowtransaction.length
+                            : 0);
+                        return total + countFromCopy;
+                      }, 0) ||
+                      0;
 
                     return (
                       <TableRow key={book.id}>

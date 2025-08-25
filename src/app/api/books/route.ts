@@ -94,7 +94,12 @@ export async function GET(request: Request) {
             status: true,
             location: true,
             dateAcquired: true,
-            lastUpdated: true
+            lastUpdated: true,
+            _count: {
+              select: {
+                borrowtransaction: true,
+              }
+            }
           }
         }
       },
@@ -112,6 +117,7 @@ export async function GET(request: Request) {
       const borrowedCopies = book.bookcopy.filter(copy => copy.status === 'BORROWED').length
       const reservedCopies = book.bookcopy.filter(copy => copy.status === 'RESERVED').length
       const damagedCopies = book.bookcopy.filter(copy => copy.status === 'DAMAGED').length
+      const borrowCount = book.bookcopy.reduce((sum, copy) => sum + (copy._count?.borrowtransaction || 0), 0)
 
       // Determine overall availability status
       let availabilityStatus = 'AVAILABLE'
@@ -130,6 +136,7 @@ export async function GET(request: Request) {
         totalCopies,
         availableCopies,
         availabilityStatus,
+        borrowCount,
         // Remove the bookcopy field to avoid confusion
         bookcopy: undefined
       }
@@ -162,7 +169,7 @@ export async function GET(request: Request) {
       // Web format - full data structure with copies
       responseBooks = transformedBooks.map(book => ({
         ...book,
-        copies: book.bookcopy || [],
+        copies: (booksWithCounts.find(b => b.id === book.id)?.bookcopy as any) || [],
         // Ensure all required fields are present
         category: book.category || 'Uncategorized',
         edition: book.edition || '1st Edition',

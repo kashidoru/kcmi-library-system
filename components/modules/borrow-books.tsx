@@ -683,9 +683,13 @@ export function BorrowBooks() {
 
   // Handle QR scan for user
   const handleUserScan = (scanData: any) => {
-    if (scanData.type === "LIBRARY_USER" && scanData.userId) {
+    if (
+      scanData.type === "LIBRARY_USER" &&
+      (scanData.userId || scanData.studentId)
+    ) {
+      const scannedId = scanData.userId || scanData.studentId;
       const foundUser = allUsers.find(
-        (u) => u.id === scanData.userId && u.status === "ACTIVE"
+        (u) => u.id === scannedId && u.status === "ACTIVE"
       );
 
       if (foundUser) {

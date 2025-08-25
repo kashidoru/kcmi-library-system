@@ -64,6 +64,7 @@ export function generateStudentQRData(
   const qrData = {
     type: 'LIBRARY_USER',
     userType: 'STUDENT',
+    userId: studentId,
     studentId,
     firstName,
     lastName,
@@ -304,6 +305,7 @@ export function parseStudentQRData(qrData: string): {
   type: string;
   userType: string;
   studentId: string;
+  userId?: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -317,11 +319,12 @@ export function parseStudentQRData(qrData: string): {
     
     if (parsed.type === 'LIBRARY_USER' && 
         parsed.userType === 'STUDENT' && 
-        parsed.studentId && 
+        (parsed.studentId || parsed.userId) && 
         parsed.firstName && 
         parsed.lastName && 
         parsed.email) {
-      return parsed;
+      // Normalize to include userId for downstream compatibility
+      return { ...parsed, userId: parsed.userId || parsed.studentId };
     }
     
     return null;

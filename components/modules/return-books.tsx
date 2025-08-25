@@ -779,7 +779,28 @@ export function ReturnBooks() {
             <CardContent>
               <div className="space-y-4">
                 <QRScanner
-                  onScan={handleBookScan}
+                  onScan={(scanData: any) => {
+                    // Accept both book and user scans for consistency
+                    if (
+                      scanData?.type === "LIBRARY_USER" &&
+                      (scanData.userId || scanData.studentId)
+                    ) {
+                      const scannedId = scanData.userId || scanData.studentId;
+                      const matched = allUsers.find(
+                        (u: any) => u.id === scannedId
+                      );
+                      if (matched) {
+                        // Prefilter active borrows for this user
+                        setSearchTerm(matched.id);
+                        toast({
+                          title: "Borrower Scanned",
+                          description: `${matched.firstName} ${matched.lastName}`,
+                        });
+                        return;
+                      }
+                    }
+                    handleBookScan(scanData);
+                  }}
                   onError={(error) => {
                     toast({
                       title: "QR Scan Error",

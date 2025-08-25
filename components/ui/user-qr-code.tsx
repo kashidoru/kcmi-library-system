@@ -152,29 +152,35 @@ export function UserQRCode({
           console.error("Error adding QR code image:", error);
         }
 
-        // Student Information - Right side (more space)
+        // Student Information - Right side (narrower text area)
         let yPosition = 22;
         doc.setFontSize(8);
         doc.setFont("helvetica", "bold");
-        doc.text("Student Information", 40, yPosition);
+        doc.text("Student Information", 35, yPosition);
         
         yPosition += 7;
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(7);
-        doc.text(`Name: ${firstName} ${lastName}`, 40, yPosition);
+        doc.setFontSize(6);
+        
+        // Truncate long text to fit in available space
+        const truncateText = (text: string, maxLength: number) => {
+          return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+        };
+        
+        doc.text(`Name: ${truncateText(`${firstName} ${lastName}`, 15)}`, 35, yPosition);
         
         yPosition += 5;
-        doc.text(`ID: ${userId}`, 40, yPosition);
+        doc.text(`ID: ${truncateText(userId, 20)}`, 35, yPosition);
         
         yPosition += 5;
-        doc.text(`Email: ${email}`, 40, yPosition);
+        doc.text(`Email: ${truncateText(email, 18)}`, 35, yPosition);
         
         yPosition += 5;
-        doc.text(`Level: ${role}`, 40, yPosition);
+        doc.text(`Level: ${truncateText(role, 12)}`, 35, yPosition);
 
         // Footer
         yPosition += 8;
-        doc.setFontSize(6);
+        doc.setFontSize(5);
         doc.text("Scan this QR code for quick student identification", 50, yPosition, { align: "center" });
 
         // Generate PDF blob and open in new tab with download button

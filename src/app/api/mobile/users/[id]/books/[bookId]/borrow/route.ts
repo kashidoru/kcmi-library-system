@@ -9,7 +9,7 @@ export async function POST(
   try {
     const { id: userId, bookId } = await params
     const body = await request.json()
-    const { expectedReturnDate } = body
+    const { copyId, expectedReturnDate, initialCondition, conditionNotes } = body
 
     console.log('Mobile Borrow API: User', userId, 'borrowing book', bookId)
 
@@ -67,18 +67,34 @@ export async function POST(
       )
     }
 
-    // Find available book copy
-    const availableCopy = await prisma.bookcopy.findFirst({
+    // Validate copyId is provided
+    if (!copyId) {
+      return NextResponse.json(
+        { success: false, error: { code: 'MISSING_COPY_ID', message: 'copyId is required' } },
+        { status: 400 }
+      )
+    }
+
+    // Find the specific book copy
+    const bookCopy = await prisma.bookcopy.findFirst({
       where: {
-        bookId: bookId,
-        status: 'AVAILABLE'
+        id: copyId,
+        bookId: bookId
       }
     })
 
-    if (!availableCopy) {
+    if (!bookCopy) {
       return NextResponse.json(
-        { success: false, error: { code: 'BOOK_UNAVAILABLE', message: 'Book is not available for borrowing' } },
-        { status: 400 }
+        { success: false, error: { code: 'COPY_NOT_FOUND', message: 'Book copy not found' } },
+        { status: 404 }
+      )
+    }
+
+    // Check if copy is available
+    if (bookCopy.status !== 'AVAILABLE') {
+      return NextResponse.json(
+        { success: false, error: { code: 'COPY_UNAVAILABLE', message: 'Book copy is not available for borrowing' } },
+        { status: 409 }
       )
     }
 
@@ -91,10 +107,10 @@ export async function POST(
         id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         userId: userId,
         bookId: bookId,
-        bookCopyId: availableCopy.id,
+        bookCopyId: bookCopy.id,
         borrowDate: new Date(),
         dueDate: dueDate,
-        initialCondition: availableCopy.condition || 'GOOD'
+        initialCondition: initialCondition || bookCopy.condition || 'GOOD'
       },
       include: {
         book: {
@@ -117,16 +133,16 @@ export async function POST(
 
     // Update book copy status and condition using the condition service
     await prisma.bookcopy.update({
-      where: { id: availableCopy.id },
+      where: { id: bookCopy.id },
       data: { status: 'BORROWED' }
     })
 
     // Update book copy condition and record in history
     const conditionUpdated = await BookConditionService.updateConditionOnBorrow({
-      bookCopyId: availableCopy.id,
-      initialCondition: availableCopy.condition || 'GOOD',
+      bookCopyId: bookCopy.id,
+      initialCondition: initialCondition || bookCopy.condition || 'GOOD',
       librarianId: userId, // In production, this should be the actual librarian ID
-      notes: 'Condition assessed during borrowing'
+      notes: conditionNotes || 'Condition assessed during borrowing'
     })
 
     if (!conditionUpdated) {

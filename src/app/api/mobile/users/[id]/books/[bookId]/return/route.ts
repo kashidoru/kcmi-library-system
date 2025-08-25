@@ -10,15 +10,24 @@ export async function POST(
   try {
     const { id: userId, bookId } = await params
     const body = await request.json()
-    const { returnDate, condition, notes } = body
+    const { copyId, returnDate, condition, notes } = body
 
     console.log('Mobile Return API: User', userId, 'returning book', bookId)
 
-    // Find the borrow transaction
+    // Validate copyId is provided
+    if (!copyId) {
+      return NextResponse.json(
+        { success: false, error: { code: 'MISSING_COPY_ID', message: 'copyId is required' } },
+        { status: 400 }
+      )
+    }
+
+    // Find the borrow transaction for the specific copy
     const borrowTransaction = await prisma.borrowtransaction.findFirst({
       where: {
         userId: userId,
         bookId: bookId,
+        bookCopyId: copyId,
         returnDate: null
       },
       include: {

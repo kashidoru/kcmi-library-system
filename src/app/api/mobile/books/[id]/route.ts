@@ -80,16 +80,15 @@ export async function GET(
           return {
             id: copy.id,
             copyNumber: copy.copyNumber,
-            status: copy.status.toLowerCase(), // Convert to lowercase for frontend
+            status: copy.status, // Keep uppercase as per spec
             location: copy.location,
-            condition: copy.condition.toLowerCase(), // Convert to lowercase for frontend
-            ...(borrowedBy && {
-              borrowedBy: {
-                id: borrowedBy.id,
-                name: `${borrowedBy.firstName} ${borrowedBy.lastName}`
-              }
-            }),
-            ...(dueDate && { dueDate: dueDate })
+            condition: copy.condition, // Keep uppercase as per spec
+            borrowedBy: borrowedBy ? {
+              id: borrowedBy.id,
+              name: `${borrowedBy.firstName} ${borrowedBy.lastName}`
+            } : null,
+            dueDate: dueDate || null,
+            reservedBy: null // TODO: Add reservation logic when implemented
           }
         })
       }

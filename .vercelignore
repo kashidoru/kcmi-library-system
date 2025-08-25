@@ -1,0 +1,16 @@
+# Prisma
+prisma/migrations/
+prisma/seed.js
+
+# Scripts
+scripts/
+
+# Documentation
+*.md
+
+# Development files
+.env.local
+.env.development
+
+# Database exports
+database-export.json

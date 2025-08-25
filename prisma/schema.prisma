@@ -89,9 +89,9 @@ model bookreservation {
   userId                String
   bookCopyId            String?                // Optional: specific copy if available
   reservationDate       DateTime               @default(now())
-  expectedReturnDate    DateTime               // When the reserved book is expected to be returned
-  status                bookreservation_status
-  initialCondition      book_condition         // REQUIRED: Book condition on reservation
+  expectedReturnDate    DateTime               @default(dbgenerated("(CURRENT_DATE + INTERVAL 14 DAY)")) // Default to 14 days from now
+  status                bookreservation_status @default(PENDING)
+  initialCondition      book_condition         @default(GOOD) // Default condition to avoid data loss
   conditionNotes        String?                // Optional: Reservation notes
   fulfilledDate         DateTime?              // When reservation was fulfilled
   cancelledDate         DateTime?              // When reservation was cancelled

@@ -49,16 +49,12 @@ export const generateOverdueReport = (data: any) => {
   const pdfBlob = doc.output('blob');
   const pdfUrl = URL.createObjectURL(pdfBlob);
   
-  // Open PDF in new tab
-  const newWindow = window.open(pdfUrl, '_blank');
-  if (newWindow) {
-    newWindow.focus();
-  }
-  
-  // Clean up the URL object after a delay
-  setTimeout(() => {
-    URL.revokeObjectURL(pdfUrl);
-  }, 1000);
+  // Open PDF in new tab (keep URL alive for download)
+  const newWindow = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+  if (newWindow) newWindow.focus();
+  const safeRevoke = () => URL.revokeObjectURL(pdfUrl);
+  newWindow?.addEventListener?.('beforeunload', safeRevoke);
+  setTimeout(safeRevoke, 120000);
 };
 
 export const generatePaymentReceipt = (data: any) => {
@@ -124,16 +120,12 @@ export const generatePaymentReceipt = (data: any) => {
   const pdfBlob = doc.output('blob');
   const pdfUrl = URL.createObjectURL(pdfBlob);
   
-  // Open PDF in new tab
-  const newWindow = window.open(pdfUrl, '_blank');
-  if (newWindow) {
-    newWindow.focus();
-  }
-  
-  // Clean up the URL object after a delay
-  setTimeout(() => {
-    URL.revokeObjectURL(pdfUrl);
-  }, 1000);
+  // Open PDF in new tab (keep URL alive for download)
+  const newWindow = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+  if (newWindow) newWindow.focus();
+  const safeRevoke = () => URL.revokeObjectURL(pdfUrl);
+  newWindow?.addEventListener?.('beforeunload', safeRevoke);
+  setTimeout(safeRevoke, 120000);
 };
 
 export const generateFineReport = (data: any) => {
@@ -202,16 +194,12 @@ export const generateFineReport = (data: any) => {
   const pdfBlob = doc.output('blob');
   const pdfUrl = URL.createObjectURL(pdfBlob);
   
-  // Open PDF in new tab
-  const newWindow = window.open(pdfUrl, '_blank');
-  if (newWindow) {
-    newWindow.focus();
-  }
-  
-  // Clean up the URL object after a delay
-  setTimeout(() => {
-    URL.revokeObjectURL(pdfUrl);
-  }, 1000);
+  // Open PDF in new tab (keep URL alive for download)
+  const newWindow = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+  if (newWindow) newWindow.focus();
+  const safeRevoke = () => URL.revokeObjectURL(pdfUrl);
+  newWindow?.addEventListener?.('beforeunload', safeRevoke);
+  setTimeout(safeRevoke, 120000);
 };
 
 export const generateFineStatement = (data: any) => {
@@ -490,10 +478,12 @@ export const generateReportsAnalysisPDF = (
   doc.setFontSize(8);
   doc.text('This report is system-generated.', 306, footerY, { align: 'center' });
 
-  // Open PDF in new tab
+  // Open PDF in new tab (keep URL alive for download)
   const pdfBlob = doc.output('blob');
   const pdfUrl = URL.createObjectURL(pdfBlob);
-  const newWindow = window.open(pdfUrl, '_blank');
+  const newWindow = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
   if (newWindow) newWindow.focus();
-  setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
+  const safeRevoke = () => URL.revokeObjectURL(pdfUrl);
+  newWindow?.addEventListener?.('beforeunload', safeRevoke);
+  setTimeout(safeRevoke, 120000);
 };

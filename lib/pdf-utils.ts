@@ -1,5 +1,5 @@
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 export const generateOverdueReport = (data: any) => {
   const doc = new jsPDF();
@@ -475,7 +475,7 @@ export const generateReportsAnalysisPDF = (
   }
 
   if (head.length > 0) {
-    (doc as any).autoTable({
+    autoTable(doc as any, {
       head,
       body,
       startY: y + 6,

@@ -59,9 +59,10 @@ export function ReportsAnalysis() {
   const [fineAmount, setFineAmount] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
-  const [errorDialog, setErrorDialog] = useState<{ open: boolean; message: string }>(
-    { open: false, message: "" }
-  );
+  const [errorDialog, setErrorDialog] = useState<{
+    open: boolean;
+    message: string;
+  }>({ open: false, message: "" });
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState<any>(null);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
@@ -428,7 +429,9 @@ export function ReportsAnalysis() {
       setErrorDialog({
         open: true,
         message:
-          err instanceof Error ? err.message : "Failed to export report. Please try again.",
+          err instanceof Error
+            ? err.message
+            : "Failed to export report. Please try again.",
       });
     }
   };
@@ -1271,7 +1274,7 @@ export function ReportsAnalysis() {
                           {borrowCount}
                         </TableCell>
                         <TableCell className="text-gray-600">
-                          {book.copies?.length || 0}
+                          {book.totalCopies ?? book.copies?.length ?? 0}
                         </TableCell>
                       </TableRow>
                     );
@@ -1800,12 +1803,16 @@ export function ReportsAnalysis() {
         </Dialog>
 
         {/* Error Dialog */}
-        <Dialog open={errorDialog.open} onOpenChange={(o) => setErrorDialog({ open: o, message: "" })}>
+        <Dialog
+          open={errorDialog.open}
+          onOpenChange={(o) => setErrorDialog({ open: o, message: "" })}
+        >
           <DialogContent className="sm:max-w-[420px]">
             <DialogHeader>
               <DialogTitle>Export Error</DialogTitle>
               <DialogDescription>
-                {errorDialog.message || "An error occurred while exporting the report."}
+                {errorDialog.message ||
+                  "An error occurred while exporting the report."}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>

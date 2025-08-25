@@ -70,7 +70,12 @@ export default function LandingPage() {
               <Button
                 size="lg"
                 className="bg-green-600 hover:bg-green-700 text-white px-6 md:px-8 py-3 text-base md:text-lg font-semibold w-full max-w-xs sm:w-auto"
-                onClick={() => window.open("/api/download/android", "_blank")}
+                onClick={() =>
+                  window.open(
+                    "https://expo.dev/artifacts/eas/4t3EQp9eCxY2jbFV5vTcKE.apk",
+                    "_blank"
+                  )
+                }
               >
                 <Download className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                 Download App

@@ -2334,6 +2334,9 @@ export function UserManagement({ type }: UserManagementProps) {
                                   )}
                                   alt="Student Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
+                                  onLoad={() => {
+                                    console.log('✅ Student photo loaded successfully:', selectedUser.studentPhoto);
+                                  }}
                                   onClick={() => {
                                     setZoomedPhoto({
                                       url: buildProfilePhotoUrl(
@@ -2345,6 +2348,7 @@ export function UserManagement({ type }: UserManagementProps) {
                                     setIsPhotoZoomOpen(true);
                                   }}
                                   onError={(e) => {
+                                    console.error('❌ ID photo failed to load:', selectedUser.idPhoto);
                                     const target = e.target as HTMLImageElement;
                                     target.style.display = "none";
                                     const fallback =
@@ -2398,6 +2402,9 @@ export function UserManagement({ type }: UserManagementProps) {
                                   )}
                                   alt="School ID Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
+                                  onLoad={() => {
+                                    console.log('✅ ID photo loaded successfully:', selectedUser.idPhoto);
+                                  }}
                                   onClick={() => {
                                     setZoomedPhoto({
                                       url: buildProfilePhotoUrl(

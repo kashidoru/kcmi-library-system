@@ -89,6 +89,12 @@ export async function POST(
       
       // Send account approval email
       try {
+        console.log('📧 Attempting to send account activation email:', {
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName
+        });
+
         const emailSent = await sendUserApprovalEmail(
           user.email,
           user.firstName,
@@ -98,17 +104,26 @@ export async function POST(
         );
         
         if (emailSent) {
-          console.log(`Account approval email sent successfully to ${user.email}`);
+          console.log(`✅ Account approval email sent successfully to ${user.email}`);
         } else {
-          console.error('Failed to send account approval email');
+          console.error('❌ Failed to send account approval email');
         }
       } catch (emailError) {
-        console.error('Failed to send account approval email:', emailError);
+        console.error('❌ Failed to send account approval email:', emailError);
       }
     }
 
     // Send email notification
     try {
+      console.log('📧 Attempting to send email notification:', {
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        photoType,
+        action,
+        rejectionReason
+      });
+
       const emailSent = await sendUserApprovalEmail(
         user.email,
         user.firstName,
@@ -119,12 +134,12 @@ export async function POST(
       );
       
       if (emailSent) {
-        console.log(`Approval email sent successfully to ${user.email}`);
+        console.log(`✅ Approval email sent successfully to ${user.email}`);
       } else {
-        console.error('Failed to send approval email');
+        console.error('❌ Failed to send approval email');
       }
     } catch (emailError) {
-      console.error('Failed to send email notification:', emailError);
+      console.error('❌ Failed to send email notification:', emailError);
       // Don't fail the request if email fails
     }
 

@@ -189,12 +189,17 @@ export class CloudinaryService {
 
   /**
    * Build a profile photo URL with optimal settings
-   * @param publicId - The public ID of the image
+   * @param publicIdOrUrl - The public ID or full Cloudinary URL of the image
    * @param size - Size in pixels (default: 200)
    * @returns Optimized profile photo URL
    */
-  public buildProfilePhotoUrl(publicId: string, size: number = 200): string {
-    return this.buildImageUrl(publicId, {
+  public buildProfilePhotoUrl(publicIdOrUrl: string, size: number = 200): string {
+    // If it's already a full URL, return it as is
+    if (this.isCloudinaryUrl(publicIdOrUrl)) {
+      return publicIdOrUrl;
+    }
+    
+    return this.buildImageUrl(publicIdOrUrl, {
       width: size,
       height: size,
       crop: 'fill',
@@ -206,12 +211,17 @@ export class CloudinaryService {
 
   /**
    * Build a thumbnail URL
-   * @param publicId - The public ID of the image
+   * @param publicIdOrUrl - The public ID or full Cloudinary URL of the image
    * @param size - Size in pixels (default: 150)
    * @returns Thumbnail URL
    */
-  public buildThumbnailUrl(publicId: string, size: number = 150): string {
-    return this.buildImageUrl(publicId, {
+  public buildThumbnailUrl(publicIdOrUrl: string, size: number = 150): string {
+    // If it's already a full URL, return it as is
+    if (this.isCloudinaryUrl(publicIdOrUrl)) {
+      return publicIdOrUrl;
+    }
+    
+    return this.buildImageUrl(publicIdOrUrl, {
       width: size,
       height: size,
       crop: 'thumb',

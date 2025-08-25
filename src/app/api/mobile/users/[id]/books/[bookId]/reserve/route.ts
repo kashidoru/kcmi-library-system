@@ -112,7 +112,7 @@ export async function POST(
         userId: userId,
         bookId: bookId,
         status: {
-          in: ['PENDING', 'ACTIVE']
+          in: ['ACTIVE', 'READY']
         }
       }
     })
@@ -181,7 +181,7 @@ export async function POST(
         bookId: bookId,
         userId: userId,
         expectedReturnDate: new Date(expectedReturnDate),
-        status: 'PENDING',
+        status: 'ACTIVE',
         initialCondition: initialCondition,
         conditionNotes: conditionNotes || null
       },

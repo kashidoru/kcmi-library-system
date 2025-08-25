@@ -104,7 +104,7 @@ model bookreservation {
 
   @@index([bookId], map: "BookReservation_bookId_fkey")
   @@index([userId], map: "BookReservation_userId_fkey")
-  @@index([bookId], map: "idx_book_reservation_book")
+  @@index([status], map: "idx_book_reservation_book")
   @@index([userId], map: "idx_book_reservation_user")
   @@index([status], map: "idx_book_reservation_status")
   @@index([reservationDate], map: "idx_book_reservation_date")
@@ -178,48 +178,47 @@ model fine {
 }
 
 model user {
-  id                    String               @id
-  firstName             String
-  middleInitial         String?
-  lastName              String
-  email                 String               @unique(map: "User_email_key")
-  role                  user_role
-  status                user_status
-  dateCreated           DateTime             @default(now())
-  lastLogin             DateTime?
-  academicLevelType     String?
-  gradeLevel            String?
-  course                String?
-  department            String?
-  librarianRole         String?
-  studentPhoto          String?
-  idPhoto               String?
-  // Photo approval fields
-  studentPhotoApproved  Boolean              @default(false)
-  idPhotoApproved       Boolean              @default(false)
-  studentPhotoRejected  Boolean              @default(false)
-  idPhotoRejected       Boolean              @default(false)
+  id                          String               @id
+  firstName                   String
+  middleInitial               String?
+  lastName                    String
+  email                       String               @unique(map: "User_email_key")
+  role                        user_role
+  status                      user_status
+  dateCreated                 DateTime             @default(now())
+  lastLogin                   DateTime?
+  academicLevelType           String?
+  gradeLevel                  String?
+  course                      String?
+  department                  String?
+  librarianRole               String?
+  studentPhoto                String?
+  idPhoto                     String?
+  deactivationReason          String?
+  deactivationDate            DateTime?
+  passwordHash                String?              @db.VarChar(255)
+  resetToken                  String?              @db.VarChar(255)
+  resetTokenExpiry            DateTime?            @db.DateTime(0)
+  qrCode                      String?
+  idPhotoApproved             Boolean              @default(false)
+  idPhotoApprovedAt           DateTime?
+  idPhotoApprovedBy           String?
+  idPhotoRejected             Boolean              @default(false)
+  idPhotoRejectionReason      String?
+  studentPhotoApproved        Boolean              @default(false)
+  studentPhotoApprovedAt      DateTime?
+  studentPhotoApprovedBy      String?
+  studentPhotoRejected        Boolean              @default(false)
   studentPhotoRejectionReason String?
-  idPhotoRejectionReason String?
-  studentPhotoApprovedBy String?
-  idPhotoApprovedBy     String?
-  studentPhotoApprovedAt DateTime?
-  idPhotoApprovedAt     DateTime?
-  deactivationReason    String?
-  deactivationDate      DateTime?
-  passwordHash          String?              @db.VarChar(255)
-  resetToken            String?              @db.VarChar(255)
-  resetTokenExpiry      DateTime?            @db.DateTime(0)
-  qrCode                String?
-  bookrequest           bookrequest[]
-  bookreservation       bookreservation[]
-  borrowtransaction     borrowtransaction[]
-  librarianBorrows      borrowtransaction[]  @relation("LibrarianBorrows")
-  fine                  fine[]
-  librarianReturns      return_transaction[] @relation("LibrarianReturns")
-  returnTransaction     return_transaction[]
-  librarianTransactions transaction_log[]    @relation("LibrarianTransactions")
-  transactionLogs       transaction_log[]
+  bookrequest                 bookrequest[]
+  bookreservation             bookreservation[]
+  borrowtransaction           borrowtransaction[]
+  librarianBorrows            borrowtransaction[]  @relation("LibrarianBorrows")
+  fine                        fine[]
+  librarianReturns            return_transaction[] @relation("LibrarianReturns")
+  returnTransaction           return_transaction[]
+  librarianTransactions       transaction_log[]    @relation("LibrarianTransactions")
+  transactionLogs             transaction_log[]
 }
 
 model return_transaction {
@@ -334,14 +333,6 @@ enum fine_status {
   WAIVED
 }
 
-enum bookreservation_status {
-  PENDING
-  ACTIVE
-  FULFILLED
-  CANCELLED
-  EXPIRED
-}
-
 enum user_role {
   STUDENT
   TEACHER
@@ -449,4 +440,12 @@ enum lost_damaged_report_resolutionType {
   FINE_PAID_COMPLETE
   WAIVED
   PARTIAL_PAYMENT
+}
+
+enum bookreservation_status {
+  ACTIVE
+  READY
+  EXPIRED
+  FULFILLED
+  CANCELLED
 }

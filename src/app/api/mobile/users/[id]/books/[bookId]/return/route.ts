@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { BookConditionService } from '../../../../../../../../lib/services/book-condition-service'
+import { ReservationService } from '../../../../../../../../lib/services/reservation-service'
 
 export async function POST(
   request: Request,
@@ -79,6 +80,16 @@ export async function POST(
 
     if (!conditionUpdated) {
       console.warn('Mobile Return API: Failed to update book condition history')
+    }
+
+    // Check and fulfill pending reservations for this book
+    const reservationFulfilled = await ReservationService.checkAndFulfillReservations(
+      bookId, 
+      borrowTransaction.bookcopy.id
+    )
+
+    if (reservationFulfilled) {
+      console.log('Mobile Return API: Reservation fulfilled for book:', bookId)
     }
 
     // Create fine if overdue

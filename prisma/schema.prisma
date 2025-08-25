@@ -46,12 +46,18 @@ model bookcopy {
   qr                 String?              @unique(map: "BookCopy_qr_key")
   dateAcquired       DateTime             @default(now())
   lastUpdated        DateTime
+  reservedBy         String?              // User ID who has reserved this copy
+  reservationId      String?              // Reservation ID if this copy is reserved
+  reservationDate    DateTime?            // When this copy was reserved
   book               book                 @relation(fields: [bookId], references: [id], map: "BookCopy_bookId_fkey")
   borrowtransaction  borrowtransaction[]
   conditionchange    conditionchange[]
   return_transaction return_transaction[]
+  bookreservation    bookreservation[]    // Relation to reservations
 
   @@index([bookId], map: "BookCopy_bookId_fkey")
+  @@index([reservedBy], map: "idx_book_copy_reserved_by")
+  @@index([reservationId], map: "idx_book_copy_reservation")
 }
 
 model bookrequest {
@@ -78,22 +84,30 @@ model bookrequest {
 }
 
 model bookreservation {
-  id                String                 @id
-  bookId            String
-  userId            String
-  reservationDate   DateTime               @default(now())
-  expiryDate        DateTime
-  status            bookreservation_status
-  priority          Int
-  notificationsSent Int                    @default(0)
-  notes             String?
-  book              book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
-  user              user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
+  id                    String                 @id
+  bookId                String
+  userId                String
+  bookCopyId            String?                // Optional: specific copy if available
+  reservationDate       DateTime               @default(now())
+  expectedReturnDate    DateTime               // When the reserved book is expected to be returned
+  status                bookreservation_status
+  initialCondition      book_condition         // REQUIRED: Book condition on reservation
+  conditionNotes        String?                // Optional: Reservation notes
+  fulfilledDate         DateTime?              // When reservation was fulfilled
+  cancelledDate         DateTime?              // When reservation was cancelled
+  cancelledReason       String?                // Reason for cancellation
+  created_at            DateTime               @default(now())
+  updated_at            DateTime               @updatedAt
+  book                  book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
+  user                  user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
+  bookcopy              bookcopy?              @relation(fields: [bookCopyId], references: [id])
 
   @@index([bookId], map: "BookReservation_bookId_fkey")
   @@index([userId], map: "BookReservation_userId_fkey")
   @@index([bookId], map: "idx_book_reservation_book")
   @@index([userId], map: "idx_book_reservation_user")
+  @@index([status], map: "idx_book_reservation_status")
+  @@index([reservationDate], map: "idx_book_reservation_date")
 }
 
 model borrowtransaction {
@@ -321,11 +335,11 @@ enum fine_status {
 }
 
 enum bookreservation_status {
+  PENDING
   ACTIVE
-  READY
-  EXPIRED
   FULFILLED
   CANCELLED
+  EXPIRED
 }
 
 enum user_role {

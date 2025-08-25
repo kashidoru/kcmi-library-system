@@ -10,12 +10,12 @@ import { Download, Shield, Library } from "lucide-react";
 export default function LandingPage() {
   return (
     <div
-      className="min-h-screen bg-cover bg-center bg-no-repeat bg-fixed relative"
+      className="min-h-screen bg-contain bg-center bg-no-repeat relative"
       style={{ backgroundImage: 'url("/images/background.jpg")' }}
     >
       {/* Overlay for better text visibility */}
       <div className="absolute inset-0 bg-black bg-opacity-50"></div>
-      <div className="relative z-10">
+      <div className="relative z-10 flex flex-col min-h-screen">
         {/* Header */}
         <header className="bg-white shadow-sm border-b border-gray-200">
           <div className="container mx-auto px-4 py-4">
@@ -58,13 +58,12 @@ export default function LandingPage() {
             >
               King's College of Marbel Inc. Mobile Library
             </Badge>
-            <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">
-              Your Library in Your Pocket
-            </h1>
-            <p className="text-lg text-white mb-8 max-w-2xl mx-auto">
-              Download our mobile app to borrow books and manage your library
-              account.
-            </p>
+                      <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">
+            KCMI Library App
+          </h1>
+          <p className="text-lg text-white mb-8 max-w-2xl mx-auto">
+            Download now to register and access your library account.
+          </p>
 
             {/* App Download Button */}
             <div className="flex justify-center mb-8">
@@ -81,12 +80,23 @@ export default function LandingPage() {
         </section>
 
         {/* Footer */}
-        <footer className="bg-gray-100 border-t border-gray-200 mt-8">
-          <div className="container mx-auto px-4 py-4">
+        <footer className="bg-gray-100 border-t border-gray-200 mt-auto">
+          <div className="container mx-auto px-4 py-6">
             <div className="text-center">
-              <p className="text-sm text-gray-600">
-                &copy; 2024 KCMI Library. All rights reserved.
-              </p>
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold text-gray-800 mb-2">
+                  KCMI Library
+                </h3>
+                <p className="text-sm text-gray-600 mb-1">
+                  King's College of Marbel Inc.
+                </p>
+                <p className="text-xs text-gray-500">Founded 1959</p>
+              </div>
+              <div className="border-t border-gray-300 pt-3">
+                <p className="text-sm text-gray-600">
+                  &copy; 2024 KCMI Library. All rights reserved.
+                </p>
+              </div>
             </div>
           </div>
         </footer>

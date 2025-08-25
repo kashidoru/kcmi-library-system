@@ -239,7 +239,8 @@ export function BorrowBooksEnhanced() {
       console.log("User QR code scanned:", scanData);
 
       // Find the user in the system
-      const foundUser = allUsers.find((user) => user.id === scanData.userId);
+      const scannedId = scanData.userId || scanData.studentId;
+      const foundUser = allUsers.find((user) => user.id === scannedId);
 
       if (foundUser) {
         console.log("✅ User found, setting selected borrower:", foundUser);

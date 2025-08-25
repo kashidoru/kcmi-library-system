@@ -284,3 +284,216 @@ export const generateFineStatement = (data: any) => {
     URL.revokeObjectURL(pdfUrl);
   }, 1000);
 };
+
+/**
+ * Generate a formal PDF for Reports & Analysis module.
+ * Opens in a new tab using a blob URL; letter size, simple text + table.
+ */
+export const generateReportsAnalysisPDF = (
+  reportType: string,
+  params: {
+    data: any[];
+    analytics?: any;
+    dateRange?: string;
+  }
+) => {
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+
+  const titleMap: Record<string, string> = {
+    'total-borrowed': 'Total Borrowed Books Report',
+    'most-borrowed': 'Most Borrowed Books Report',
+    'unreturned': 'Unreturned Books Report',
+    'lost-damaged': 'Lost & Damaged Books Report',
+    'overdue-fines': 'Overdue & Fines Report',
+    'book-condition': 'Book Condition History Report',
+  };
+
+  const title = titleMap[reportType] || 'Library Report';
+
+  // Header
+  doc.setFont('Times', 'Normal');
+  doc.setFontSize(16);
+  doc.text(title, 306, 60, { align: 'center' });
+  doc.setFontSize(10);
+  const today = new Date();
+  doc.text('School Library Management System', 306, 80, { align: 'center' });
+  doc.text(`Generated on: ${today.toLocaleDateString()} ${today.toLocaleTimeString()}`, 306, 95, { align: 'center' });
+  if (params.dateRange) {
+    doc.text(`Date Range: ${params.dateRange}`, 306, 110, { align: 'center' });
+  }
+
+  // Analytics summary (if available)
+  let y = 140;
+  if (params.analytics) {
+    doc.setFontSize(11);
+    doc.text('Summary', 60, y);
+    y += 14;
+    doc.setFontSize(10);
+    const lines: string[] = [];
+    switch (reportType) {
+      case 'total-borrowed':
+        lines.push(
+          `Total Borrows: ${params.analytics.totalBorrows || 0}`,
+          `Active Borrows: ${params.analytics.activeBorrows || 0}`,
+          `Returned Books: ${params.analytics.returnedBooks || 0}`,
+          `Overdue Books: ${params.analytics.overdueBooks || 0}`,
+        );
+        break;
+      case 'most-borrowed':
+        lines.push(
+          `Total Books: ${params.analytics.totalBooks || 0}`,
+          `Average Borrows/Book: ${params.analytics.averageBorrowsPerBook || 0}`,
+          `Top Book: ${params.analytics.topBook?.title || 'N/A'} (${params.analytics.topBook?.borrowCount || 0})`,
+        );
+        break;
+      case 'unreturned':
+        lines.push(
+          `Total Unreturned: ${params.analytics.totalUnreturned || 0}`,
+          `Overdue Books: ${params.analytics.overdueBooks || 0}`,
+          `Total Fine Amount: ₱${Number(params.analytics.totalFineAmount || 0).toFixed(2)}`,
+        );
+        break;
+      case 'lost-damaged':
+        lines.push(
+          `Total Reports: ${params.analytics.totalReports || 0}`,
+          `Pending: ${params.analytics.pendingReports || 0}`,
+          `On Process: ${params.analytics.onProcessReports || 0}`,
+          `Resolved: ${params.analytics.resolvedReports || 0}`,
+          `Total Replacement Cost: ₱${Number(params.analytics.totalReplacementCost || 0).toFixed(2)}`,
+        );
+        break;
+      case 'overdue-fines':
+        lines.push(
+          `Total Fines: ${params.analytics.totalFines || 0}`,
+          `Total Amount: ₱${Number(params.analytics.totalAmount || 0).toFixed(2)}`,
+          `Paid: ${params.analytics.paidFines || 0}`,
+          `Unpaid: ${params.analytics.unpaidFines || 0}`,
+        );
+        break;
+      case 'book-condition':
+        lines.push(
+          `Total Records: ${params.analytics.totalRecords || 0}`,
+          `Excellent: ${params.analytics.excellentCondition || 0}`,
+          `Good: ${params.analytics.goodCondition || 0}`,
+          `Fair: ${params.analytics.fairCondition || 0}`,
+          `Poor: ${params.analytics.poorCondition || 0}`,
+        );
+        break;
+    }
+    lines.forEach((line) => { doc.text(line, 80, y); y += 12; });
+  }
+
+  // Detail table (first 50 rows to keep page concise)
+  const rows = (params.data || []).slice(0, 50);
+  const head: string[][] = [];
+  const body: (string | number)[][] = [];
+
+  const safe = (v: any) => (v === undefined || v === null ? '' : String(v));
+
+  switch (reportType) {
+    case 'total-borrowed': {
+      head.push(['Book Title', 'Borrower', 'Borrow Date', 'Due Date', 'Status']);
+      rows.forEach((r: any) => {
+        body.push([
+          safe(r.book?.title || 'Unknown'),
+          safe(r.user ? `${r.user.firstName} ${r.user.lastName}` : 'Unknown'),
+          safe(new Date(r.borrowDate).toLocaleDateString()),
+          safe(new Date(r.dueDate).toLocaleDateString()),
+          safe(r.status),
+        ]);
+      });
+      break;
+    }
+    case 'most-borrowed': {
+      head.push(['Book Title', 'Author', 'Category', 'Borrow Count', 'Total Copies']);
+      rows.forEach((b: any) => {
+        const borrowCount = Number(b.borrowCount) || 0;
+        body.push([
+          safe(b.title || 'Unknown'),
+          safe(b.author || 'Unknown'),
+          safe(b.category || 'Uncategorized'),
+          borrowCount,
+          safe(b.copies?.length || 0),
+        ]);
+      });
+      break;
+    }
+    case 'unreturned': {
+      head.push(['Book Title', 'Borrower', 'Borrow Date', 'Due Date', 'Overdue', 'Fine']);
+      rows.forEach((r: any) => {
+        const overdue = new Date(r.dueDate) < new Date();
+        body.push([
+          safe(r.book?.title || 'Unknown'),
+          safe(r.user ? `${r.user.firstName} ${r.user.lastName}` : 'Unknown'),
+          safe(new Date(r.borrowDate).toLocaleDateString()),
+          safe(new Date(r.dueDate).toLocaleDateString()),
+          overdue ? 'Yes' : 'No',
+          overdue ? `₱${Number(r.fine?.amount || 0).toFixed(2)}` : '-',
+        ]);
+      });
+      break;
+    }
+    case 'overdue-fines': {
+      head.push(['Fine Type', 'Borrower', 'Amount', 'Status', 'Date Issued']);
+      rows.forEach((f: any) => {
+        body.push([
+          safe(f.fineType),
+          safe(f.user ? `${f.user.firstName} ${f.user.lastName}` : 'Unknown'),
+          `₱${Number(f.amount || 0).toFixed(2)}`,
+          safe(f.status),
+          safe(new Date(f.dateIssued).toLocaleDateString()),
+        ]);
+      });
+      break;
+    }
+    case 'lost-damaged': {
+      head.push(['Type', 'Book Title', 'Borrower', 'Status', 'Replacement Cost']);
+      rows.forEach((r: any) => {
+        body.push([
+          safe(r.reportType),
+          safe(r.bookTitle),
+          safe(r.borrowerName),
+          safe(r.status === 'RESOLVED' && r.resolutionType === 'FINE_PAID' ? 'On Process' : r.status),
+          `₱${Number(r.replacementCost || 0).toFixed(2)}`,
+        ]);
+      });
+      break;
+    }
+    case 'book-condition': {
+      head.push(['Book Title', 'Previous', 'New', 'Change Date', 'Notes']);
+      rows.forEach((rec: any) => {
+        body.push([
+          safe(rec.bookTitle || 'Unknown'),
+          safe(rec.previousCondition || 'Unknown'),
+          safe(rec.newCondition || 'Unknown'),
+          safe(new Date(rec.changeDate).toLocaleDateString()),
+          safe(rec.reason || '—'),
+        ]);
+      });
+      break;
+    }
+  }
+
+  if (head.length > 0) {
+    (doc as any).autoTable({
+      head,
+      body,
+      startY: y + 6,
+      theme: 'plain',
+      styles: { font: 'Times', fontSize: 9, cellPadding: 4 },
+      headStyles: { fontStyle: 'bold' },
+    });
+  }
+
+  // Footer
+  const footerY = 760;
+  doc.setFontSize(8);
+  doc.text('This report is system-generated.', 306, footerY, { align: 'center' });
+
+  // Open PDF in new tab
+  const pdfBlob = doc.output('blob');
+  const pdfUrl = URL.createObjectURL(pdfBlob);
+  const newWindow = window.open(pdfUrl, '_blank');
+  if (newWindow) newWindow.focus();
+  setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
+};

@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 
 import { Chart } from "@/components/ui/chart";
+import { generateReportsAnalysisPDF } from "@/lib/pdf-utils";
 
 export function ReportsAnalysis() {
   const [selectedReport, setSelectedReport] = useState("total-borrowed");
@@ -410,7 +411,19 @@ export function ReportsAnalysis() {
   };
 
   const exportReport = () => {
-    alert("Export functionality will be implemented here");
+    try {
+      const dataArray = Array.isArray(reportData)
+        ? reportData
+        : reportData?.data || [];
+      generateReportsAnalysisPDF(selectedReport, {
+        data: dataArray,
+        analytics: analyticsData,
+        dateRange,
+      });
+    } catch (err) {
+      console.error("Failed to export report:", err);
+      alert("Failed to export report. Please try again.");
+    }
   };
 
   const renderAnalytics = () => {

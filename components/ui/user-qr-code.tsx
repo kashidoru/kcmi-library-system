@@ -129,53 +129,53 @@ export function UserQRCode({
     // Import jsPDF dynamically
     import("jspdf")
       .then(({ default: jsPDF }) => {
-        // Create ID card format (smaller page size)
-        const doc = new jsPDF('p', 'mm', [85, 55]); // ID card size (85mm x 55mm)
+        // Create ID card format (larger page size to fit content)
+        const doc = new jsPDF('p', 'mm', [100, 65]); // Larger ID card size (100mm x 65mm)
 
         // Set font
         doc.setFont("helvetica");
 
         // Header
-        doc.setFontSize(8);
+        doc.setFontSize(9);
         doc.setFont("helvetica", "bold");
-        doc.text("KCMI Library System - Student ID", 42.5, 8, { align: "center" });
+        doc.text("KCMI Library System - Student ID", 50, 10, { align: "center" });
         
-        doc.setFontSize(6);
+        doc.setFontSize(7);
         doc.setFont("helvetica", "normal");
-        doc.text("Student QR Code", 42.5, 12, { align: "center" });
+        doc.text("Student QR Code", 50, 15, { align: "center" });
 
-        // QR Code - Left side
+        // QR Code - Left side (smaller to leave more space for text)
         try {
           const base64Data = qrCodeDataURL.split(",")[1];
-          doc.addImage(base64Data, "PNG", 5, 15, 25, 25); // Smaller QR code on left
+          doc.addImage(base64Data, "PNG", 8, 20, 20, 20); // Smaller QR code on left
         } catch (error) {
           console.error("Error adding QR code image:", error);
         }
 
-        // Student Information - Right side
-        let yPosition = 18;
-        doc.setFontSize(7);
+        // Student Information - Right side (more space)
+        let yPosition = 22;
+        doc.setFontSize(8);
         doc.setFont("helvetica", "bold");
-        doc.text("Student Information", 45, yPosition);
+        doc.text("Student Information", 40, yPosition);
         
-        yPosition += 6;
+        yPosition += 7;
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(6);
-        doc.text(`Name: ${firstName} ${lastName}`, 45, yPosition);
+        doc.setFontSize(7);
+        doc.text(`Name: ${firstName} ${lastName}`, 40, yPosition);
         
-        yPosition += 4;
-        doc.text(`ID: ${userId}`, 45, yPosition);
+        yPosition += 5;
+        doc.text(`ID: ${userId}`, 40, yPosition);
         
-        yPosition += 4;
-        doc.text(`Email: ${email}`, 45, yPosition);
+        yPosition += 5;
+        doc.text(`Email: ${email}`, 40, yPosition);
         
-        yPosition += 4;
-        doc.text(`Level: ${role}`, 45, yPosition);
+        yPosition += 5;
+        doc.text(`Level: ${role}`, 40, yPosition);
 
         // Footer
-        yPosition += 6;
-        doc.setFontSize(5);
-        doc.text("Scan this QR code for quick student identification", 42.5, yPosition, { align: "center" });
+        yPosition += 8;
+        doc.setFontSize(6);
+        doc.text("Scan this QR code for quick student identification", 50, yPosition, { align: "center" });
 
         // Generate PDF blob and open in new tab with download button
         const pdfBlob = doc.output("blob");

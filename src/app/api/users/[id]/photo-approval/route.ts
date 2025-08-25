@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { corsHeaders } from "../../../_utils/cors";
+import { sendUserApprovalEmail } from "@/lib/email-service";
 
 export const runtime = 'nodejs';
 
@@ -85,11 +86,43 @@ export async function POST(
         where: { id: userId },
         data: { status: 'ACTIVE' }
       });
+      
+      // Send account approval email
+      try {
+        const emailSent = await sendUserApprovalEmail(
+          user.email,
+          user.firstName,
+          user.lastName,
+          'account',
+          'approved'
+        );
+        
+        if (emailSent) {
+          console.log(`Account approval email sent successfully to ${user.email}`);
+        } else {
+          console.error('Failed to send account approval email');
+        }
+      } catch (emailError) {
+        console.error('Failed to send account approval email:', emailError);
+      }
     }
 
     // Send email notification
     try {
-      await sendPhotoApprovalEmail(user, photoType, action, rejectionReason);
+      const emailSent = await sendUserApprovalEmail(
+        user.email,
+        user.firstName,
+        user.lastName,
+        photoType as 'studentPhoto' | 'idPhoto',
+        action as 'approved' | 'rejected',
+        rejectionReason
+      );
+      
+      if (emailSent) {
+        console.log(`Approval email sent successfully to ${user.email}`);
+      } else {
+        console.error('Failed to send approval email');
+      }
     } catch (emailError) {
       console.error('Failed to send email notification:', emailError);
       // Don't fail the request if email fails
@@ -113,27 +146,4 @@ export async function POST(
   }
 }
 
-async function sendPhotoApprovalEmail(
-  user: any, 
-  photoType: string, 
-  action: string, 
-  rejectionReason?: string
-) {
-  // This is a placeholder for email functionality
-  // You'll need to implement your email service here
-  console.log(`Email notification for ${user.email}:`);
-  console.log(`Photo type: ${photoType}`);
-  console.log(`Action: ${action}`);
-  if (rejectionReason) {
-    console.log(`Rejection reason: ${rejectionReason}`);
-  }
-  
-  // Example email implementation (you can use nodemailer, SendGrid, etc.)
-  // const emailContent = {
-  //   to: user.email,
-  //   subject: `Photo ${action === 'approve' ? 'Approved' : 'Rejected'} - Library Registration`,
-  //   body: `Dear ${user.firstName} ${user.lastName},\n\nYour ${photoType === 'studentPhoto' ? 'student photo' : 'ID photo'} has been ${action}d.${rejectionReason ? `\n\nReason: ${rejectionReason}\n\nPlease upload a new photo that meets our requirements.` : ''}\n\nBest regards,\nLibrary Management System`
-  // };
-  
-  // await sendEmail(emailContent);
-}
+// This function is now replaced by sendUserApprovalEmail from email-service.ts

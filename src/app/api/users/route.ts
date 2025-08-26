@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 import { corsHeaders } from "../_utils/cors";
+import { NotificationService } from "@/lib/notification-service";
 
 export const runtime = 'nodejs';
 
@@ -344,6 +345,14 @@ export async function POST(request: NextRequest) {
         console.error('Photo upload failed during user create:', e);
         // continue without blocking creation
       }
+    }
+
+    // Create notification for new user registration
+    try {
+      await NotificationService.notifyNewRegistration(user);
+    } catch (error) {
+      console.error('Failed to create notification for new registration:', error);
+      // Don't block user creation if notification fails
     }
 
     return new Response(JSON.stringify(user), {

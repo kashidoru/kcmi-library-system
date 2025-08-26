@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Bell, User, LogOut, Settings, BookOpen } from "lucide-react";
+import { User, LogOut, Settings, BookOpen } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,8 +13,13 @@ import {
 import { useAuth } from "@/components/auth/auth-context";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { NotificationDropdown } from "@/components/notifications/notification-dropdown";
 
-export function Header() {
+interface HeaderProps {
+  onNavigate?: (module: string, submodule?: string) => void;
+}
+
+export function Header({ onNavigate }: HeaderProps) {
   const { user, logout } = useAuth();
   const router = useRouter();
 
@@ -60,14 +65,9 @@ export function Header() {
         </div>
 
         <div className="flex items-center space-x-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative hover:bg-slate-100"
-          >
-            <Bell className="w-5 h-5 text-slate-600" />
-            <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></span>
-          </Button>
+          {onNavigate && (
+            <NotificationDropdown onNavigate={onNavigate} />
+          )}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

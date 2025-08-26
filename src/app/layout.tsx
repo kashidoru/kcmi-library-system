@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/components/auth/auth-context";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
+import { NotificationProvider } from "@/components/notifications/notification-context";
 
 export const metadata: Metadata = {
   title: "School Library Management System",
@@ -19,7 +20,11 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning={true}>
       <body className="antialiased" suppressHydrationWarning={true}>
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <NotificationProvider>
+              {children}
+            </NotificationProvider>
+          </AuthProvider>
           <Toaster />
         </ThemeProvider>
       </body>

@@ -107,6 +107,13 @@ function DashboardContent() {
     }
   };
 
+  const handleNavigate = (module: string, submodule?: string) => {
+    setActiveModule(module);
+    if (submodule) {
+      setActiveSubmodule(submodule);
+    }
+  };
+
   return (
     <ProtectedRoute>
       <div className="flex h-screen bg-gray-50">
@@ -117,7 +124,7 @@ function DashboardContent() {
           setActiveSubmodule={setActiveSubmodule}
         />
         <div className="flex-1 flex flex-col overflow-hidden">
-          <Header />
+          <Header onNavigate={handleNavigate} />
           <main className="flex-1 overflow-auto">{renderContent()}</main>
         </div>
       </div>

@@ -98,14 +98,16 @@ model bookreservation {
   cancelledReason       String?                // Reason for cancellation
   created_at            DateTime               @default(now())
   updated_at            DateTime               @updatedAt
+  expiryDate            DateTime?              // Legacy field - kept for compatibility
+  notes                 String?                // Legacy field - kept for compatibility
+  notificationsSent     Int?                   // Legacy field - kept for compatibility
+  priority              String?                // Legacy field - kept for compatibility
   book                  book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
   user                  user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
   bookcopy              bookcopy?              @relation(fields: [bookCopyId], references: [id])
 
   @@index([bookId], map: "BookReservation_bookId_fkey")
   @@index([userId], map: "BookReservation_userId_fkey")
-  @@index([status], map: "idx_book_reservation_book")
-  @@index([userId], map: "idx_book_reservation_user")
   @@index([status], map: "idx_book_reservation_status")
   @@index([reservationDate], map: "idx_book_reservation_date")
 }
@@ -350,6 +352,22 @@ enum user_status {
   TERMINATED
   RETIRED
   RESIGNED
+}
+
+model notification {
+  id        String   @id @default(cuid())
+  type      String   // registration, reservation, report, overdue, fine
+  title     String
+  message   String
+  module    String   // Which module this notification relates to
+  submodule String?  // Optional submodule
+  data      String?  // JSON string for additional data
+  timestamp DateTime @default(now())
+  read      Boolean  @default(false)
+
+  @@index([type])
+  @@index([read])
+  @@index([timestamp])
 }
 
 enum borrowtransaction_initialCondition {

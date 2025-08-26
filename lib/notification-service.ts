@@ -1,0 +1,120 @@
+import { prisma } from './prisma';
+
+export interface CreateNotificationParams {
+  type: 'registration' | 'reservation' | 'report' | 'overdue' | 'fine';
+  title: string;
+  message: string;
+  module: string;
+  submodule?: string;
+  data?: any;
+}
+
+export class NotificationService {
+  static async createNotification(params: CreateNotificationParams) {
+    try {
+      const notification = await prisma.notification.create({
+        data: {
+          type: params.type,
+          title: params.title,
+          message: params.message,
+          module: params.module,
+          submodule: params.submodule,
+          data: params.data ? JSON.stringify(params.data) : null,
+          timestamp: new Date(),
+          read: false,
+        },
+      });
+
+      console.log(`Notification created: ${params.type} - ${params.title}`);
+      return notification;
+    } catch (error) {
+      console.error('Error creating notification:', error);
+      throw error;
+    }
+  }
+
+  // Create notification for new user registration
+  static async notifyNewRegistration(user: any) {
+    const role = user.role?.toLowerCase() || 'user';
+    return this.createNotification({
+      type: 'registration',
+      title: `New ${role} registration`,
+      message: `${user.firstName} ${user.lastName} has registered and is pending approval`,
+      module: 'user',
+      submodule: role === 'student' ? 'students-accounts' : role === 'teacher' ? 'teacher-accounts' : 'librarian-accounts',
+      data: { userId: user.id, role: user.role }
+    });
+  }
+
+  // Create notification for new book reservation
+  static async notifyNewReservation(reservation: any, book: any, user: any) {
+    return this.createNotification({
+      type: 'reservation',
+      title: 'New book reservation',
+      message: `${user.firstName} ${user.lastName} reserved "${book.title}"`,
+      module: 'reservations',
+      data: { reservationId: reservation.id, bookId: book.id, userId: user.id }
+    });
+  }
+
+  // Create notification for new lost/damaged report
+  static async notifyNewReport(report: any, book: any, user: any) {
+    const reportType = report.reportType?.toLowerCase() || 'issue';
+    return this.createNotification({
+      type: 'report',
+      title: `New ${reportType} report`,
+      message: `${reportType} report for "${book.title}" by ${user.firstName} ${user.lastName}`,
+      module: 'lost-damaged',
+      data: { reportId: report.id, bookId: book.id, userId: user.id, reportType: report.reportType }
+    });
+  }
+
+  // Create notification for overdue books
+  static async notifyOverdueBook(transaction: any, book: any, user: any) {
+    return this.createNotification({
+      type: 'overdue',
+      title: 'Book overdue',
+      message: `"${book.title}" is overdue for ${user.firstName} ${user.lastName}`,
+      module: 'overdue',
+      submodule: 'overdue-tracking',
+      data: { transactionId: transaction.id, bookId: book.id, userId: user.id }
+    });
+  }
+
+  // Create notification for new fines
+  static async notifyNewFine(fine: any, book: any, user: any) {
+    return this.createNotification({
+      type: 'fine',
+      title: 'New fine issued',
+      message: `Fine of $${fine.amount} issued to ${user.firstName} ${user.lastName} for "${book.title}"`,
+      module: 'overdue',
+      submodule: 'fine-management',
+      data: { fineId: fine.id, bookId: book.id, userId: user.id, amount: fine.amount }
+    });
+  }
+
+  // Create notification for photo approval
+  static async notifyPhotoApproval(user: any, photoType: string, action: 'approved' | 'rejected') {
+    const actionText = action === 'approved' ? 'approved' : 'rejected';
+    return this.createNotification({
+      type: 'registration',
+      title: `Photo ${actionText}`,
+      message: `${user.firstName} ${user.lastName}'s ${photoType} has been ${actionText}`,
+      module: 'user',
+      submodule: 'students-accounts',
+      data: { userId: user.id, photoType, action }
+    });
+  }
+
+  // Create notification for account activation
+  static async notifyAccountActivation(user: any) {
+    return this.createNotification({
+      type: 'registration',
+      title: 'Account activated',
+      message: `${user.firstName} ${user.lastName}'s account has been activated`,
+      module: 'user',
+      submodule: 'students-accounts',
+      data: { userId: user.id }
+    });
+  }
+}

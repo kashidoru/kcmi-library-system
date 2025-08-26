@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { corsHeaders } from "../../../_utils/cors";
 import { sendUserApprovalEmail } from "@/lib/email-service";
+import { NotificationService } from "@/lib/notification-service";
 
 export const runtime = 'nodejs';
 
@@ -87,6 +88,13 @@ export async function POST(
         data: { status: 'ACTIVE' }
       });
       
+      // Create notification for account activation
+      try {
+        await NotificationService.notifyAccountActivation(updatedUser);
+      } catch (error) {
+        console.error('Failed to create account activation notification:', error);
+      }
+      
       // Send account approval email
       try {
         console.log('📧 Attempting to send account activation email:', {
@@ -111,6 +119,17 @@ export async function POST(
       } catch (emailError) {
         console.error('❌ Failed to send account approval email:', emailError);
       }
+    }
+
+    // Create notification for photo approval/rejection
+    try {
+      await NotificationService.notifyPhotoApproval(
+        updatedUser, 
+        photoType, 
+        action as 'approved' | 'rejected'
+      );
+    } catch (error) {
+      console.error('Failed to create photo approval notification:', error);
     }
 
     // Send email notification

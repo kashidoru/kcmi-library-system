@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { BookConditionService } from '../../../../../../../../lib/services/book-condition-service'
 import { ReservationService } from '../../../../../../../../lib/services/reservation-service'
+import { NotificationService } from '@/lib/notification-service'
 
 export async function POST(
   request: Request,
@@ -101,13 +102,25 @@ export async function POST(
       console.log('Mobile Return API: Reservation fulfilled for book:', bookId)
     }
 
-    // Create fine if overdue
+    // Create fine if overdue using correct calculation
     let fineAmount = 0
     if (isOverdue && overdueDays > 0) {
-      fineAmount = overdueDays * 1.00 // $1 per day
+      // Calculate fine according to the correct rules
+      if (overdueDays === 1) {
+        fineAmount = 2; // Day 1: ₱2
+      } else if (overdueDays <= 25) {
+        fineAmount = 2 + (overdueDays - 1); // ₱2 for first day + ₱1 for each additional day
+      } else {
+        // After ₱25 (day 25), double to ₱50, then add ₱25 per day
+        const baseAmount = 25; // Amount at day 25
+        const doubledAmount = baseAmount * 2; // ₱50
+        const additionalDays = overdueDays - 25;
+        const additionalAmount = additionalDays * 25; // ₱25 per day after doubling
+        fineAmount = doubledAmount + additionalAmount;
+      }
       
       // Create fine record
-      await prisma.fine.create({
+      const fineRecord = await prisma.fine.create({
         data: {
           id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
           transactionId: borrowTransaction.id,
@@ -118,9 +131,22 @@ export async function POST(
           fineType: 'Overdue fine',
           daysOverdue: overdueDays,
           status: 'UNPAID',
-          notes: `Overdue book: ${borrowTransaction.book.title}`
+          dateIssued: new Date(),
+          notes: `Overdue book: ${borrowTransaction.book.title} - Returned ${overdueDays} days late`
         }
       })
+
+      // Create notification for fine
+      try {
+        await NotificationService.notifyNewFine(
+          fineRecord,
+          borrowTransaction.book,
+          { id: userId, firstName: 'User', lastName: 'Mobile' } // Basic user info for notification
+        );
+      } catch (error) {
+        console.error('Failed to create fine notification:', error);
+        // Don't fail the return transaction if notification fails
+      }
     }
 
     console.log('Mobile Return API: Successfully returned book', bookId, 'for user', userId)

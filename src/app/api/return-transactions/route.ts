@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { NotificationService } from '@/lib/notification-service';
 
 export async function GET() {
   try {
@@ -156,6 +157,26 @@ export async function POST(request: NextRequest) {
     
     const fineStatus = fineAmount > 0 ? 'PENDING' : 'NONE';
 
+    // Create fine record if overdue
+    let fineRecord = null;
+    if (fineAmount > 0) {
+      fineRecord = await prisma.fine.create({
+        data: {
+          id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          transactionId: borrowTransactionId,
+          userId: borrowTransaction.userId,
+          amount: fineAmount,
+          amountPaid: 0,
+          amountDue: fineAmount,
+          fineType: 'Overdue fine',
+          daysOverdue: daysOverdue,
+          status: 'UNPAID',
+          dateIssued: new Date(),
+          notes: `Overdue book: ${borrowTransaction.book.title} - Returned ${daysOverdue} days late`,
+        },
+      });
+    }
+
     // Create return transaction
     const returnTransaction = await prisma.return_transaction.create({
       data: {
@@ -234,6 +255,20 @@ export async function POST(request: NextRequest) {
         },
       },
     });
+
+    // Create notification for fine if overdue
+    if (fineRecord) {
+      try {
+        await NotificationService.notifyNewFine(
+          fineRecord,
+          borrowTransaction.book,
+          borrowTransaction.user
+        );
+      } catch (error) {
+        console.error('Failed to create fine notification:', error);
+        // Don't fail the return transaction if notification fails
+      }
+    }
 
     return NextResponse.json(returnTransaction, { status: 201 });
   } catch (error) {

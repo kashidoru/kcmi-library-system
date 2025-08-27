@@ -1,12 +1,17 @@
 import nodemailer from "nodemailer";
 
-// Gmail configuration using passkey authentication
+// Gmail configuration using environment variables
 const createGmailTransporter = () => {
+  const user = process.env.EMAIL_USER || process.env.GMAIL_USER;
+  const pass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
+  if (!user || !pass) {
+    throw new Error("Email credentials not configured. Set EMAIL_USER and EMAIL_PASS.");
+  }
   return nodemailer.createTransport({
     service: 'gmail',
     auth: {
-      user: 'renzmariscal031417@gmail.com',
-      pass: 'tptv psmb jaky valk', // Passkey for Gmail
+      user,
+      pass,
     },
     tls: {
       rejectUnauthorized: false
@@ -16,13 +21,18 @@ const createGmailTransporter = () => {
 
 // Alternative Gmail setup using different port
 const createGmailTransporterAlt = () => {
+  const user = process.env.EMAIL_USER || process.env.GMAIL_USER;
+  const pass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
+  if (!user || !pass) {
+    throw new Error("Email credentials not configured. Set EMAIL_USER and EMAIL_PASS.");
+  }
   return nodemailer.createTransport({
     host: 'smtp.gmail.com',
     port: 465,
     secure: true,
     auth: {
-      user: 'renzmariscal031417@gmail.com',
-      pass: 'tptv psmb jaky valk', // Passkey for Gmail
+      user,
+      pass,
     }
   });
 };
@@ -123,8 +133,9 @@ export async function sendUserApprovalEmail(
         `;
       }
 
+      const fromAddress = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'no-reply@example.com';
       const mailOptions = {
-        from: '"KCMI Library System" <renzmariscal031417@gmail.com>',
+        from: `"KCMI Library System" <${fromAddress}>`,
         to: userEmail,
         subject: subject,
         html: content
@@ -222,8 +233,9 @@ export async function sendUserApprovalEmail(
           `;
         }
 
+        const fromAddress = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'no-reply@example.com';
         const mailOptions = {
-          from: '"KCMI Library System" <renzmariscal031417@gmail.com>',
+          from: `"KCMI Library System" <${fromAddress}>`,
           to: userEmail,
           subject: subject,
           html: content

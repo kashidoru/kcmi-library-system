@@ -17,8 +17,8 @@ export async function PATCH(
       data = Object.fromEntries(form.entries())
       // If photos are included, upload to Cloudinary first
       const updates: Record<string, string> = {}
-      const studentPhoto = form.get('studentPhoto') as File | null
-      const idPhoto = form.get('idPhoto') as File | null
+      const studentPhoto = form.get('studentPhoto') as File | string | null
+      const idPhoto = form.get('idPhoto') as File | string | null
       const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
       async function upload(file: File, type: 'studentPhoto' | 'idPhoto') {
         const fd = new FormData()
@@ -31,14 +31,38 @@ export async function PATCH(
         updates[type] = url
       }
       const tasks: Promise<void>[] = []
-      if (studentPhoto instanceof File) tasks.push(upload(studentPhoto, 'studentPhoto'))
-      if (idPhoto instanceof File) tasks.push(upload(idPhoto, 'idPhoto'))
+      const maybeSetDirect = (value: File | string | null | undefined, key: 'studentPhoto' | 'idPhoto') => {
+        if (typeof value === 'string' && value.trim() !== '') {
+          updates[key] = value.trim()
+        } else if (value instanceof File) {
+          tasks.push(upload(value, key))
+        }
+      }
+      maybeSetDirect(studentPhoto, 'studentPhoto')
+      maybeSetDirect(idPhoto, 'idPhoto')
       if (tasks.length) {
         try { await Promise.all(tasks) } catch (e) { console.error('Photo upload failed on PATCH:', e) }
       }
       data = { ...data, ...updates }
     } else {
       data = await request.json()
+      // Accept direct Cloudinary URL/public_id or base64 for photos in JSON
+      const looksLikeBase64 = (val: string) => val.startsWith('data:image/') || (val.length > 100 && /^[A-Za-z0-9+/=\n\r]+$/.test(val))
+      const sp = data.studentPhoto
+      const ip = data.idPhoto
+      if (typeof sp === 'string' && sp.trim() !== '') {
+        if (!looksLikeBase64(sp)) {
+          // direct
+          data.studentPhoto = sp.trim()
+        } else {
+          // leave as is; upstream upload route may be used elsewhere
+        }
+      }
+      if (typeof ip === 'string' && ip.trim() !== '') {
+        if (!looksLikeBase64(ip)) {
+          data.idPhoto = ip.trim()
+        }
+      }
     }
     console.log('Updating user:', id, 'with data:', data)
     

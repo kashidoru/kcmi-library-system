@@ -2,7 +2,7 @@
 
 ## 🎯 **Overview**
 
-This guide provides frontend developers with specific instructions for integrating with the library management system APIs, ensuring proper handling of book copy availability and user interactions.
+This guide provides frontend developers with specific instructions for integrating with the library management system APIs, including mobile registration with Cloudinary images, email notifications, and book copy availability.
 
 ## 📚 **Book Availability System**
 
@@ -577,3 +577,80 @@ If you encounter issues:
 4. Test with different copy statuses and availability scenarios
 
 This guide ensures your frontend properly integrates with the copy-level availability system! 🚀
+
+---
+
+## 🖼️ Mobile Registration: Photos via Cloudinary
+
+Preferred approach for mobile: upload to Cloudinary in the app, then send only the Cloudinary URL or public_id to the server.
+
+### Required server env (.env)
+
+- `CLOUDINARY_URL=cloudinary://API_KEY:API_SECRET@CLOUD_NAME`
+- `NEXTAUTH_URL=https://your-app.vercel.app` (or `http://localhost:3000` for local)
+- `EMAIL_USER` and `EMAIL_PASS` (Gmail App Password) for notifications
+- Optional: `EMAIL_FROM` to override sender
+
+### Register API
+
+- `POST /api/users` (JSON recommended)
+- Send Cloudinary public_id OR full HTTPS URL OR base64.
+
+Example JSON:
+
+```json
+{
+  "firstName": "Juan",
+  "lastName": "Dela Cruz",
+  "email": "juan@example.com",
+  "password": "optional",
+  "role": "STUDENT",
+  "academicLevelType": "COLLEGE",
+  "course": "BSIT",
+  "studentPhoto": "library_system/user_123_studentPhoto_1700000000",
+  "idPhoto": "https://res.cloudinary.com/<cloud>/image/upload/v170.../library_system/user_123_id.jpg"
+}
+```
+
+Notes:
+- If the value looks like base64 (starts with `data:image/` or long base64 string), the server will upload it to Cloudinary.
+- If it looks like a Cloudinary URL or a public_id, the server will store it directly.
+- You may also send multipart/form-data with fields `studentPhoto` and `idPhoto` as files.
+
+### Update user photos
+
+- `PATCH /api/users/{id}`
+- Accepts JSON or form-data; same rules for `studentPhoto` and `idPhoto`.
+
+### Optional upload helper
+
+- `POST /api/upload` (multipart/form-data)
+  - `file`: image file
+  - `type`: `studentPhoto` | `idPhoto`
+  - `userId`: user id
+  - Response contains `{ url, publicId }` from Cloudinary.
+
+## ✉️ Email notifications
+
+Emails are sent when:
+- A photo is approved or rejected: `POST /api/users/{id}/photo-approval`
+  - Body: `{ photoType: "studentPhoto"|"idPhoto", action: "approve"|"reject", rejectionReason?: string, librarianId: string }`
+- Both photos are approved (account activated automatically)
+- Manual account approval: `POST /api/users/{id}/approve`
+
+Ensure the following env vars are set on the server:
+- `EMAIL_USER`, `EMAIL_PASS` (or `GMAIL_APP_PASSWORD`), and optional `EMAIL_FROM`.
+
+## 🖼️ Rendering images on web
+
+Use helpers from `lib/cloudinary.ts`:
+- `buildProfilePhotoUrl(publicIdOrUrl, size?)`
+- `buildThumbnailUrl(publicIdOrUrl, size?)`
+
+These accept either full URLs or public_ids and generate optimized Cloudinary URLs.
+
+## 🧩 Troubleshooting
+
+- Images not showing: verify `CLOUDINARY_URL` and that stored values are valid Cloudinary URLs/public_ids.
+- Emails not sending: verify `EMAIL_USER`/`EMAIL_PASS` and check `/api/test-email`.
+- Local dev: set `NEXTAUTH_URL=http://localhost:3000`.

@@ -196,6 +196,8 @@ export async function POST(request: NextRequest) {
     let idPhotoFile: File | null = null;
     let studentPhotoBase64: string | null = null;
     let idPhotoBase64: string | null = null;
+    let studentPhotoDirect: string | null = null; // cloudinary url or public_id
+    let idPhotoDirect: string | null = null; // cloudinary url or public_id
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
@@ -232,8 +234,21 @@ export async function POST(request: NextRequest) {
       department = json.department ?? null;
       librarianRole = json.librarianRole ?? null;
       // Accept base64 strings (with or without data URI prefix)
-      studentPhotoBase64 = json.studentPhoto ?? json.profilePhoto ?? null;
-      idPhotoBase64 = json.idPhoto ?? null;
+      // Also accept direct Cloudinary URL or public_id for both photos
+      const sp = json.studentPhoto ?? json.profilePhoto ?? null;
+      const ip = json.idPhoto ?? null;
+      function looksLikeBase64Image(value: string): boolean {
+        if (!value) return false;
+        if (value.startsWith('data:image/')) return true;
+        // naive base64 check (lots of A-Z a-z 0-9 + / and ends with =)
+        return /^[A-Za-z0-9+/=\n\r]+$/.test(value) && value.length > 100;
+      }
+      if (typeof sp === 'string') {
+        if (looksLikeBase64Image(sp)) studentPhotoBase64 = sp; else studentPhotoDirect = sp;
+      }
+      if (typeof ip === 'string') {
+        if (looksLikeBase64Image(ip)) idPhotoBase64 = ip; else idPhotoDirect = ip;
+      }
     }
 
     // Validate required fields
@@ -280,7 +295,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // If photos provided, upload to Cloudinary via internal route and update user
+    // If photos provided, either set direct Cloudinary URL/public_id or upload base64/file via internal route and update user
     const uploads: Array<Promise<void>> = [];
     async function uploadAndPatch(file: File, type: 'studentPhoto' | 'idPhoto') {
       const fd = new FormData();
@@ -314,10 +329,28 @@ export async function POST(request: NextRequest) {
       return { blob, mime };
     }
 
-    if (studentPhotoFile instanceof File) {
+    if (studentPhotoDirect) {
+      try {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { studentPhoto: studentPhotoDirect }
+        });
+      } catch (e) {
+        console.error('Failed to set direct studentPhoto:', e);
+      }
+    } else if (studentPhotoFile instanceof File) {
       uploads.push(uploadAndPatch(studentPhotoFile, 'studentPhoto'));
     }
-    if (idPhotoFile instanceof File) {
+    if (idPhotoDirect) {
+      try {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { idPhoto: idPhotoDirect }
+        });
+      } catch (e) {
+        console.error('Failed to set direct idPhoto:', e);
+      }
+    } else if (idPhotoFile instanceof File) {
       uploads.push(uploadAndPatch(idPhotoFile, 'idPhoto'));
     }
     if (studentPhotoBase64) {

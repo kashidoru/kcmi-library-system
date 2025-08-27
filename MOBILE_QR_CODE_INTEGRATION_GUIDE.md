@@ -1,3 +1,42 @@
+## Mobile QR Code API Contract (for LibraryApplication)
+
+Reference base URL: `https://kcmi-library-system.vercel.app`
+
+Authentication
+- Send `Authorization: Bearer <token>` for all protected routes
+- Content-Type: `application/json`
+
+CORS
+- Preflight supported. Allowed origins include Expo dev and production. If you see CORS errors, confirm your origin is allowed.
+
+Endpoints
+
+1) GET `/api/mobile/users/:userId/profile`
+- Returns user QR payload and an optional base64 QR image.
+- Response shape:
+```json
+{ "success": true, "data": { "qrCodeImage": "data:image/png;base64,...", "qrCodeData": { "type": "LIBRARY_USER", "userType": "STUDENT|TEACHER|LIBRARIAN", "userId": "usr_...", "firstName": "...", "lastName": "...", "email": "...", "timestamp": 0 }, "display": { "fullName": "", "role": "" } } }
+```
+
+2) GET `/api/mobile/books/:bookId`
+- Returns book details with copies. Each copy includes QR payload and may include base64 QR image.
+- Response shape (trimmed):
+```json
+{ "success": true, "data": { "id": "book_...", "title": "...", "copies": [ { "id": "copy_...", "copyNumber": "...", "status": "AVAILABLE|BORROWED|RESERVED|DAMAGED", "location": "...", "condition": "GOOD|FAIR|POOR", "qrCodeData": { "type": "LIBRARY_BOOK", "bookId": "book_...", "copyId": "copy_...", "title": "...", "copyNumber": "...", "status": "...", "location": "...", "condition": "...", "timestamp": 0 }, "qrCodeImage": "data:image/png;base64,..." } ] } }
+```
+
+Error Envelope
+```json
+{ "success": false, "message": "Reason here" }
+```
+
+Notes
+- Prefer `qrCodeImage` for direct display. If missing, render from `qrCodeData` on the device.
+- Image assets (covers, avatars) should use Cloudinary URLs provided elsewhere in the API.
+- IDs (`userId`, `bookId`, `copyId`) are stable across endpoints.
+
+Updated: 2025-08-27
+
 # 📱 Mobile QR Code Integration Guide
 
 ## 🎯 **QR Code Implementation for Mobile App**

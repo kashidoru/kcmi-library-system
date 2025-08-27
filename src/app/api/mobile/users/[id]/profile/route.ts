@@ -1,15 +1,26 @@
 import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { generateUserQRData, generateQRCodeDataURL } from '@/lib/qr-utils'
+import { corsHeaders } from '../../../../_utils/cors'
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id: userId } = await params
 
     console.log('Mobile User Profile API: Fetching profile for user:', userId)
+
+    // Basic Bearer token check (align with mobile contract). In production, verify JWT.
+    const authHeader = request.headers.get('authorization') || ''
+    if (!authHeader.startsWith('Bearer ')) {
+      return new Response(JSON.stringify({ success: false, message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      })
+    }
 
     // Validate user exists
     const user = await prisma.user.findUnique({
@@ -103,9 +114,20 @@ export async function GET(
 
     console.log('Mobile User Profile API: Successfully fetched profile for user:', userId)
 
-    return NextResponse.json({
+    return new Response(JSON.stringify({
       success: true,
       data: {
+        // Minimal display block for mobile UI
+        display: {
+          fullName: `${user.firstName} ${user.lastName}`,
+          role: user.role
+        },
+
+        // Contract-aligned QR fields
+        qrCodeImage: qrCodeImage || '',
+        qrCodeData: qrCodeData ? JSON.parse(qrCodeData) : null,
+
+        // Keep extended fields for flexibility
         id: user.id,
         firstName: user.firstName,
         lastName: user.lastName,
@@ -113,50 +135,40 @@ export async function GET(
         role: user.role,
         status: user.status,
         lastLogin: user.lastLogin,
-        
-        // Role-specific data
+
         studentInfo: user.role === 'STUDENT' ? {
           academicLevelType: user.academicLevelType,
           gradeLevel: user.gradeLevel,
           course: user.course,
           studentId: user.id
         } : null,
-        
+
         teacherInfo: user.role === 'TEACHER' ? {
           department: user.department,
           employeeId: user.id
         } : null,
-        
+
         librarianInfo: user.role === 'LIBRARIAN' ? {
           department: user.department,
           employeeId: user.id,
           librarianRole: user.librarianRole
         } : null,
 
-        // QR Code information
-        qrCode: {
-          data: qrCodeData,
-          image: qrCodeImage,
-          type: 'LIBRARY_USER',
-          userType: user.role
-        },
-
-        // Statistics
         statistics: {
           borrowedBooks: borrowedCount,
           overdueBooks: overdueCount,
           totalFines: totalFines._sum.amountDue || 0,
-          maxBorrows: 3, // Default value
+          maxBorrows: 3,
           currentBorrows: borrowedCount
         }
       }
-    })
+    }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
 
   } catch (error) {
     console.error('Mobile User Profile API Error:', error)
-    return NextResponse.json(
-      { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
-      { status: 500 }
-    )
+    return new Response(JSON.stringify({ success: false, message: 'Internal server error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+    })
   }
 }

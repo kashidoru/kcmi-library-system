@@ -1,14 +1,26 @@
 import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { corsHeaders } from '../../../_utils/cors'
+import { generateQRCodeDataURL } from '@/lib/qr-utils'
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id: bookId } = await params
 
     console.log('Mobile Book Details API: Fetching book:', bookId)
+
+    // Basic Bearer token check
+    const authHeader = request.headers.get('authorization') || ''
+    if (!authHeader.startsWith('Bearer ')) {
+      return new Response(JSON.stringify({ success: false, message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      })
+    }
 
     // Get book with all copy details
     const book = await prisma.book.findUnique({
@@ -77,12 +89,28 @@ export async function GET(
           const borrowedBy = copy.borrowtransaction[0]?.user
           const dueDate = copy.borrowtransaction[0]?.dueDate
 
+          // Build QR payload consistent with mobile spec
+          const qrPayload = {
+            type: 'LIBRARY_BOOK',
+            bookId: book.id,
+            copyId: copy.id,
+            title: book.title,
+            copyNumber: copy.copyNumber,
+            status: copy.status,
+            location: copy.location,
+            condition: copy.condition,
+            timestamp: new Date().getTime()
+          }
+
           return {
             id: copy.id,
             copyNumber: copy.copyNumber,
             status: copy.status, // Keep uppercase as per spec
             location: copy.location,
             condition: copy.condition, // Keep uppercase as per spec
+            qrCodeData: qrPayload,
+            // qrCodeImage generated per-copy below; default empty if generation fails
+            qrCodeImage: '' as string,
             borrowedBy: borrowedBy ? {
               id: borrowedBy.id,
               name: `${borrowedBy.firstName} ${borrowedBy.lastName}`
@@ -96,16 +124,28 @@ export async function GET(
 
     const transformedBook = transformBook(book)
 
-    return NextResponse.json({
+    // Generate QR images for each copy (best-effort)
+    try {
+      for (const c of transformedBook.copies) {
+        try {
+          const dataString = JSON.stringify(c.qrCodeData)
+          c.qrCodeImage = await generateQRCodeDataURL(dataString, { width: 200, margin: 2 })
+        } catch (e) {
+          // leave qrCodeImage empty on failure
+        }
+      }
+    } catch (_) {}
+
+    return new Response(JSON.stringify({
       success: true,
       data: transformedBook
-    })
+    }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
 
   } catch (error) {
     console.error('Mobile Book Details API Error:', error)
-    return NextResponse.json(
-      { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
-      { status: 500 }
-    )
+    return new Response(JSON.stringify({ success: false, message: 'Internal server error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+    })
   }
 }

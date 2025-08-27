@@ -135,9 +135,15 @@ export function Sidebar({
       {/* Header */}
       <div className="p-6 border-b border-slate-200 bg-white">
         <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shadow-lg">
+          <button
+            type="button"
+            onClick={() => setCollapsed(!collapsed)}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+          >
             <Home className="w-7 h-7 text-white" />
-          </div>
+          </button>
           {!collapsed && (
             <div>
               <h2 className="text-xl font-bold text-slate-900">
@@ -158,7 +164,8 @@ export function Sidebar({
             <div key={module.id} className="space-y-1">
               <Button
                 variant="ghost"
-                className={`w-full justify-start p-2 h-auto rounded-md transition-colors group ${
+                title={module.name}
+                className={`w-full justify-start p-2 h-auto rounded-md transition-colors group items-start ${
                   activeModule === module.id && !activeSubmodule
                     ? "bg-slate-100 text-slate-900"
                     : "text-slate-700 hover:bg-slate-50"
@@ -187,7 +194,7 @@ export function Sidebar({
                   } text-slate-600`}
                 />
                 {!collapsed && (
-                  <span className="flex-1 text-left font-semibold">
+                  <span className="flex-1 text-left font-semibold whitespace-normal break-words leading-snug">
                     {module.name}
                   </span>
                 )}
@@ -247,15 +254,7 @@ export function Sidebar({
             <span className="flex-1 text-left font-semibold">My Profile</span>
           )}
         </Button>
-        <div className="mt-3">
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => setCollapsed(!collapsed)}
-          >
-            {collapsed ? "Expand" : "Collapse"}
-          </Button>
-        </div>
+        {/* Collapse button removed; the Home icon in the header is now the toggle */}
       </div>
     </div>
   );

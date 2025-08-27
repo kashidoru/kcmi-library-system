@@ -48,6 +48,13 @@ Your mobile borrow/return with copy selection requirements have been implemented
 }
 ```
 
+### **User Profile API** (`GET /api/mobile/users/{userId}/profile`)
+
+Returns
+- `data.qrCodeImage` (base64 data URL) — preferred for direct display
+- `data.qrCodeData` (JSON payload) — fallback for client-side QR rendering
+- `data.display` with `{ fullName, role }`
+
 ### **2. Borrow API** (`POST /api/mobile/users/{userId}/books/{bookId}/borrow`)
 
 ✅ **UPDATED** - Now requires specific copyId:
@@ -228,6 +235,7 @@ Ensure your database uses these exact uppercase values:
 ### **API Testing**
 
 - [ ] `GET /api/mobile/books/{bookId}` returns copy array
+- [ ] `GET /api/mobile/users/{userId}/profile` returns qrCodeImage/qrCodeData
 - [ ] `POST /api/mobile/users/{userId}/books/{bookId}/borrow` with copyId
 - [ ] `POST /api/mobile/users/{userId}/books/{bookId}/return` with copyId
 - [ ] `POST /api/mobile/users/{userId}/books/{bookId}/renew` with copyId
@@ -308,6 +316,27 @@ All APIs are now aligned with your specifications:
 - ✅ Error responses
 
 The backend is ready to support your mobile app's copy selection UI! 🎉
+
+## 📤 Image Uploads (Registration)
+
+### **Upload API** (`POST /api/upload`)
+
+- Multipart form-data fields:
+  - `file`: image blob
+  - `type`: `studentPhoto` | `idPhoto`
+  - `userId`: optional
+- Response envelope:
+```json
+{ "success": true, "data": { "url": "https://...", "publicId": "library_system/..." } }
+```
+- Tip: Do not set `Content-Type` manually; let the browser add the multipart boundary.
+
+### **Users API** (`POST /api/users`, `PATCH /api/users/:id`)
+
+- Accepts `studentPhoto` and `idPhoto` as:
+  - Cloudinary `publicId` (preferred)
+  - Cloudinary HTTPS URL
+  - Base64 data URL (server uploads internally)
 
 ## 📞 **Questions?**
 

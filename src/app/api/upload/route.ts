@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from 'crypto';
+import { corsHeaders } from "../_utils/cors";
 
 // Ensure Node.js runtime for Buffer and crypto
 export const runtime = 'nodejs';
 
-export async function GET() {
-  return NextResponse.json({
-    message: "Upload API is working",
-    environment: {
-      CLOUDINARY_URL: process.env.CLOUDINARY_URL ? "SET" : "NOT SET",
-      NODE_ENV: process.env.NODE_ENV,
-      hasCloudinaryUrl: !!process.env.CLOUDINARY_URL
+export async function OPTIONS(request: NextRequest) {
+  return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit });
+}
+
+export async function GET(request: NextRequest) {
+  return new Response(JSON.stringify({
+    success: true,
+    data: {
+      message: "Upload API is working",
+      environment: {
+        CLOUDINARY_URL: process.env.CLOUDINARY_URL ? "SET" : "NOT SET",
+        NODE_ENV: process.env.NODE_ENV,
+        hasCloudinaryUrl: !!process.env.CLOUDINARY_URL
+      }
     }
-  });
+  }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } });
 }
 
 export async function POST(request: NextRequest) {
@@ -27,7 +35,7 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const file = formData.get("file") as File;
     const type = formData.get("type") as string; // "studentPhoto" or "idPhoto"
-    const userId = formData.get("userId") as string;
+    const userId = (formData.get("userId") as string) || '';
 
     if (!file) {
       return NextResponse.json(
@@ -36,29 +44,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!type || !userId) {
-      return NextResponse.json(
-        { error: "Missing file type or user ID" },
-        { status: 400 }
-      );
+    if (!type) {
+      return new Response(JSON.stringify({ success: false, message: "Missing file type" }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      });
     }
 
     // Validate file type
     if (!file.type.startsWith("image/")) {
-      return NextResponse.json(
-        { error: "Only image files are allowed" },
-        { status: 400 }
-      );
+      return new Response(JSON.stringify({ success: false, message: "Only image files are allowed" }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      });
     }
 
     // Get Cloudinary URL from environment variables
     const cloudinaryUrl = process.env.CLOUDINARY_URL;
 
     if (!cloudinaryUrl) {
-      return NextResponse.json(
-        { error: "Cloudinary configuration missing" },
-        { status: 500 }
-      );
+      return new Response(JSON.stringify({ success: false, message: "Cloudinary configuration missing" }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      });
     }
 
     // Parse the CLOUDINARY_URL to extract components
@@ -82,7 +90,8 @@ export async function POST(request: NextRequest) {
     const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
 
     // Prepare consistent publicId and timestamp for signing
-    const publicId = `${userId}_${type}_${Date.now()}`;
+    const userSegment = userId || 'anonymous';
+    const publicId = `${userSegment}_${type}_${Date.now()}`;
     const timestamp = Math.round((new Date()).getTime() / 1000).toString();
 
     // Create form data for Cloudinary
@@ -145,19 +154,20 @@ export async function POST(request: NextRequest) {
       type
     });
 
-    return NextResponse.json({
+    return new Response(JSON.stringify({
       success: true,
-      url: imageUrl,
-      publicId: cloudinaryData.public_id,
-      message: "File uploaded successfully to Cloudinary"
-    });
+      data: {
+        url: imageUrl,
+        publicId: cloudinaryData.public_id
+      }
+    }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } });
 
   } catch (error) {
     console.error("Cloudinary upload error:", error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-    return NextResponse.json(
-      { error: `Failed to upload file: ${errorMessage}` },
-      { status: 500 }
-    );
+    return new Response(JSON.stringify({ success: false, message: `Failed to upload file: ${errorMessage}` }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+    });
   }
 }

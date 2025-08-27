@@ -35,6 +35,11 @@ Notes
 - Image assets (covers, avatars) should use Cloudinary URLs provided elsewhere in the API.
 - IDs (`userId`, `bookId`, `copyId`) are stable across endpoints.
 
+3) POST `/api/upload` (multipart/form-data)
+- Fields: `file` (image), `type` (`studentPhoto` | `idPhoto`), `userId` (optional)
+- Returns envelope: `{ success: true, data: { url, publicId } }`
+- Do NOT set `Content-Type` manually in the client; let the browser set the boundary.
+
 Updated: 2025-08-27
 
 # 📱 Mobile QR Code Integration Guide

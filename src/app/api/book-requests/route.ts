@@ -93,6 +93,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Idempotency guard: if a request with same key details was submitted very recently by the same user, suppress duplicate
+    const tenSecondsAgo = new Date(Date.now() - 10_000);
+    const recentDuplicate = await prisma.bookrequest.findFirst({
+      where: {
+        userId,
+        bookTitle,
+        author,
+        publisher,
+        edition,
+        dateRequested: { gte: tenSecondsAgo },
+      },
+      select: { id: true },
+      orderBy: { dateRequested: 'desc' },
+    });
+
+    if (recentDuplicate) {
+      return NextResponse.json({ message: 'Duplicate book request suppressed' }, { status: 200 });
+    }
+
     // Create book request
     const bookRequest = await prisma.bookrequest.create({
       data: {

@@ -105,3 +105,31 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const { id, all } = body as { id?: string; all?: boolean };
+
+    if (all) {
+      await prisma.notification.deleteMany({});
+      return NextResponse.json({ success: true });
+    }
+
+    if (!id) {
+      return NextResponse.json(
+        { error: 'Notification ID is required' },
+        { status: 400 }
+      );
+    }
+
+    await prisma.notification.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting notification(s):', error);
+    return NextResponse.json(
+      { error: 'Failed to delete notification(s)' },
+      { status: 500 }
+    );
+  }
+}

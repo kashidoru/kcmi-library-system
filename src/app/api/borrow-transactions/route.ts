@@ -223,64 +223,68 @@ export async function POST(request: Request) {
         dueDate.setDate(now.getDate() + 14); // Default 2 weeks
     }
 
-    // Create borrow transaction
-    const transaction = await prisma.borrowtransaction.create({
-      data: {
-        id: `bt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`, // Generate unique ID
+    // Idempotency and atomic update: ensure only one active borrow per copy/user within short window
+    const tenSecondsAgo = new Date(Date.now() - 10_000)
+
+    // If a borrow for this copy by this user was just created, return it
+    const recentBorrow = await prisma.borrowtransaction.findFirst({
+      where: {
         userId: data.userId,
-        bookId: bookCopy.bookId,
         bookCopyId: data.bookCopyId,
-        borrowDate: new Date(),
-        dueDate: dueDate,
-        initialCondition: data.initialCondition as any,
         status: 'ACTIVE',
-        librarianId: data.librarianId || null, // Optional field
-        // notes: data.notes || null, // Temporarily commented until Prisma connection is fixed
+        borrowDate: { gte: tenSecondsAgo },
       },
       include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            middleInitial: true,
-            lastName: true,
-            email: true,
-            role: true,
-            status: true,
-          },
+        user: { select: { id: true, firstName: true, middleInitial: true, lastName: true, email: true, role: true, status: true } },
+        book: { select: { id: true, title: true, author: true, isbn: true } },
+        bookcopy: { select: { id: true, copyNumber: true, condition: true, status: true } },
+      },
+      orderBy: { borrowDate: 'desc' },
+    })
+
+    if (recentBorrow) {
+      return NextResponse.json(recentBorrow)
+    }
+
+    // Perform transactional borrow to avoid race conditions
+    const transaction = await prisma.$transaction(async (tx) => {
+      // Re-check availability within transaction
+      const freshCopy = await tx.bookcopy.findUnique({ where: { id: data.bookCopyId } })
+      if (!freshCopy || freshCopy.status !== 'AVAILABLE') {
+        throw new Error('Book copy is no longer available')
+      }
+
+      const created = await tx.borrowtransaction.create({
+        data: {
+          id: `bt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          userId: data.userId,
+          bookId: bookCopy.bookId,
+          bookCopyId: data.bookCopyId,
+          borrowDate: new Date(),
+          dueDate: dueDate,
+          initialCondition: data.initialCondition as any,
+          status: 'ACTIVE',
+          librarianId: data.librarianId || null,
         },
-        book: {
-          select: {
-            id: true,
-            title: true,
-            author: true,
-            isbn: true,
-          },
-        },
-        bookcopy: {
-          select: {
-            id: true,
-            copyNumber: true,
-            condition: true,
-            status: true,
-          },
-        },
+      })
+
+      await tx.bookcopy.update({ where: { id: data.bookCopyId }, data: { status: 'BORROWED' } })
+      await tx.book.update({ where: { id: bookCopy.bookId }, data: { availableCopies: { decrement: 1 } } })
+
+      return created
+    })
+
+    // Return with relations (fetch after transaction)
+    const withRelations = await prisma.borrowtransaction.findUnique({
+      where: { id: transaction.id },
+      include: {
+        user: { select: { id: true, firstName: true, middleInitial: true, lastName: true, email: true, role: true, status: true } },
+        book: { select: { id: true, title: true, author: true, isbn: true } },
+        bookcopy: { select: { id: true, copyNumber: true, condition: true, status: true } },
       },
     })
 
-    // Update book copy status to BORROWED
-    await prisma.bookcopy.update({
-      where: { id: data.bookCopyId },
-      data: { status: 'BORROWED' },
-    })
-
-    // Update book availability count
-    await prisma.book.update({
-      where: { id: bookCopy.bookId },
-      data: { availableCopies: { decrement: 1 } },
-    })
-
-    return NextResponse.json(transaction)
+    return NextResponse.json(withRelations)
   } catch (error) {
     console.error('Failed to create borrow transaction:', error)
     return NextResponse.json(

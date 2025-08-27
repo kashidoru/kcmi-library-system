@@ -1,7 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { User, LogOut, Settings, BookOpen } from "lucide-react";
+import { User, LogOut, Settings, BookOpen, ChevronRight } from "lucide-react";
+import Image from "next/image";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,9 +18,15 @@ import { NotificationDropdown } from "@/components/notifications/notification-dr
 
 interface HeaderProps {
   onNavigate?: (module: string, submodule?: string) => void;
+  activeModule?: string;
+  activeSubmodule?: string;
 }
 
-export function Header({ onNavigate }: HeaderProps) {
+export function Header({
+  onNavigate,
+  activeModule,
+  activeSubmodule,
+}: HeaderProps) {
   const { user, logout } = useAuth();
   const router = useRouter();
 
@@ -51,31 +58,48 @@ export function Header({ onNavigate }: HeaderProps) {
   };
 
   return (
-    <header className="bg-white border-b border-slate-200 px-6 py-4 shadow-sm">
+    <header className="bg-white border-b border-slate-200 px-4 py-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-lg flex items-center justify-center">
-              <BookOpen className="w-6 h-6 text-white" />
+            <div className="w-8 h-8 rounded-md overflow-hidden bg-white">
+              <Image src="/images/logo.png" alt="Logo" width={32} height={32} />
             </div>
-            <h1 className="text-xl font-bold text-slate-900">
-              Library Management System
-            </h1>
+            <div>
+              <h1 className="text-base font-semibold text-slate-900">
+                Library Management System
+              </h1>
+              {(activeModule || activeSubmodule) && (
+                <div className="flex items-center text-xs text-slate-500 mt-0.5">
+                  <span className="font-medium">
+                    {activeModule
+                      ? activeModule.replace(/-/g, " ")
+                      : "Dashboard"}
+                  </span>
+                  {activeSubmodule && (
+                    <>
+                      <ChevronRight className="w-3 h-3 mx-1" />
+                      <span className="font-medium">
+                        {activeSubmodule.replace(/-/g, " ")}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         <div className="flex items-center space-x-4">
-          {onNavigate && (
-            <NotificationDropdown onNavigate={onNavigate} />
-          )}
+          {onNavigate && <NotificationDropdown onNavigate={onNavigate} />}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="flex items-center space-x-3 hover:bg-slate-100 rounded-lg px-3 py-2"
+                className="flex items-center space-x-3 hover:bg-slate-100 rounded-md px-2 py-1"
               >
-                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
+                <div className="w-7 h-7 bg-slate-900 rounded-full flex items-center justify-center">
                   <User className="w-4 h-4 text-white" />
                 </div>
                 <div className="text-left">

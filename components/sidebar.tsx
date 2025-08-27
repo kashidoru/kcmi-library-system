@@ -33,6 +33,7 @@ export function Sidebar({
   setActiveSubmodule,
 }: SidebarProps) {
   const [expandedModules, setExpandedModules] = useState<string[]>([]);
+  const [collapsed, setCollapsed] = useState<boolean>(false);
 
   const toggleModule = (module: string) => {
     setExpandedModules((prev) =>
@@ -126,35 +127,39 @@ export function Sidebar({
   ];
 
   return (
-    <div className="w-64 bg-gradient-to-b from-slate-50 to-white border-r border-slate-200 flex flex-col shadow-lg">
+    <div
+      className={`${
+        collapsed ? "w-20" : "w-56"
+      } bg-white border-r border-slate-200 flex flex-col transition-all duration-200`}
+    >
       {/* Header */}
-      <div className="p-6 border-b border-slate-200 bg-white">
+      <div className="p-4 border-b border-slate-200 bg-white">
         <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shadow-lg">
+          <div className="w-10 h-10 bg-slate-900 rounded-md flex items-center justify-center">
             <Home className="w-7 h-7 text-white" />
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">
-              Library Management
-            </h2>
-            <p className="text-sm text-slate-600 font-medium">
-              King's College of Marbel
-            </p>
-          </div>
+          {!collapsed && (
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Library Management
+              </h2>
+              <p className="text-xs text-slate-600">King's College of Marbel</p>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Navigation */}
-      <ScrollArea className="flex-1 py-4">
-        <div className="px-4 space-y-1">
+      <ScrollArea className="flex-1 py-3">
+        <div className="px-2 space-y-1">
           {modules.map((module) => (
             <div key={module.id} className="space-y-1">
               <Button
                 variant="ghost"
-                className={`w-full justify-start p-3 h-auto rounded-xl transition-all duration-200 group ${
+                className={`w-full justify-start p-2 h-auto rounded-md transition-colors group ${
                   activeModule === module.id && !activeSubmodule
-                    ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900 hover:shadow-md"
+                    ? "bg-slate-100 text-slate-900"
+                    : "text-slate-700 hover:bg-slate-50"
                 }`}
                 onClick={() => {
                   if (module.submodules.length > 0) {
@@ -175,16 +180,17 @@ export function Sidebar({
                 }}
               >
                 <module.icon
-                  className={`w-5 h-5 mr-3 ${
-                    activeModule === module.id && !activeSubmodule
-                      ? "text-white"
-                      : "text-slate-500 group-hover:text-slate-700"
-                  }`}
+                  className={`w-5 h-5 ${
+                    collapsed ? "" : "mr-3"
+                  } text-slate-600`}
                 />
-                <span className="flex-1 text-left font-semibold">
-                  {module.name}
-                </span>
+                {!collapsed && (
+                  <span className="flex-1 text-left font-semibold">
+                    {module.name}
+                  </span>
+                )}
                 {module.submodules.length > 0 &&
+                  !collapsed &&
                   (expandedModules.includes(module.id) ? (
                     <ChevronDown className="w-4 h-4 text-slate-400" />
                   ) : (
@@ -193,16 +199,17 @@ export function Sidebar({
               </Button>
 
               {module.submodules.length > 0 &&
-                expandedModules.includes(module.id) && (
-                  <div className="ml-6 mt-2 space-y-1 border-l-2 border-slate-200 pl-4">
+                expandedModules.includes(module.id) &&
+                !collapsed && (
+                  <div className="ml-6 mt-1 space-y-1 border-l border-slate-200 pl-3">
                     {module.submodules.map((submodule) => (
                       <Button
                         key={submodule.id}
                         variant="ghost"
-                        className={`w-full justify-start p-2 h-auto text-sm rounded-lg transition-all duration-200 ${
+                        className={`w-full justify-start p-2 h-auto text-sm rounded-md transition-colors ${
                           activeSubmodule === submodule.id
-                            ? "bg-blue-50 text-blue-700 border-r-2 border-blue-500 shadow-sm"
-                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                            ? "bg-slate-100 text-slate-900"
+                            : "text-slate-600 hover:bg-slate-50"
                         }`}
                         onClick={() =>
                           handleSubmoduleClick(module.id, submodule.id)
@@ -221,25 +228,32 @@ export function Sidebar({
       </ScrollArea>
 
       {/* Special Profile Section - Bottom Left */}
-      <div className="border-t border-slate-200 bg-white p-4">
+      <div className="border-t border-slate-200 bg-white p-3">
         <Button
           variant="ghost"
-          className={`w-full justify-start p-3 h-auto rounded-xl transition-all duration-200 group ${
+          className={`w-full justify-start p-2 h-auto rounded-md transition-colors group ${
             activeModule === "librarian-profile"
-              ? "bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/25"
-              : "text-slate-700 hover:bg-slate-100 hover:text-slate-900 hover:shadow-md"
+              ? "bg-slate-100 text-slate-900"
+              : "text-slate-700 hover:bg-slate-50"
           }`}
           onClick={() => handleModuleClick("librarian-profile")}
         >
           <User
-            className={`w-5 h-5 mr-3 ${
-              activeModule === "librarian-profile"
-                ? "text-white"
-                : "text-slate-500 group-hover:text-slate-700"
-            }`}
+            className={`w-5 h-5 ${collapsed ? "" : "mr-3"} text-slate-600`}
           />
-          <span className="flex-1 text-left font-semibold">My Profile</span>
+          {!collapsed && (
+            <span className="flex-1 text-left font-semibold">My Profile</span>
+          )}
         </Button>
+        <div className="mt-3">
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            {collapsed ? "Expand" : "Collapse"}
+          </Button>
+        </div>
       </div>
     </div>
   );

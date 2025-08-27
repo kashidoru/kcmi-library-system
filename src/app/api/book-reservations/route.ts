@@ -138,6 +138,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Idempotency guard: suppress quick duplicate posts (same payload in last 10 seconds)
+    const tenSecondsAgo = new Date(Date.now() - 10_000);
+    const recentDuplicate = await prisma.bookreservation.findFirst({
+      where: {
+        bookId,
+        userId,
+        status: "ACTIVE",
+        reservationDate: { gte: tenSecondsAgo },
+      },
+      select: { id: true },
+      orderBy: { reservationDate: "desc" },
+    });
+
+    if (recentDuplicate) {
+      return NextResponse.json(
+        { message: "Duplicate reservation suppressed" },
+        { status: 200 }
+      );
+    }
+
     // Calculate expiry date (7 days from now)
     const expiryDate = new Date();
     expiryDate.setDate(expiryDate.getDate() + 7);

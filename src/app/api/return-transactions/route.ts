@@ -177,6 +177,26 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Idempotency guard: if a return for this borrow was just created, return it
+    const tenSecondsAgo = new Date(Date.now() - 10_000);
+    const recentReturn = await prisma.return_transaction.findFirst({
+      where: {
+        borrowTransactionId,
+        createdAt: { gte: tenSecondsAgo },
+      },
+      include: {
+        borrowtransaction: { include: { user: true, book: true, bookcopy: true } },
+        user: true,
+        book: true,
+        bookcopy: true,
+        librarian: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (recentReturn) {
+      return NextResponse.json(recentReturn, { status: 200 });
+    }
+
     // Create return transaction
     const returnTransaction = await prisma.return_transaction.create({
       data: {

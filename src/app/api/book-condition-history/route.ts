@@ -110,6 +110,28 @@ export async function POST(request: Request) {
 
     const previousCondition = currentCopy.condition
 
+    // Idempotency guard: if an identical change was recorded very recently, skip creating a duplicate
+    const tenSecondsAgo = new Date(Date.now() - 10_000)
+    const recentDuplicate = await prisma.conditionchange.findFirst({
+      where: {
+        bookCopyId,
+        previousCondition: previousCondition as any,
+        newCondition: newCondition as any,
+        reason,
+        librarianId,
+        date: { gte: tenSecondsAgo },
+      },
+      orderBy: { date: 'desc' },
+      select: { id: true },
+    })
+
+    if (recentDuplicate) {
+      return NextResponse.json(
+        { message: 'Duplicate condition change suppressed' },
+        { status: 200 }
+      )
+    }
+
     // Create condition change record using Prisma
     const conditionChange = await prisma.conditionchange.create({
       data: {

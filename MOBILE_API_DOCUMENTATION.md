@@ -520,3 +520,76 @@ This mobile API system provides:
 ✅ **Scalable architecture** for future enhancements
 
 The system follows the frontend dev instructions exactly, providing accurate book availability information and enabling proper copy-level operations for mobile library applications. 🚀
+
+---
+
+## 📝 Reports Restricted to Borrowed Books (Mobile Flow)
+
+Base URL: `https://kcmi-library-system.vercel.app`
+
+### A) Fetch borrowed books only
+
+- GET `/api/mobile/users/:userId/books?status=borrowed&includeHistory=false`
+- Headers: `Authorization: Bearer <token>`, `Content-Type: application/json`
+- Response (trimmed):
+
+```json
+{
+  "success": true,
+  "data": {
+    "borrowedBooks": [
+      {
+        "id": "borrow_txn_123",
+        "bookId": "book_123",
+        "bookTitle": "The Great Gatsby",
+        "bookAuthor": "F. Scott Fitzgerald",
+        "borrowDate": "2025-04-10T09:00:00Z",
+        "dueDate": "2025-04-24T09:00:00Z",
+        "returnDate": null,
+        "status": "borrowed"
+      }
+    ]
+  }
+}
+```
+
+### B) Report book (lost/damaged)
+
+- POST `/api/mobile/users/:userId/books/:bookId/report`
+- Headers: `Authorization: Bearer <token>`, `Content-Type: application/json`
+- Body:
+
+```json
+{ "reportType": "LOST", "description": "optional reason" }
+```
+
+- Success:
+
+```json
+{ "success": true, "data": { "reportId": "rpt_123", "status": "PENDING" } }
+```
+
+- Forbidden (not borrower):
+
+```json
+{ "success": false, "message": "You can only report books you have borrowed." }
+```
+
+### Frontend usage
+
+```ts
+// Reports list
+const res = await ApiService.getUserBooks(userId, {
+  status: "borrowed",
+  includeHistory: false,
+});
+const items = res.data.borrowedBooks;
+
+// Submit report
+await ApiService.reportBook(currentUser.id, bookId, {
+  reportType: "LOST",
+  description,
+});
+```
+
+CORS: Preflight and Authorization header are supported. All responses are JSON envelopes.

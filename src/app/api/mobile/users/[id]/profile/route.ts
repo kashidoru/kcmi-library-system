@@ -4,6 +4,12 @@ import { prisma } from '@/lib/prisma'
 import { generateUserQRData, generateQRCodeDataURL } from '@/lib/qr-utils'
 import { corsHeaders } from '../../../../_utils/cors'
 
+export const runtime = 'nodejs'
+
+export async function OPTIONS(request: NextRequest) {
+  return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit })
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -28,10 +34,10 @@ export async function GET(
     })
 
     if (!user) {
-      return NextResponse.json(
-        { success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } },
-        { status: 404 }
-      )
+      return new Response(JSON.stringify({ success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      })
     }
 
     // Generate QR code data based on user role

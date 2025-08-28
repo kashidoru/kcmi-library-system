@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { corsHeaders } from '../../../../../../_utils/cors'
+
+export const runtime = 'nodejs'
+
+export async function OPTIONS(request: NextRequest) {
+  return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit })
+}
 
 export async function POST(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string; bookId: string }> }
 ) {
   try {
@@ -12,21 +20,26 @@ export async function POST(
 
     console.log('Mobile Report API: User', userId, 'reporting book', bookId, 'type:', reportType)
 
-    // Validate report type
-    if (!reportType || !['lost', 'damaged'].includes(reportType)) {
-      return NextResponse.json(
-        { success: false, error: { code: 'INVALID_REPORT_TYPE', message: 'Report type must be "lost" or "damaged"' } },
-        { status: 400 }
-      )
+    // Basic Bearer token check
+    const authHeader = request.headers.get('authorization') || ''
+    if (!authHeader.startsWith('Bearer ')) {
+      return new Response(JSON.stringify({ success: false, message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      })
     }
 
-    // Validate description
-    if (!description || description.trim() === '') {
-      return NextResponse.json(
-        { success: false, error: { code: 'MISSING_DESCRIPTION', message: 'Description is required' } },
-        { status: 400 }
-      )
+    // Validate report type
+    const normalizedType = typeof reportType === 'string' ? reportType.toUpperCase() : ''
+    if (!normalizedType || !['LOST', 'DAMAGED'].includes(normalizedType)) {
+      return new Response(JSON.stringify({ success: false, error: { code: 'INVALID_REPORT_TYPE', message: 'Report type must be "LOST" or "DAMAGED"' } }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      })
     }
+
+    // Description is optional; if provided, trim it
+    const trimmedDescription = typeof description === 'string' ? description.trim() : ''
 
     // Find the borrow transaction
     const borrowTransaction = await prisma.borrowtransaction.findFirst({
@@ -54,10 +67,10 @@ export async function POST(
     })
 
     if (!borrowTransaction) {
-      return NextResponse.json(
-        { success: false, error: { code: 'BORROW_NOT_FOUND', message: 'No active borrow found for this book' } },
-        { status: 404 }
-      )
+      return new Response(JSON.stringify({ success: false, message: 'You can only report books you have borrowed.' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      })
     }
 
     // Create report
@@ -68,16 +81,16 @@ export async function POST(
         bookId: bookId,
         bookCopyId: borrowTransaction.bookCopyId,
         transactionId: borrowTransaction.id,
-        reportType: reportType.toUpperCase() as any,
+        reportType: normalizedType as any,
         reportDate: reportDate ? new Date(reportDate) : new Date(),
         reportedBy: 'USER' as any,
-        description: description.trim(),
+        description: trimmedDescription,
         status: 'PENDING' as any
       }
     })
 
     // Update book copy status based on report type
-    const newStatus = reportType === 'lost' ? 'LOST' : 'DAMAGED'
+    const newStatus = normalizedType === 'LOST' ? 'LOST' : 'DAMAGED'
     await prisma.bookcopy.update({
       where: { id: borrowTransaction.bookCopyId },
       data: { status: newStatus }
@@ -85,24 +98,23 @@ export async function POST(
 
     console.log('Mobile Report API: Successfully reported book', bookId, 'as', reportType, 'for user', userId)
 
-    return NextResponse.json({
+    return new Response(JSON.stringify({
       success: true,
       data: {
-        id: report.id,
+        reportId: report.id,
         bookId: borrowTransaction.bookId,
         reportType: report.reportType,
         description: report.description,
         status: report.status,
-        reportDate: report.reportDate,
-        message: 'Report submitted successfully'
+        reportDate: report.reportDate
       }
-    })
+    }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
 
   } catch (error) {
     console.error('Mobile Report API Error:', error)
-    return NextResponse.json(
-      { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
-      { status: 500 }
-    )
+    return new Response(JSON.stringify({ success: false, message: 'Internal server error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+    })
   }
 }

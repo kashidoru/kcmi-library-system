@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { corsHeaders } from '../../../../_utils/cors'
+
+export const runtime = 'nodejs'
+
+export async function OPTIONS(request: NextRequest) {
+  return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit })
+}
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -19,10 +27,10 @@ export async function GET(
     })
 
     if (!user) {
-      return NextResponse.json(
-        { success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } },
-        { status: 404 }
-      )
+      return new Response(JSON.stringify({ success: false, message: 'User not found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+      })
     }
 
     // Build where clause for borrow transactions
@@ -110,20 +118,20 @@ export async function GET(
       .filter(t => !t.returnDate && new Date(t.dueDate) < new Date())
       .map(transformTransaction)
 
-    return NextResponse.json({
+    return new Response(JSON.stringify({
       success: true,
       data: {
         borrowedBooks,
         returnedBooks,
         overdueBooks
       }
-    })
+    }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
 
   } catch (error) {
     console.error('Mobile User Books API Error:', error)
-    return NextResponse.json(
-      { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
-      { status: 500 }
-    )
+    return new Response(JSON.stringify({ success: false, message: 'Internal server error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
+    })
   }
 }

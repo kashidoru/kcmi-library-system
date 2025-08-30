@@ -118,43 +118,6 @@ export async function POST(request: NextRequest) {
 
     const previousCondition = currentCopy.condition
 
-    // Strong idempotency using transactional compare-and-update
-    const result = await prisma.$transaction(async (tx) => {
-      // Update only if previous condition still matches (prevents double submit)
-      const updateResult = await tx.bookcopy.updateMany({
-        where: { id: bookCopyId, condition: previousCondition as any },
-        data: { condition: newCondition as any, lastUpdated: new Date() },
-      })
-
-      if (updateResult.count === 0) {
-        return { updated: false as const }
-      }
-
-      const conditionChange = await tx.conditionchange.create({
-        data: {
-          id: `cc-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          bookCopyId: bookCopyId,
-          date: new Date(),
-          previousCondition: previousCondition as any,
-          newCondition: newCondition as any,
-          reason: reason,
-          librarianId: librarianId,
-        },
-        include: {
-          bookcopy: { include: { book: true } },
-        },
-      })
-
-      return { updated: true as const, conditionChange }
-    })
-
-    if (!result.updated) {
-      return new Response(JSON.stringify({ success: true, message: 'Duplicate condition change suppressed' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
-      })
-    }
-
     // Create condition change record using Prisma
     const conditionChange = await prisma.conditionchange.create({
       data: {
@@ -183,30 +146,30 @@ export async function POST(request: NextRequest) {
 
     // Transform the response to match the ConditionChange interface
     const transformedRecord = {
-      id: result.conditionChange.id,
-      bookCopyId: result.conditionChange.bookCopyId,
-      bookTitle: result.conditionChange.bookcopy.book.title,
-      copyNumber: result.conditionChange.bookcopy.copyNumber,
-      previousCondition: result.conditionChange.previousCondition,
-      newCondition: result.conditionChange.newCondition,
-      reason: result.conditionChange.reason,
-      librarianId: result.conditionChange.librarianId,
+      id: conditionChange.id,
+      bookCopyId: conditionChange.bookCopyId,
+      bookTitle: conditionChange.bookcopy.book.title,
+      copyNumber: conditionChange.bookcopy.copyNumber,
+      previousCondition: conditionChange.previousCondition,
+      newCondition: conditionChange.newCondition,
+      reason: conditionChange.reason,
+      librarianId: conditionChange.librarianId,
       librarianName: librarian ? 
         `${librarian.firstName} ${librarian.lastName}` : 
         'Unknown',
-      changeDate: result.conditionChange.date,
-      severity: getSeverity(result.conditionChange.previousCondition, result.conditionChange.newCondition)
+      changeDate: conditionChange.date,
+      severity: getSeverity(conditionChange.previousCondition, conditionChange.newCondition)
     }
 
-    return new Response(JSON.stringify({ success: true, data: transformedRecord }), {
+    return NextResponse.json(transformedRecord, {
       status: 201,
       headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) }
     })
   } catch (error) {
     console.error('Error creating condition change:', error)
-    return new Response(JSON.stringify({ success: false, message: 'Failed to create condition change' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    })
+    return NextResponse.json(
+      { error: 'Failed to create condition change' },
+      { status: 500 }
+    )
   }
 }

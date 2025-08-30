@@ -1,4 +1,5 @@
 # Frontend Developer Integration Guide
+
 ## Enhanced Book Inventory System with Shelf Location Integration
 
 ### 🎯 **Overview**
@@ -14,12 +15,12 @@ The `Book` interface has been extended with new fields:
 ```typescript
 interface Book {
   // ... existing fields ...
-  
+
   // NEW FIELDS - ADD THESE TO YOUR INTERFACE
   shelfLocationPrefix?: string; // "Fi", "Fi/HS", "Fi/E", "Fi/K", "Fi/senH"
-  courseProgram?: string;       // "BEED", "BSED", or null
-  isBorrowable?: boolean;       // true for borrowable, false for reference
-  
+  courseProgram?: string; // "BEED", "BSED", or null
+  isBorrowable?: boolean; // true for borrowable, false for reference
+
   // ... rest of existing fields ...
 }
 ```
@@ -31,9 +32,9 @@ The form data now includes these new fields:
 ```typescript
 const [formData, setFormData] = useState({
   // ... existing fields ...
-  shelfLocationPrefix: "Fi",        // NEW
-  courseProgram: "",                // NEW
-  isBorrowable: true,               // NEW
+  shelfLocationPrefix: "Fi", // NEW
+  courseProgram: "", // NEW
+  isBorrowable: true, // NEW
   // ... rest of existing fields ...
 });
 ```
@@ -47,7 +48,7 @@ const handleInputChange = (field: string, value: string | boolean) => {
   let formattedValue = value;
 
   // Apply proper formatting based on field type
-  if (typeof value === 'string') {
+  if (typeof value === "string") {
     switch (field) {
       case "title":
         formattedValue = toTitleCase(value);
@@ -84,11 +85,11 @@ interface Book {
   title: string;
   author: string;
   // ... existing fields ...
-  
+
   // NEW FIELDS - ADD THESE
-  shelfLocationPrefix?: string;    // Shelf location prefix
-  courseProgram?: string;          // Course program (nullable)
-  isBorrowable?: boolean;          // Whether book can be borrowed
+  shelfLocationPrefix?: string; // Shelf location prefix
+  courseProgram?: string; // Course program (nullable)
+  isBorrowable?: boolean; // Whether book can be borrowed
 }
 ```
 
@@ -209,27 +210,30 @@ const BookCard = ({ book }: { book: Book }) => {
     <div className="book-card">
       <h3>{book.title}</h3>
       <p>{book.author}</p>
-      
+
       {/* NEW: Shelf Location Badge */}
       <div className="shelf-location-badge">
         {book.shelfLocationPrefix || "Fi"}
       </div>
-      
+
       {/* NEW: Borrowable Status */}
-      <div className={`borrowable-badge ${book.isBorrowable !== false ? 'borrowable' : 'reference'}`}>
+      <div
+        className={`borrowable-badge ${
+          book.isBorrowable !== false ? "borrowable" : "reference"
+        }`}
+      >
         {book.isBorrowable !== false ? "Borrowable" : "Reference Only"}
       </div>
-      
+
       {/* NEW: Course Program */}
       {book.courseProgram && (
-        <div className="course-program">
-          Program: {book.courseProgram}
-        </div>
+        <div className="course-program">Program: {book.courseProgram}</div>
       )}
-      
+
       {/* NEW: Full Call Number */}
       <div className="call-number">
-        {book.shelfLocationPrefix || "Fi"} {book.ddcClassification} {book.callNumber} {book.year}
+        {book.shelfLocationPrefix || "Fi"} {book.ddcClassification}{" "}
+        {book.callNumber} {book.year}
       </div>
     </div>
   );
@@ -243,10 +247,14 @@ const BookCard = ({ book }: { book: Book }) => {
 ```typescript
 const SHELF_LOCATIONS = [
   { id: "Fi", name: "College", description: "College collection" },
-  { id: "Fi/senH", name: "Senior High School", description: "Senior High School collection" },
+  {
+    id: "Fi/senH",
+    name: "Senior High School",
+    description: "Senior High School collection",
+  },
   { id: "Fi/HS", name: "High School", description: "High School collection" },
   { id: "Fi/E", name: "Elementary", description: "Elementary collection" },
-  { id: "Fi/K", name: "Kindergarten", description: "Kindergarten collection" }
+  { id: "Fi/K", name: "Kindergarten", description: "Kindergarten collection" },
 ];
 ```
 
@@ -255,7 +263,7 @@ const SHELF_LOCATIONS = [
 ```typescript
 const COURSE_PROGRAMS = [
   { id: "BEED", name: "Bachelor of Elementary Education" },
-  { id: "BSED", name: "Bachelor of Secondary Education" }
+  { id: "BSED", name: "Bachelor of Secondary Education" },
 ];
 ```
 
@@ -263,27 +271,53 @@ const COURSE_PROGRAMS = [
 
 ```typescript
 const SUBJECTS_BY_LEVEL = {
-  "Fi/K": [          // Kindergarten
-    "Language Development", "Basic Mathematics", "Social Studies", 
-    "Arts & Crafts", "Physical Education"
+  "Fi/K": [
+    // Kindergarten
+    "Language Development",
+    "Basic Mathematics",
+    "Social Studies",
+    "Arts & Crafts",
+    "Physical Education",
   ],
-  "Fi/E": [          // Elementary
-    "Language Arts", "Mathematics", "Science", "Social Studies", 
-    "Values Education", "MAPEH", "Technology & Livelihood Education"
+  "Fi/E": [
+    // Elementary
+    "Language Arts",
+    "Mathematics",
+    "Science",
+    "Social Studies",
+    "Values Education",
+    "MAPEH",
+    "Technology & Livelihood Education",
   ],
-  "Fi/HS": [         // High School
-    "English", "Filipino", "Mathematics", "Science", "Social Studies", 
-    "MAPEH", "Technology & Livelihood Education", "Values Education"
+  "Fi/HS": [
+    // High School
+    "English",
+    "Filipino",
+    "Mathematics",
+    "Science",
+    "Social Studies",
+    "MAPEH",
+    "Technology & Livelihood Education",
+    "Values Education",
   ],
-  "Fi/senH": [       // Senior High School
-    "Core Subjects", "Applied Subjects", "Specialized Subjects (STEM)",
-    "Specialized Subjects (HUMSS)", "Specialized Subjects (ABM)", 
-    "Specialized Subjects (GAS)"
+  "Fi/senH": [
+    // Senior High School
+    "Core Subjects",
+    "Applied Subjects",
+    "Specialized Subjects (STEM)",
+    "Specialized Subjects (HUMSS)",
+    "Specialized Subjects (ABM)",
+    "Specialized Subjects (GAS)",
   ],
-  "Fi": [            // College
-    "General Education", "Professional Education", "Specialization Courses",
-    "Research Methods", "Field Study", "Practice Teaching"
-  ]
+  Fi: [
+    // College
+    "General Education",
+    "Professional Education",
+    "Specialization Courses",
+    "Research Methods",
+    "Field Study",
+    "Practice Teaching",
+  ],
 };
 ```
 
@@ -296,15 +330,15 @@ When creating or updating books, include the new fields:
 ```typescript
 const bookData = {
   // ... existing fields ...
-  shelfLocationPrefix: "Fi/HS",    // NEW
-  courseProgram: "BEED",           // NEW
-  isBorrowable: true               // NEW
+  shelfLocationPrefix: "Fi/HS", // NEW
+  courseProgram: "BEED", // NEW
+  isBorrowable: true, // NEW
 };
 
-const response = await fetch('/api/books', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(bookData)
+const response = await fetch("/api/books", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(bookData),
 });
 ```
 
@@ -317,10 +351,10 @@ const searchParams = {
   q: "search query",
   filters: JSON.stringify({
     // ... existing filters ...
-    shelfLocation: "Fi/HS",        // NEW
-    courseProgram: "BEED",         // NEW
-    borrowable: "true"             // NEW
-  })
+    shelfLocation: "Fi/HS", // NEW
+    courseProgram: "BEED", // NEW
+    borrowable: "true", // NEW
+  }),
 };
 ```
 
@@ -329,15 +363,15 @@ const searchParams = {
 Handle the new fields in API responses:
 
 ```typescript
-const response = await fetch('/api/books');
+const response = await fetch("/api/books");
 const data = await response.json();
 
 // Ensure new fields exist with defaults
-const books = data.books.map(book => ({
+const books = data.books.map((book) => ({
   ...book,
-  shelfLocationPrefix: book.shelfLocationPrefix || 'Fi',
+  shelfLocationPrefix: book.shelfLocationPrefix || "Fi",
   courseProgram: book.courseProgram || null,
-  isBorrowable: book.isBorrowable !== false
+  isBorrowable: book.isBorrowable !== false,
 }));
 ```
 
@@ -348,7 +382,11 @@ const books = data.books.map(book => ({
 Implement a shelf location selector:
 
 ```typescript
-const ShelfLocationSelector = ({ onSelect }: { onSelect: (location: string) => void }) => {
+const ShelfLocationSelector = ({
+  onSelect,
+}: {
+  onSelect: (location: string) => void;
+}) => {
   return (
     <div className="shelf-location-grid">
       {SHELF_LOCATIONS.map((location) => (
@@ -372,15 +410,15 @@ const ShelfLocationSelector = ({ onSelect }: { onSelect: (location: string) => v
 Show subject categories after selecting a shelf location:
 
 ```typescript
-const SubjectCategoryFilter = ({ 
-  shelfLocation, 
-  onSelect 
-}: { 
-  shelfLocation: string; 
-  onSelect: (subject: string) => void 
+const SubjectCategoryFilter = ({
+  shelfLocation,
+  onSelect,
+}: {
+  shelfLocation: string;
+  onSelect: (subject: string) => void;
 }) => {
   const subjects = SUBJECTS_BY_LEVEL[shelfLocation] || [];
-  
+
   return (
     <div className="subject-categories">
       <h4>Select Subject Category</h4>
@@ -411,7 +449,7 @@ const AdvancedFilters = ({ filters, onFilterChange }) => {
       {/* Shelf Location Filter */}
       <Select
         value={filters.shelfLocation}
-        onValueChange={(value) => onFilterChange('shelfLocation', value)}
+        onValueChange={(value) => onFilterChange("shelfLocation", value)}
       >
         <SelectTrigger>
           <SelectValue placeholder="All Locations" />
@@ -429,7 +467,7 @@ const AdvancedFilters = ({ filters, onFilterChange }) => {
       {/* Course Program Filter */}
       <Select
         value={filters.courseProgram}
-        onValueChange={(value) => onFilterChange('courseProgram', value)}
+        onValueChange={(value) => onFilterChange("courseProgram", value)}
       >
         <SelectTrigger>
           <SelectValue placeholder="All Programs" />
@@ -447,7 +485,7 @@ const AdvancedFilters = ({ filters, onFilterChange }) => {
       {/* Borrowable Status Filter */}
       <Select
         value={filters.borrowable}
-        onValueChange={(value) => onFilterChange('borrowable', value)}
+        onValueChange={(value) => onFilterChange("borrowable", value)}
       >
         <SelectTrigger>
           <SelectValue placeholder="All Books" />
@@ -472,9 +510,9 @@ Handle books without new fields gracefully:
 ```typescript
 const safeBook = {
   ...book,
-  shelfLocationPrefix: book.shelfLocationPrefix || 'Fi',
+  shelfLocationPrefix: book.shelfLocationPrefix || "Fi",
   courseProgram: book.courseProgram || null,
-  isBorrowable: book.isBorrowable !== false
+  isBorrowable: book.isBorrowable !== false,
 };
 ```
 
@@ -484,17 +522,17 @@ Validate new fields in API responses:
 
 ```typescript
 try {
-  const response = await fetch('/api/books');
+  const response = await fetch("/api/books");
   const data = await response.json();
-  
+
   // Validate new fields exist
-  if (!data.books?.every(book => 'shelfLocationPrefix' in book)) {
-    console.warn('Some books missing new fields - using defaults');
+  if (!data.books?.every((book) => "shelfLocationPrefix" in book)) {
+    console.warn("Some books missing new fields - using defaults");
   }
-  
+
   return data;
 } catch (error) {
-  console.error('Failed to fetch books:', error);
+  console.error("Failed to fetch books:", error);
   // Handle error appropriately
 }
 ```
@@ -502,23 +540,27 @@ try {
 ## 🧪 **Testing Checklist**
 
 ### 1. **Interface Updates**
+
 - [ ] Book interface includes new fields
 - [ ] Form data structure updated
 - [ ] Input handling supports boolean values
 
 ### 2. **Form Components**
+
 - [ ] Shelf location prefix selector works
 - [ ] Course program selector works
 - [ ] Borrowable status selector works
 - [ ] Form validation handles new fields
 
 ### 3. **Display Components**
+
 - [ ] Book table shows new information
 - [ ] Book cards display new fields
 - [ ] Call numbers display correctly
 - [ ] Badges show proper status
 
 ### 4. **API Integration**
+
 - [ ] Book creation includes new fields
 - [ ] Book updates handle new fields
 - [ ] Search filters work correctly
@@ -527,18 +569,21 @@ try {
 ## 🔄 **Migration Strategy**
 
 ### **Phase 1: Critical Updates (Week 1)**
+
 1. Update Book interface
 2. Update form data structure
 3. Fix input handling function
 4. Test basic functionality
 
 ### **Phase 2: UI Updates (Week 2)**
+
 1. Add new form fields
 2. Update table display
 3. Enhance book cards
 4. Test form submission
 
 ### **Phase 3: Enhanced Features (Week 3)**
+
 1. Implement shelf location selector
 2. Add subject category filtering
 3. Enhance search and filters
@@ -556,6 +601,7 @@ If you encounter issues:
 ## 🎯 **Success Metrics**
 
 Your integration is successful when:
+
 - ✅ No runtime errors related to missing fields
 - ✅ New form fields work correctly
 - ✅ Book display shows new information

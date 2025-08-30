@@ -54,17 +54,29 @@ export async function GET(request: Request) {
         }))
       ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
-      return {
+      // Safely access new fields with fallbacks
+      const safeBook = {
         ...book,
-        conditionHistory: allConditionChanges
+        conditionHistory: allConditionChanges,
+        // Add new fields safely with defaults until database is migrated
+        shelfLocationPrefix: 'Fi', // Default value
+        courseProgram: null, // Default value
+        isBorrowable: true // Default value
       }
+
+      return safeBook
     })
 
     return NextResponse.json(archivedBooksWithConditionHistory)
   } catch (error) {
     console.error('Failed to fetch archived books:', error)
+    
+    // Return a more detailed error response
     return NextResponse.json(
-      { error: 'Failed to fetch archived books' }, 
+      { 
+        error: 'Failed to fetch archived books',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      }, 
       { status: 500 }
     )
   }

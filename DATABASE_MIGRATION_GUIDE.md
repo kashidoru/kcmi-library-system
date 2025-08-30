@@ -1,112 +1,233 @@
-# Database Migration Guide: Local to Coolify
+# 🗄️ Database Migration Guide - Enhanced Shelf Location System
 
-## 📊 **Data Export Summary**
+## 🚨 **Current Issue**
 
-Your local database has been successfully exported with:
+The OPAC and Book modules are showing 500 errors because the new database fields (`shelfLocationPrefix`, `courseProgram`, `isBorrowable`) don't exist in the database yet. The schema has been updated, but the database needs to be migrated.
 
-- **18 users** (students, teachers, librarians, admins)
-- **4 books** with complete metadata
-- **16 book copies** with conditions and status
-- **10 borrow transactions** (active and historical)
-- **5 fines** with payment status
-- **4 book requests** (pending and processed)
-- **3 book reservations** (active and expired)
-- **1 condition change** record
-- **3 lost/damaged reports**
-- **0 transaction logs**
+## 🔧 **Solution Steps**
 
-## 🚀 **Migration Steps**
+### **Step 1: Run Database Migration**
 
-### **Step 1: Deploy to Vercel First**
+The migration script `sql/15_add_shelf_location_fields.sql` needs to be executed on your database:
 
-1. Go to [Vercel](https://vercel.com/new?teamSlug=kashidoru13-5603s-projects)
-2. Import your GitHub repository
-3. Configure with Coolify database URL
-4. Deploy the application
+```sql
+-- Add new fields for enhanced shelf location system
+-- Based on Kings College of Marbel library catalog structure
 
-### **Step 2: Run Database Migrations**
+ALTER TABLE book
+ADD COLUMN shelfLocationPrefix VARCHAR(20) DEFAULT 'Fi' COMMENT 'Shelf location prefix: Fi, Fi/HS, Fi/E, Fi/K, Fi/senH',
+ADD COLUMN courseProgram VARCHAR(50) NULL COMMENT 'Course program: BEED, BSED, etc.',
+ADD COLUMN isBorrowable BOOLEAN DEFAULT TRUE COMMENT 'Whether book can be borrowed (false for reference/periodicals)';
 
-Once Vercel is deployed, the database schema will be created automatically via Prisma migrations.
+-- Add indexes for better performance
+CREATE INDEX idx_book_shelf_location_prefix ON book(shelfLocationPrefix);
+CREATE INDEX idx_book_course_program ON book(courseProgram);
+CREATE INDEX idx_book_is_borrowable ON book(isBorrowable);
 
-### **Step 3: Import Your Data**
+-- Update existing books to have proper shelf location prefix
+-- This assumes existing books are in the main collection (Fi)
+UPDATE book SET shelfLocationPrefix = 'Fi' WHERE shelfLocationPrefix IS NULL;
 
-After the schema is created, you can import your data:
+-- Update existing books to be borrowable by default
+UPDATE book SET isBorrowable = TRUE WHERE isBorrowable IS NULL;
+```
 
-#### **Option A: Using the Import Script (Recommended)**
+### **Step 2: Test Database Schema**
 
-1. **Change your local `.env`** to point to Coolify:
+After running the migration, test if the new fields exist by calling the test endpoint:
 
-   ```env
-   DATABASE_URL="mysql://root:password@coolify-host:3306/default"
-   ```
+```bash
+# Test the schema endpoint
+curl http://localhost:3000/api/test-schema
+```
 
-2. **Run the import script**:
+Expected response:
+```json
+{
+  "success": true,
+  "message": "Schema check completed",
+  "testBook": {
+    "id": "...",
+    "title": "...",
+    "shelfLocationPrefix": "Fi",
+    "courseProgram": null,
+    "isBorrowable": true
+  },
+  "schema": {
+    "hasShelfLocationPrefix": true,
+    "hasCourseProgram": true,
+    "hasIsBorrowable": true
+  }
+}
+```
+
+### **Step 3: Re-enable Enhanced Features**
+
+Once the database is migrated, you can re-enable the enhanced filtering in the search API by uncommenting these lines in `src/app/api/books/search/route.ts`:
+
+```typescript
+// Uncomment these lines after database migration
+if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
+  whereClause.shelfLocationPrefix = parsedFilters.shelfLocation
+}
+
+if (parsedFilters.courseProgram && parsedFilters.courseProgram !== 'all') {
+  whereClause.courseProgram = parsedFilters.courseProgram
+}
+
+if (parsedFilters.borrowable && parsedFilters.borrowable !== 'all') {
+  whereClause.isBorrowable = parsedFilters.borrowable === 'true'
+}
+```
+
+And update the book transformation to use actual database values:
+
+```typescript
+// Replace default values with actual database values
+shelfLocationPrefix: (book as any).shelfLocationPrefix || 'Fi',
+courseProgram: (book as any).courseProgram || null,
+isBorrowable: (book as any).isBorrowable !== false
+```
+
+## 🗄️ **Database Migration Methods**
+
+### **Method 1: Direct SQL Execution**
+
+1. Connect to your MySQL database
+2. Execute the migration script:
    ```bash
-   node scripts/import-data.js
+   mysql -u username -p database_name < sql/15_add_shelf_location_fields.sql
    ```
 
-#### **Option B: Manual Import via Coolify Terminal**
+### **Method 2: Prisma Migration (Recommended)**
 
-1. Go to your Coolify project
-2. Click **"Terminal"** in the left sidebar
-3. Connect to MySQL and run SQL commands
+1. Generate a new migration:
+   ```bash
+   npx prisma migrate dev --name add_shelf_location_fields
+   ```
 
-## 🔧 **Environment Variables for Vercel**
+2. Apply the migration:
+   ```bash
+   npx prisma migrate deploy
+   ```
 
-### **Required Variables**
+3. Update Prisma client:
+   ```bash
+   npx prisma generate
+   ```
 
-```env
-DATABASE_URL=mysql://root:password@coolify-host:3306/default
-NEXTAUTH_SECRET=your-secret-key-here
+### **Method 3: Manual Database Update**
+
+If you prefer to run the SQL manually:
+
+1. Connect to your database management tool (phpMyAdmin, MySQL Workbench, etc.)
+2. Run each ALTER TABLE statement individually
+3. Verify the changes with:
+   ```sql
+   DESCRIBE book;
+   ```
+
+## 🧪 **Testing After Migration**
+
+### **1. Test Schema Endpoint**
+
+```bash
+curl http://localhost:3000/api/test-schema
 ```
 
-### **Optional Variables**
+### **2. Test Search API**
 
-```env
-NEXTAUTH_URL=https://your-vercel-app.vercel.app
+```bash
+curl "http://localhost:3000/api/books/search?q=test&page=1&limit=5"
 ```
 
-## 📋 **Verification Checklist**
+### **3. Test Archived Books API**
 
-After migration, verify:
+```bash
+curl "http://localhost:3000/api/books/archived"
+```
 
-- [ ] All users can log in
-- [ ] Books and copies are visible
-- [ ] Borrow transactions are intact
-- [ ] Fines are properly calculated
-- [ ] QR codes work correctly
-- [ ] Reports and analytics function
+### **4. Test OPAC Module**
 
-## ⚠️ **Important Notes**
+1. Navigate to the OPAC module in your application
+2. Verify that books load without 500 errors
+3. Test the shelf location navigation system
 
-1. **Database Name**: Coolify uses `default` as the database name (not `school_library_db`)
-2. **Connection**: Use the Coolify MySQL URL (internal) for production
-3. **Backup**: Keep your `database-export.json` file as a backup
-4. **Testing**: Test thoroughly before going live
+## 🔄 **Rollback Plan**
 
-## 🆘 **Troubleshooting**
+If something goes wrong, you can rollback the changes:
 
-### **If Import Fails**
+```sql
+-- Remove the new fields
+ALTER TABLE book 
+DROP COLUMN shelfLocationPrefix,
+DROP COLUMN courseProgram,
+DROP COLUMN isBorrowable;
 
-1. Check database connection
-2. Verify schema matches
-3. Run `npx prisma db push` to sync schema
-4. Try importing in smaller batches
+-- Remove indexes
+DROP INDEX idx_book_shelf_location_prefix ON book;
+DROP INDEX idx_book_course_program ON book;
+DROP INDEX idx_book_is_borrowable ON book;
+```
 
-### **If Data is Missing**
+## 📊 **Expected Results After Migration**
 
-1. Check foreign key constraints
-2. Verify all related records exist
-3. Check for data type mismatches
+### **Database Schema**
+- ✅ `book` table has new columns
+- ✅ Default values are set for existing books
+- ✅ Indexes are created for performance
 
-## 📞 **Support**
+### **API Endpoints**
+- ✅ `/api/books/search` returns books without 500 errors
+- ✅ `/api/books/archived` returns archived books without 500 errors
+- ✅ New fields are included in API responses
 
-If you encounter issues during migration, refer to:
+### **Frontend Modules**
+- ✅ OPAC module loads books successfully
+- ✅ Book inventory shows enhanced information
+- ✅ Shelf location navigation works properly
 
-- Prisma documentation
-- Coolify documentation
-- Vercel deployment logs
+## 🚀 **Next Steps After Migration**
+
+1. **Re-enable Enhanced Filtering**: Uncomment the filter code in search API
+2. **Test Complete Workflow**: Verify all modules work correctly
+3. **Update Frontend**: Ensure frontend components handle new fields
+4. **Monitor Performance**: Check if new indexes improve query performance
+
+## 📞 **Troubleshooting**
+
+### **Common Issues**
+
+1. **Migration Fails**: Check database permissions and connection
+2. **Fields Still Missing**: Verify migration script execution
+3. **API Still Errors**: Check if Prisma client needs regeneration
+4. **Performance Issues**: Verify indexes were created properly
+
+### **Debug Commands**
+
+```bash
+# Check database connection
+npx prisma db pull
+
+# Verify schema
+npx prisma format
+
+# Test database connection
+npx prisma db seed
+
+# Regenerate client
+npx prisma generate
+```
 
 ---
 
-**Next Step**: Deploy to Vercel and then run the import script! 🚀
+## 🎯 **Success Criteria**
+
+The migration is successful when:
+- ✅ All API endpoints return 200 status codes
+- ✅ OPAC module displays books without errors
+- ✅ Book inventory shows enhanced information
+- ✅ New fields are accessible in database queries
+- ✅ Application builds and runs without errors
+
+Once these criteria are met, the enhanced shelf location system will be fully functional! 🎉

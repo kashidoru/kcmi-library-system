@@ -1,34 +1,37 @@
-import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
 
 export async function GET() {
   try {
-    // Test database connection
-    await prisma.$connect();
+    // Test basic database connection
+    const bookCount = await prisma.book.count()
     
-    // Try to query the database
-    const userCount = await prisma.user.count();
+    // Test conditionchange table
+    const conditionChangeCount = await prisma.conditionchange.count()
     
-    return NextResponse.json({ 
-      message: 'Database connection successful',
-      userCount: userCount,
-      databaseUrl: process.env.DATABASE_URL ? 'Set' : 'Not set',
-      timestamp: new Date().toISOString()
-    });
+    // Test bookcopy table
+    const bookCopyCount = await prisma.bookcopy.count()
+    
+    // Test user table
+    const userCount = await prisma.user.count()
 
+    return NextResponse.json({
+      success: true,
+      message: 'Database connection successful',
+      counts: {
+        books: bookCount,
+        conditionChanges: conditionChangeCount,
+        bookCopies: bookCopyCount,
+        users: userCount
+      }
+    })
   } catch (error) {
-    console.error('Database connection error:', error);
-    return NextResponse.json(
-      { 
-        error: 'Database connection failed',
-        details: error.message,
-        databaseUrl: process.env.DATABASE_URL ? 'Set' : 'Not set'
-      },
-      { status: 500 }
-    );
-  } finally {
-    await prisma.$disconnect();
+    console.error('Database test error:', error)
+    
+    return NextResponse.json({
+      success: false,
+      error: 'Database connection failed',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 })
   }
 }

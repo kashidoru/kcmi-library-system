@@ -21,7 +21,7 @@ export async function GET(request: Request) {
       console.warn('Invalid filters JSON:', filters)
     }
 
-    // Build where clause
+    // Build where clause - only use fields that definitely exist
     const whereClause: any = {
       isArchived: false
     }
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       ]
     }
 
-    // Add filters
+    // Add filters - only use fields that definitely exist
     if (parsedFilters.title) {
       whereClause.title = { contains: parsedFilters.title, mode: 'insensitive' }
     }
@@ -71,21 +71,14 @@ export async function GET(request: Request) {
       whereClause.ddcClassification = { contains: parsedFilters.ddc, mode: 'insensitive' }
     }
 
-    // Safely add new fields with fallbacks - only if they exist in database
-    // For now, we'll skip these filters to prevent errors until database is migrated
-    if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
-      console.log('Shelf location filter requested but skipping for now:', parsedFilters.shelfLocation)
-      // whereClause.shelfLocationPrefix = parsedFilters.shelfLocation
-    }
-
-    if (parsedFilters.courseProgram && parsedFilters.courseProgram !== 'all') {
-      console.log('Course program filter requested but skipping for now:', parsedFilters.courseProgram)
-      // whereClause.courseProgram = parsedFilters.courseProgram
-    }
-
-    if (parsedFilters.borrowable && parsedFilters.borrowable !== 'all') {
-      console.log('Borrowable filter requested but skipping for now:', parsedFilters.borrowable)
-      // whereClause.isBorrowable = parsedFilters.borrowable === 'true'
+    // Skip new field filters until database is migrated
+    // These will be re-enabled after running the migration script
+    if (parsedFilters.shelfLocation || parsedFilters.courseProgram || parsedFilters.borrowable) {
+      console.log('New field filters requested but skipping until database migration:', {
+        shelfLocation: parsedFilters.shelfLocation,
+        courseProgram: parsedFilters.courseProgram,
+        borrowable: parsedFilters.borrowable
+      })
     }
 
     // Calculate pagination
@@ -94,13 +87,32 @@ export async function GET(request: Request) {
     // Get total count
     const totalBooks = await prisma.book.count({ where: whereClause })
 
-    // Get books with pagination
+    // Get books with pagination - only select fields that definitely exist
     const books = await prisma.book.findMany({
       where: whereClause,
-      include: {
+      select: {
+        id: true,
+        title: true,
+        author: true,
+        category: true,
+        ddcClassification: true,
+        callNumber: true,
+        shelfLocation: true,
+        isbn: true,
+        year: true,
+        publisher: true,
+        subtitle: true,
+        dateAdded: true,
+        availableCopies: true,
+        totalCopies: true,
         bookcopy: {
           where: {
             status: { not: 'LOST' }
+          },
+          select: {
+            id: true,
+            copyNumber: true,
+            status: true
           },
           orderBy: { copyNumber: 'asc' }
         }
@@ -134,10 +146,10 @@ export async function GET(request: Request) {
         coverImage: '', // TODO: Add cover image support
         createdAt: book.dateAdded,
         updatedAt: book.dateAdded,
-        // Add new fields safely with defaults
-        shelfLocationPrefix: 'Fi', // Default value until database is migrated
-        courseProgram: null, // Default value until database is migrated
-        isBorrowable: true // Default value until database is migrated
+        // Add new fields with defaults until database is migrated
+        shelfLocationPrefix: 'Fi', // Default value
+        courseProgram: null, // Default value
+        isBorrowable: true // Default value
       }
     })
 

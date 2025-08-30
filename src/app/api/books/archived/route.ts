@@ -25,46 +25,79 @@ export async function GET(request: Request) {
       }
     }
 
+    // Only select fields that definitely exist in the database
     const archivedBooks = await prisma.book.findMany({
       where: whereClause,
-      orderBy: {
-        deletionDate: 'desc',
-      },
-      include: {
+      select: {
+        id: true,
+        title: true,
+        author: true,
+        isbn: true,
+        callNumber: true,
+        category: true,
+        publisher: true,
+        year: true,
+        edition: true,
+        pages: true,
+        condition: true,
+        availabilityStatus: true,
+        qrCode: true,
+        dateAdded: true,
+        totalCopies: true,
+        availableCopies: true,
+        deletionDate: true,
+        deletionReason: true,
+        isArchived: true,
         bookcopy: {
-          include: {
+          select: {
+            id: true,
+            copyNumber: true,
+            condition: true,
+            status: true,
+            location: true,
+            dateAcquired: true,
+            lastUpdated: true,
             conditionchange: {
+              select: {
+                id: true,
+                date: true,
+                previousCondition: true,
+                newCondition: true,
+                reason: true,
+                librarianId: true
+              },
               orderBy: {
                 date: 'desc'
               }
             }
           }
         }
+      },
+      orderBy: {
+        deletionDate: 'desc',
       }
     })
 
     // Transform the data to include condition history at the book level
-    const archivedBooksWithConditionHistory = archivedBooks.map(book => {
+    const archivedBooksWithConditionHistory = archivedBooks.map((book: any) => {
       // Collect all condition changes from all copies
-      const allConditionChanges = book.bookcopy.flatMap(copy => 
-        copy.conditionchange.map(change => ({
+      const allConditionChanges = (book.bookcopy || []).flatMap((copy: any) => 
+        (copy.conditionchange || []).map((change: any) => ({
           ...change,
           bookCopyId: copy.id,
           copyNumber: copy.copyNumber
         }))
-      ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      ).sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
-      // Safely access new fields with fallbacks
-      const safeBook = {
+      // Return book with condition history and default values for new fields
+      return {
         ...book,
         conditionHistory: allConditionChanges,
-        // Add new fields safely with defaults until database is migrated
+        // Add new fields with defaults until database is migrated
         shelfLocationPrefix: 'Fi', // Default value
         courseProgram: null, // Default value
         isBorrowable: true // Default value
       }
-
-      return safeBook
     })
 
     return NextResponse.json(archivedBooksWithConditionHistory)

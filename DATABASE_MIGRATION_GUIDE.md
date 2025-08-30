@@ -42,6 +42,7 @@ curl http://localhost:3000/api/test-schema
 ```
 
 Expected response:
+
 ```json
 {
   "success": true,
@@ -67,16 +68,16 @@ Once the database is migrated, you can re-enable the enhanced filtering in the s
 
 ```typescript
 // Uncomment these lines after database migration
-if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
-  whereClause.shelfLocationPrefix = parsedFilters.shelfLocation
+if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== "all") {
+  whereClause.shelfLocationPrefix = parsedFilters.shelfLocation;
 }
 
-if (parsedFilters.courseProgram && parsedFilters.courseProgram !== 'all') {
-  whereClause.courseProgram = parsedFilters.courseProgram
+if (parsedFilters.courseProgram && parsedFilters.courseProgram !== "all") {
+  whereClause.courseProgram = parsedFilters.courseProgram;
 }
 
-if (parsedFilters.borrowable && parsedFilters.borrowable !== 'all') {
-  whereClause.isBorrowable = parsedFilters.borrowable === 'true'
+if (parsedFilters.borrowable && parsedFilters.borrowable !== "all") {
+  whereClause.isBorrowable = parsedFilters.borrowable === "true";
 }
 ```
 
@@ -102,11 +103,13 @@ isBorrowable: (book as any).isBorrowable !== false
 ### **Method 2: Prisma Migration (Recommended)**
 
 1. Generate a new migration:
+
    ```bash
    npx prisma migrate dev --name add_shelf_location_fields
    ```
 
 2. Apply the migration:
+
    ```bash
    npx prisma migrate deploy
    ```
@@ -159,7 +162,7 @@ If something goes wrong, you can rollback the changes:
 
 ```sql
 -- Remove the new fields
-ALTER TABLE book 
+ALTER TABLE book
 DROP COLUMN shelfLocationPrefix,
 DROP COLUMN courseProgram,
 DROP COLUMN isBorrowable;
@@ -173,16 +176,19 @@ DROP INDEX idx_book_is_borrowable ON book;
 ## 📊 **Expected Results After Migration**
 
 ### **Database Schema**
+
 - ✅ `book` table has new columns
 - ✅ Default values are set for existing books
 - ✅ Indexes are created for performance
 
 ### **API Endpoints**
+
 - ✅ `/api/books/search` returns books without 500 errors
 - ✅ `/api/books/archived` returns archived books without 500 errors
 - ✅ New fields are included in API responses
 
 ### **Frontend Modules**
+
 - ✅ OPAC module loads books successfully
 - ✅ Book inventory shows enhanced information
 - ✅ Shelf location navigation works properly
@@ -224,6 +230,7 @@ npx prisma generate
 ## 🎯 **Success Criteria**
 
 The migration is successful when:
+
 - ✅ All API endpoints return 200 status codes
 - ✅ OPAC module displays books without errors
 - ✅ Book inventory shows enhanced information

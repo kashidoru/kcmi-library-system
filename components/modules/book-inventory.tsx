@@ -75,6 +75,9 @@ interface Book {
   ddcClassification: string; // REQ012: DDC classification
   callNumber: string;
   shelfLocation: string; // REQ012: shelf location
+  shelfLocationPrefix?: string; // NEW: Shelf location prefix (Fi, Fi/HS, Fi/E, Fi/K, Fi/senH)
+  courseProgram?: string; // NEW: Course program (BEED, BSED, etc.)
+  isBorrowable?: boolean; // NEW: Whether book can be borrowed (false for reference)
   pages: number;
   condition: "EXCELLENT" | "GOOD" | "FAIR" | "POOR" | "DAMAGED"; // REQ012: condition
   availabilityStatus:
@@ -151,6 +154,9 @@ export function BookInventory() {
     ddcClassification: "",
     callNumber: "",
     shelfLocation: "",
+    shelfLocationPrefix: "Fi",
+    courseProgram: "",
+    isBorrowable: true,
     pages: "",
     condition: "GOOD" as Book["condition"],
   });
@@ -255,33 +261,38 @@ export function BookInventory() {
       ddcClassification: "",
       callNumber: "",
       shelfLocation: "",
+      shelfLocationPrefix: "Fi",
+      courseProgram: "",
+      isBorrowable: true,
       pages: "",
       condition: "GOOD",
     });
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | boolean) => {
     let formattedValue = value;
 
     // Apply proper formatting based on field type
-    switch (field) {
-      case "title":
-        formattedValue = toTitleCase(value);
-        break;
-      case "author":
-        formattedValue = formatAuthorName(value);
-        break;
-      case "publisher":
-        formattedValue = toSentenceCase(value);
-        break;
-      case "category":
-        formattedValue = toSentenceCase(value);
-        break;
-      case "edition":
-        formattedValue = toSentenceCase(value);
-        break;
-      default:
-        formattedValue = value;
+    if (typeof value === "string") {
+      switch (field) {
+        case "title":
+          formattedValue = toTitleCase(value);
+          break;
+        case "author":
+          formattedValue = formatAuthorName(value);
+          break;
+        case "publisher":
+          formattedValue = toSentenceCase(value);
+          break;
+        case "category":
+          formattedValue = toSentenceCase(value);
+          break;
+        case "edition":
+          formattedValue = toSentenceCase(value);
+          break;
+        default:
+          formattedValue = value;
+      }
     }
 
     setFormData((prev) => ({ ...prev, [field]: formattedValue }));
@@ -545,6 +556,9 @@ export function BookInventory() {
       ddcClassification: book.ddcClassification,
       callNumber: book.callNumber,
       shelfLocation: book.shelfLocation,
+      shelfLocationPrefix: book.shelfLocationPrefix || "Fi",
+      courseProgram: book.courseProgram || "",
+      isBorrowable: book.isBorrowable !== false,
       pages: book.pages.toString(),
       condition: book.condition,
     });
@@ -906,6 +920,77 @@ export function BookInventory() {
                     </Select>
                   </div>
                 </div>
+
+                {/* New Shelf Location Fields */}
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="shelfLocationPrefix">
+                      Shelf Location Prefix
+                    </Label>
+                    <Select
+                      value={formData.shelfLocationPrefix}
+                      onValueChange={(value: string) =>
+                        handleInputChange("shelfLocationPrefix", value)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select location" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Fi">College (Fi)</SelectItem>
+                        <SelectItem value="Fi/senH">
+                          Senior High School (Fi/senH)
+                        </SelectItem>
+                        <SelectItem value="Fi/HS">
+                          High School (Fi/HS)
+                        </SelectItem>
+                        <SelectItem value="Fi/E">Elementary (Fi/E)</SelectItem>
+                        <SelectItem value="Fi/K">
+                          Kindergarten (Fi/K)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="courseProgram">Course Program</Label>
+                    <Select
+                      value={formData.courseProgram}
+                      onValueChange={(value: string) =>
+                        handleInputChange("courseProgram", value)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select program" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Not specified</SelectItem>
+                        <SelectItem value="BEED">
+                          Bachelor of Elementary Education
+                        </SelectItem>
+                        <SelectItem value="BSED">
+                          Bachelor of Secondary Education
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="isBorrowable">Borrowable Status</Label>
+                    <Select
+                      value={formData.isBorrowable.toString()}
+                      onValueChange={(value: string) =>
+                        handleInputChange("isBorrowable", value === "true")
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="true">Borrowable</SelectItem>
+                        <SelectItem value="false">Reference Only</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               </div>
               <DialogFooter>
                 <Button onClick={handleAdd}>Add Book</Button>
@@ -1021,6 +1106,7 @@ export function BookInventory() {
                     <TableHead>Book ID</TableHead>
                     <TableHead>Title & Author</TableHead>
                     <TableHead>DDC Classification</TableHead>
+                    <TableHead>Call Number</TableHead>
                     <TableHead>Shelf Location</TableHead>
                     <TableHead>Condition</TableHead>
                     <TableHead>Availability</TableHead>
@@ -1055,7 +1141,41 @@ export function BookInventory() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>{book.shelfLocation}</TableCell>
+                      <TableCell>
+                        <div className="font-mono text-sm bg-gray-100 px-2 py-1 rounded border">
+                          {book.shelfLocationPrefix || "Fi"}{" "}
+                          {book.ddcClassification} {book.callNumber} {book.year}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <div className="text-sm font-medium">
+                            {book.shelfLocation}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Badge variant="outline" className="text-xs">
+                              {book.shelfLocationPrefix || "Fi"}
+                            </Badge>
+                            <Badge
+                              variant={
+                                book.isBorrowable !== false
+                                  ? "default"
+                                  : "destructive"
+                              }
+                              className="text-xs"
+                            >
+                              {book.isBorrowable !== false
+                                ? "Borrowable"
+                                : "Reference"}
+                            </Badge>
+                          </div>
+                          {book.courseProgram && (
+                            <div className="text-xs text-gray-500">
+                              {book.courseProgram}
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>{getConditionBadge(book.condition)}</TableCell>
                       <TableCell>
                         {getAvailabilityBadge(book.availabilityStatus)}
@@ -1507,6 +1627,73 @@ export function BookInventory() {
                     handleInputChange("shelfLocation", e.target.value)
                   }
                 />
+              </div>
+
+              {/* New Shelf Location Fields */}
+              <div className="grid grid-cols-3 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="shelfLocationPrefix">
+                    Shelf Location Prefix
+                  </Label>
+                  <Select
+                    value={formData.shelfLocationPrefix}
+                    onValueChange={(value: string) =>
+                      handleInputChange("shelfLocationPrefix", value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select location" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Fi">College (Fi)</SelectItem>
+                      <SelectItem value="Fi/senH">
+                        Senior High School (Fi/senH)
+                      </SelectItem>
+                      <SelectItem value="Fi/HS">High School (Fi/HS)</SelectItem>
+                      <SelectItem value="Fi/E">Elementary (Fi/E)</SelectItem>
+                      <SelectItem value="Fi/K">Kindergarten (Fi/K)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="courseProgram">Course Program</Label>
+                  <Select
+                    value={formData.courseProgram}
+                    onValueChange={(value: string) =>
+                      handleInputChange("courseProgram", value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select program" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">Not specified</SelectItem>
+                      <SelectItem value="BEED">
+                        Bachelor of Elementary Education
+                      </SelectItem>
+                      <SelectItem value="BSED">
+                        Bachelor of Secondary Education
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="isBorrowable">Borrowable Status</Label>
+                  <Select
+                    value={formData.isBorrowable.toString()}
+                    onValueChange={(value: string) =>
+                      handleInputChange("isBorrowable", value === "true")
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="true">Borrowable</SelectItem>
+                      <SelectItem value="false">Reference Only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
             <DialogFooter>

@@ -78,6 +78,9 @@ interface Book {
   ddcClassification: string;
   callNumber: string;
   shelfLocation: string;
+  shelfLocationPrefix: string;
+  courseProgram?: string;
+  isBorrowable: boolean;
   pages: number;
   condition: "EXCELLENT" | "GOOD" | "FAIR" | "POOR" | "DAMAGED";
   availabilityStatus:
@@ -107,88 +110,151 @@ const CATEGORIES = [
   {
     id: "Computer Science",
     name: "Computer Science",
-    icon: "💻",
-    color: "bg-gradient-to-br from-green-500 to-green-600",
-    description: "Programming, algorithms, and technology",
   },
   {
     id: "Mathematics",
     name: "Mathematics",
-    icon: "🔢",
-    color: "bg-gradient-to-br from-purple-500 to-purple-600",
-    description: "Numbers, equations, and mathematical concepts",
+  },
+  {
+    id: "Physics",
+    name: "Physics",
+  },
+  {
+    id: "Chemistry",
+    name: "Chemistry",
+  },
+  {
+    id: "Biology",
+    name: "Biology",
+  },
+  {
+    id: "Engineering",
+    name: "Engineering",
   },
   {
     id: "Literature",
     name: "Literature",
-    icon: "📖",
-    color: "bg-gradient-to-br from-red-500 to-red-600",
-    description: "Fiction, poetry, and literary works",
-  },
-  {
-    id: "Science",
-    name: "Science",
-    icon: "🔬",
-    color: "bg-gradient-to-br from-yellow-500 to-yellow-600",
-    description: "Physics, chemistry, and natural sciences",
   },
   {
     id: "History",
     name: "History",
-    icon: "🏛️",
-    color: "bg-gradient-to-br from-orange-500 to-orange-600",
-    description: "Historical events and civilizations",
-  },
-  {
-    id: "Arts",
-    name: "Arts",
-    icon: "🎨",
-    color: "bg-gradient-to-br from-pink-500 to-pink-600",
-    description: "Visual arts, music, and creative expression",
-  },
-  {
-    id: "Business",
-    name: "Business",
-    icon: "💼",
-    color: "bg-gradient-to-br from-indigo-500 to-indigo-600",
-    description: "Management, economics, and commerce",
   },
   {
     id: "Philosophy",
     name: "Philosophy",
-    icon: "🤔",
-    color: "bg-gradient-to-br from-teal-500 to-teal-600",
-    description: "Critical thinking and philosophical inquiry",
   },
   {
-    id: "Religion",
-    name: "Religion",
-    icon: "⛪",
-    color: "bg-gradient-to-br from-gray-500 to-gray-600",
-    description: "Religious texts and spiritual studies",
+    id: "Psychology",
+    name: "Psychology",
   },
   {
-    id: "Social Sciences",
-    name: "Social Sciences",
-    icon: "👥",
-    color: "bg-gradient-to-br from-cyan-500 to-cyan-600",
-    description: "Psychology, sociology, and human behavior",
+    id: "Sociology",
+    name: "Sociology",
   },
   {
-    id: "Language",
-    name: "Language",
-    icon: "🗣️",
-    color: "bg-gradient-to-br from-emerald-500 to-emerald-600",
-    description: "Linguistics and language learning",
+    id: "Economics",
+    name: "Economics",
   },
   {
-    id: "Technology",
-    name: "Technology",
-    icon: "⚙️",
-    color: "bg-gradient-to-br from-slate-500 to-slate-600",
-    description: "Engineering and technical applications",
+    id: "Business",
+    name: "Business",
+  },
+  {
+    id: "Education",
+    name: "Education",
+  },
+  {
+    id: "General Reference",
+    name: "General Reference",
+  },
+  {
+    id: "Periodicals",
+    name: "Periodicals",
   },
 ];
+
+const SHELF_LOCATIONS = [
+  { id: "Fi", name: "College (Fi)", description: "Main college collection" },
+  {
+    id: "Fi/senH",
+    name: "Senior High School (Fi/senH)",
+    description: "Senior high school collection",
+  },
+  {
+    id: "Fi/HS",
+    name: "High School (Fi/HS)",
+    description: "High school collection",
+  },
+  {
+    id: "Fi/E",
+    name: "Elementary (Fi/E)",
+    description: "Elementary collection",
+  },
+  {
+    id: "Fi/K",
+    name: "Kindergarten (Fi/K)",
+    description: "Kindergarten collection",
+  },
+];
+
+const COURSE_PROGRAMS = [
+  { id: "BEED", name: "Bachelor of Elementary Education" },
+  { id: "BSED", name: "Bachelor of Secondary Education" },
+];
+
+const SUBJECTS_BY_LEVEL = {
+  "Fi/K": [
+    // Kindergarten
+    "Language Development",
+    "Basic Mathematics",
+    "Social Studies",
+    "Arts & Crafts",
+    "Physical Education",
+  ],
+
+  "Fi/E": [
+    // Elementary
+    "Language Arts",
+    "Mathematics",
+    "Science",
+    "Social Studies",
+    "Values Education",
+    "MAPEH (Music, Arts, PE, Health)",
+    "Technology & Livelihood Education",
+  ],
+
+  "Fi/HS": [
+    // High School
+    "English",
+    "Filipino",
+    "Mathematics",
+    "Science",
+    "Social Studies",
+    "MAPEH",
+    "Technology & Livelihood Education",
+    "Values Education",
+  ],
+
+  "Fi/senH": [
+    // Senior High School
+    "Core Subjects",
+    "Applied Subjects",
+    "Specialized Subjects (STEM)",
+    "Specialized Subjects (HUMSS)",
+    "Specialized Subjects (ABM)",
+    "Specialized Subjects (GAS)",
+  ],
+
+  Fi: [
+    // College
+    "General Education",
+    "Professional Education",
+    "Specialization Courses",
+    "Research Methods",
+    "Field Study",
+    "Practice Teaching",
+  ],
+};
 
 export function OPAC() {
   const [books, setBooks] = useState<Book[]>([]);
@@ -210,37 +276,53 @@ export function OPAC() {
   const [conditionFilter, setConditionFilter] = useState("all");
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [yearFilter, setYearFilter] = useState("");
+  const [shelfLocationFilter, setShelfLocationFilter] = useState("all");
+  const [courseProgramFilter, setCourseProgramFilter] = useState("all");
+  const [borrowableFilter, setBorrowableFilter] = useState("all");
+
+  // New state for enhanced shelf location selection
+  const [selectedShelfLocation, setSelectedShelfLocation] = useState<
+    string | null
+  >(null);
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const [showSubjectCategories, setShowSubjectCategories] = useState(false);
 
   // Fetch books from API
   const fetchBooks = async () => {
     try {
       setLoading(true);
-      const response = await fetch("/api/books");
+      setError(null);
+
+      const params = new URLSearchParams({
+        q: searchTerm,
+        filters: JSON.stringify({
+          title: authorFilter, // Assuming titleFilter is for authorFilter
+          author: authorFilter,
+          category: selectedCategory || "all",
+          publisher: publisherFilter,
+          year: yearFilter,
+          availability: availabilityFilter,
+          ddc: "", // No DDC filter in this component
+          shelfLocation: shelfLocationFilter,
+          courseProgram: courseProgramFilter,
+          borrowable: borrowableFilter,
+        }),
+        sortBy: "title", // Default sort
+        sortOrder: "asc", // Default sort order
+        page: "1", // Default page
+        limit: "10", // Default limit
+      });
+
+      const response = await fetch(`/api/books/search?${params}`);
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to fetch books");
       }
+
       const data = await response.json();
-
-      // Handle different API response structures
-      let books = [];
-      if (data && Array.isArray(data)) {
-        books = data;
-      } else if (data && data.data && Array.isArray(data.data)) {
-        books = data.data;
-      } else if (
-        data &&
-        data.data &&
-        data.data.books &&
-        Array.isArray(data.data.books)
-      ) {
-        books = data.data.books;
-      } else {
-        console.warn("Unexpected books API response structure:", data);
-        books = [];
-      }
-
-      setBooks(books);
+      setBooks(data.books || []);
+      // setTotalItems(data.total || 0); // No total items in this component
+      // setTotalPages(data.totalPages || 1); // No total pages in this component
     } catch (error) {
       console.error("Error fetching books:", error);
       setError(
@@ -253,7 +335,16 @@ export function OPAC() {
 
   useEffect(() => {
     fetchBooks();
-  }, []);
+  }, [
+    searchTerm,
+    authorFilter,
+    publisherFilter,
+    yearFilter,
+    availabilityFilter,
+    shelfLocationFilter,
+    courseProgramFilter,
+    borrowableFilter,
+  ]);
 
   const handleViewQueue = async (bookId: string, bookTitle: string) => {
     try {
@@ -296,13 +387,26 @@ export function OPAC() {
       (book.condition && book.condition.toLowerCase() === conditionFilter);
     const matchesYear =
       yearFilter === "" || (book.year && book.year.includes(yearFilter));
+    const matchesShelfLocation =
+      shelfLocationFilter === "all" ||
+      (book.shelfLocationPrefix &&
+        book.shelfLocationPrefix === shelfLocationFilter);
+    const matchesCourseProgram =
+      courseProgramFilter === "all" ||
+      (book.courseProgram && book.courseProgram === courseProgramFilter);
+    const matchesBorrowable =
+      borrowableFilter === "all" ||
+      book.isBorrowable === (borrowableFilter === "true");
 
     return (
       matchesSearch &&
       matchesCategory &&
       matchesAvailability &&
       matchesCondition &&
-      matchesYear
+      matchesYear &&
+      matchesShelfLocation &&
+      matchesCourseProgram &&
+      matchesBorrowable
     );
   });
 
@@ -391,6 +495,45 @@ export function OPAC() {
     }
   };
 
+  const getShelfLocationBadge = (prefix: string) => {
+    const location = SHELF_LOCATIONS.find((loc) => loc.id === prefix);
+    if (!location) return null;
+
+    const getBadgeVariant = (prefix: string) => {
+      switch (prefix) {
+        case "Fi":
+          return "default";
+        case "Fi/senH":
+          return "secondary";
+        case "Fi/HS":
+          return "outline";
+        case "Fi/E":
+          return "destructive";
+        case "Fi/K":
+          return "secondary";
+        default:
+          return "default";
+      }
+    };
+
+    return (
+      <Badge variant={getBadgeVariant(prefix) as any} className="text-xs">
+        {location.name}
+      </Badge>
+    );
+  };
+
+  const getBorrowableBadge = (isBorrowable: boolean) => {
+    return (
+      <Badge
+        variant={isBorrowable ? "default" : "destructive"}
+        className="text-xs"
+      >
+        {isBorrowable ? "Borrowable" : "Reference Only"}
+      </Badge>
+    );
+  };
+
   const clearFilters = () => {
     setSearchTerm("");
     setSelectedCategory(null);
@@ -399,6 +542,9 @@ export function OPAC() {
     setConditionFilter("all");
     setAvailabilityFilter("all");
     setYearFilter("");
+    setShelfLocationFilter("all");
+    setCourseProgramFilter("all");
+    setBorrowableFilter("all");
   };
 
   const getCategoryStats = () => {
@@ -503,6 +649,38 @@ export function OPAC() {
     setIsViewDialogOpen(true);
   };
 
+  const handleShelfLocationSelect = (location: string) => {
+    setSelectedShelfLocation(location);
+    setSelectedSubject(null);
+    setShowSubjectCategories(true);
+
+    // Apply shelf location filter
+    setShelfLocationFilter(location);
+
+    // Clear other filters when selecting a new location
+    setSelectedCategory(null);
+    setCourseProgramFilter("all");
+  };
+
+  const handleSubjectSelect = (subject: string) => {
+    setSelectedSubject(subject);
+
+    // Apply category filter based on subject
+    setSelectedCategory(subject);
+
+    // Trigger search with new filters
+    fetchBooks();
+  };
+
+  const clearLocationSelection = () => {
+    setSelectedShelfLocation(null);
+    setSelectedSubject(null);
+    setShowSubjectCategories(false);
+    setShelfLocationFilter("all");
+    setSelectedCategory(null);
+    setCourseProgramFilter("all");
+  };
+
   if (loading) {
     return (
       <div className="p-6">
@@ -577,7 +755,97 @@ export function OPAC() {
         </div>
       </div>
 
-      {/* Search and Filter Section - Always at the top */}
+      {/* Enhanced Shelf Location Selection */}
+      <Card className="mb-6">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <MapPin className="w-5 h-5 text-blue-600" />
+              <CardTitle>Browse by Library Section</CardTitle>
+            </div>
+            {(selectedShelfLocation || selectedSubject) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearLocationSelection}
+                className="text-sm"
+              >
+                Clear Selection
+              </Button>
+            )}
+          </div>
+          <CardDescription>
+            Select a library section to browse books by academic level and
+            subject
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {/* Shelf Location Boxes */}
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+            {SHELF_LOCATIONS.map((location) => (
+              <button
+                key={location.id}
+                onClick={() => handleShelfLocationSelect(location.id)}
+                className={`
+                  p-4 rounded-lg border-2 transition-all duration-200 text-center
+                  ${
+                    selectedShelfLocation === location.id
+                      ? "border-blue-500 bg-blue-50 shadow-md"
+                      : "border-gray-200 bg-gray-50 hover:border-gray-300 hover:bg-gray-100"
+                  }
+                `}
+              >
+                <div className="font-semibold text-gray-900 mb-1">
+                  {location.name}
+                </div>
+                <div className="text-xs text-gray-600">
+                  {location.description}
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Subject Categories (shown after shelf location selection) */}
+          {showSubjectCategories && selectedShelfLocation && (
+            <div className="border-t pt-6">
+              <div className="flex items-center gap-2 mb-4">
+                <BookOpen className="w-4 h-4 text-green-600" />
+                <h4 className="font-medium text-gray-900">
+                  Select Subject Category for{" "}
+                  {
+                    SHELF_LOCATIONS.find(
+                      (loc) => loc.id === selectedShelfLocation
+                    )?.name
+                  }
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {SUBJECTS_BY_LEVEL[
+                  selectedShelfLocation as keyof typeof SUBJECTS_BY_LEVEL
+                ]?.map((subject) => (
+                  <button
+                    key={subject}
+                    onClick={() => handleSubjectSelect(subject)}
+                    className={`
+                      p-3 rounded-lg border transition-all duration-200 text-center text-sm
+                      ${
+                        selectedSubject === subject
+                          ? "border-green-500 bg-green-50 text-green-800 shadow-md"
+                          : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"
+                      }
+                    `}
+                  >
+                    {subject}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Search and Filter Section */}
       <Card className="mb-6">
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -758,11 +1026,195 @@ export function OPAC() {
                     className="border-gray-300 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
+
+                <div className="grid gap-2">
+                  <Label
+                    htmlFor="shelf-location"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Shelf Location
+                  </Label>
+                  <Select
+                    value={shelfLocationFilter}
+                    onValueChange={setShelfLocationFilter}
+                  >
+                    <SelectTrigger className="border-gray-300 focus:ring-blue-500 focus:border-blue-500">
+                      <SelectValue placeholder="All Locations" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Locations</SelectItem>
+                      {SHELF_LOCATIONS.map((loc) => (
+                        <SelectItem key={loc.id} value={loc.id}>
+                          {loc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label
+                    htmlFor="course-program"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Course Program
+                  </Label>
+                  <Select
+                    value={courseProgramFilter}
+                    onValueChange={setCourseProgramFilter}
+                  >
+                    <SelectTrigger className="border-gray-300 focus:ring-blue-500 focus:border-blue-500">
+                      <SelectValue placeholder="All Programs" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Programs</SelectItem>
+                      {COURSE_PROGRAMS.map((prog) => (
+                        <SelectItem key={prog.id} value={prog.id}>
+                          {prog.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label
+                    htmlFor="borrowable"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Borrowable Status
+                  </Label>
+                  <Select
+                    value={borrowableFilter}
+                    onValueChange={setBorrowableFilter}
+                  >
+                    <SelectTrigger className="border-gray-300 focus:ring-blue-500 focus:border-blue-500">
+                      <SelectValue placeholder="All Books" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Books</SelectItem>
+                      <SelectItem value="true">Borrowable Only</SelectItem>
+                      <SelectItem value="false">Reference Only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             )}
           </div>
         </CardContent>
       </Card>
+
+      {/* Results Summary */}
+      {(selectedShelfLocation || selectedSubject) && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+          <div className="flex items-center gap-2 text-blue-800">
+            <BookOpen className="w-4 h-4" />
+            <span className="font-medium">
+              {selectedShelfLocation && (
+                <span>
+                  Browsing{" "}
+                  {
+                    SHELF_LOCATIONS.find(
+                      (loc) => loc.id === selectedShelfLocation
+                    )?.name
+                  }
+                </span>
+              )}
+              {selectedSubject && <span> - {selectedSubject}</span>}
+            </span>
+          </div>
+          {books.length > 0 && (
+            <div className="text-sm text-blue-700 mt-2">
+              {books.length} books found
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Enhanced Shelf Location Selection */}
+      <div className="bg-white p-6 rounded-lg border shadow-sm mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-blue-600" />
+            <h3 className="font-semibold text-gray-900">
+              Browse by Library Section
+            </h3>
+          </div>
+          {(selectedShelfLocation || selectedSubject) && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={clearLocationSelection}
+              className="text-sm"
+            >
+              Clear Selection
+            </Button>
+          )}
+        </div>
+
+        {/* Shelf Location Boxes */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+          {SHELF_LOCATIONS.map((location) => (
+            <button
+              key={location.id}
+              onClick={() => handleShelfLocationSelect(location.id)}
+              className={`
+                p-4 rounded-lg border-2 transition-all duration-200 text-center
+                ${
+                  selectedShelfLocation === location.id
+                    ? "border-blue-500 bg-blue-50 shadow-md"
+                    : "border-gray-200 bg-gray-50 hover:border-gray-300 hover:bg-gray-100"
+                }
+              `}
+            >
+              <div className="font-semibold text-gray-900 mb-1">
+                {location.name}
+              </div>
+              <div className="text-xs text-gray-600">
+                {location.description}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Subject Categories (shown after shelf location selection) */}
+        {showSubjectCategories && selectedShelfLocation && (
+          <div className="border-t pt-6">
+            <div className="flex items-center gap-2 mb-4">
+              <BookOpen className="w-4 h-4 text-green-600" />
+              <h4 className="font-medium text-gray-900">
+                Select Subject Category for{" "}
+                {
+                  SHELF_LOCATIONS.find(
+                    (loc) => loc.id === selectedShelfLocation
+                  )?.name
+                }
+              </h4>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              {SUBJECTS_BY_LEVEL[
+                selectedShelfLocation as keyof typeof SUBJECTS_BY_LEVEL
+              ]?.map((subject) => (
+                <button
+                  key={subject}
+                  onClick={() => handleSubjectSelect(subject)}
+                  className={`
+                    p-3 rounded-lg border transition-all duration-200 text-center text-sm
+                    ${
+                      selectedSubject === subject
+                        ? "border-green-500 bg-green-50 text-green-800 shadow-md"
+                        : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"
+                    }
+                  `}
+                >
+                  {subject}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Category Navigation Grid - Only show when no category is selected and showCategories is true */}
       {!selectedCategory && showCategories && (
@@ -794,7 +1246,8 @@ export function OPAC() {
 
                   {/* Icon with enhanced styling */}
                   <div className="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center text-white text-3xl mx-auto mb-4 shadow-md relative z-10">
-                    {category.icon}
+                    {/* Category icons would go here */}
+                    {category.name.charAt(0)}
                   </div>
 
                   {/* Category name with better typography */}
@@ -804,7 +1257,8 @@ export function OPAC() {
 
                   {/* Description */}
                   <p className="text-xs text-slate-600 mb-3 relative z-10 line-clamp-2">
-                    {category.description}
+                    {/* Category descriptions would go here */}
+                    {category.name}
                   </p>
 
                   {/* Book count with enhanced styling */}
@@ -917,11 +1371,31 @@ export function OPAC() {
                           {book.totalCopies}
                         </span>
                       </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-700 min-w-[60px]">
+                          Call No:
+                        </span>
+                        <span className="font-mono text-xs bg-slate-100 px-2 py-1 rounded border">
+                          {book.shelfLocationPrefix} {book.ddcClassification}{" "}
+                          {book.callNumber} {book.year}
+                        </span>
+                      </div>
                       <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                         <MapPin className="w-4 h-4 text-slate-500" />
-                        <span className="text-xs text-slate-600 font-medium">
-                          {book.shelfLocation}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-xs text-slate-600 font-medium">
+                            {book.shelfLocation}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {getShelfLocationBadge(book.shelfLocationPrefix)}
+                            {getBorrowableBadge(book.isBorrowable)}
+                          </div>
+                          {book.courseProgram && (
+                            <span className="text-xs text-slate-500">
+                              Program: {book.courseProgram}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -973,7 +1447,11 @@ export function OPAC() {
                             </div>
                           )}
                           <div className="text-xs text-gray-500 mt-1">
-                            ISBN: {book.isbn} | Call No: {book.callNumber}
+                            ISBN: {book.isbn}
+                          </div>
+                          <div className="text-xs font-mono bg-gray-100 px-2 py-1 rounded mt-1">
+                            {book.shelfLocationPrefix} {book.ddcClassification}{" "}
+                            {book.callNumber} {book.year}
                           </div>
                         </div>
                       </TableCell>
@@ -990,9 +1468,22 @@ export function OPAC() {
                       </TableCell>
                       <TableCell>{getConditionBadge(book.condition)}</TableCell>
                       <TableCell>
-                        <div className="flex items-center">
-                          <MapPin className="w-4 h-4 mr-1 text-gray-400" />
-                          <span className="text-sm">{book.shelfLocation}</span>
+                        <div className="space-y-1">
+                          <div className="flex items-center">
+                            <MapPin className="w-4 h-4 mr-1 text-gray-400" />
+                            <span className="text-sm">
+                              {book.shelfLocation}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {getShelfLocationBadge(book.shelfLocationPrefix)}
+                            {getBorrowableBadge(book.isBorrowable)}
+                          </div>
+                          {book.courseProgram && (
+                            <span className="text-xs text-gray-500">
+                              {book.courseProgram}
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -1025,11 +1516,33 @@ export function OPAC() {
             <h3 className="text-lg font-medium text-gray-900 mb-2">
               No books found
             </h3>
-            <p className="text-gray-600">
-              {selectedCategory
+            <p className="text-gray-600 mb-4">
+              {selectedShelfLocation && selectedSubject
+                ? `No books found in ${
+                    SHELF_LOCATIONS.find(
+                      (loc) => loc.id === selectedShelfLocation
+                    )?.name
+                  } - ${selectedSubject}. Try adjusting your search criteria.`
+                : selectedShelfLocation
+                ? `No books found in ${
+                    SHELF_LOCATIONS.find(
+                      (loc) => loc.id === selectedShelfLocation
+                    )?.name
+                  }. Try selecting a different subject category.`
+                : selectedCategory
                 ? `No books found in ${selectedCategory} category. Try adjusting your search criteria.`
                 : "Try adjusting your search criteria or filters."}
             </p>
+            <div className="flex gap-2 justify-center">
+              <Button onClick={clearFilters} variant="outline">
+                Clear Filters
+              </Button>
+              {selectedShelfLocation && (
+                <Button onClick={clearLocationSelection} variant="outline">
+                  Change Section
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
@@ -1156,6 +1669,46 @@ export function OPAC() {
                       </Label>
                       <div className="text-sm bg-gray-50 p-2 rounded border">
                         {selectedBook.shelfLocation}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* New Shelf Location Information */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mt-4 pt-4 border-t">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-gray-700">
+                        Shelf Location Prefix
+                      </Label>
+                      <div className="text-sm bg-gray-50 p-2 rounded border">
+                        {getShelfLocationBadge(
+                          selectedBook.shelfLocationPrefix
+                        )}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-gray-700">
+                        Course Program
+                      </Label>
+                      <div className="text-sm bg-gray-50 p-2 rounded border">
+                        {selectedBook.courseProgram || "Not specified"}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-gray-700">
+                        Borrowable Status
+                      </Label>
+                      <div className="text-sm bg-gray-50 p-2 rounded border">
+                        {getBorrowableBadge(selectedBook.isBorrowable)}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-gray-700">
+                        Full Call Number
+                      </Label>
+                      <div className="text-sm font-mono bg-gray-50 p-2 rounded border">
+                        {selectedBook.shelfLocationPrefix}{" "}
+                        {selectedBook.ddcClassification}{" "}
+                        {selectedBook.callNumber} {selectedBook.year}
                       </div>
                     </div>
                   </div>

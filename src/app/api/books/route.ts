@@ -262,6 +262,9 @@ export async function POST(request: Request) {
       ddcClassification: String(data.ddc || '000'),
       callNumber: String(data.callNumber || `CN-${Math.random().toString(36).slice(2,6)}`),
       shelfLocation: String(data.location || 'Main'),
+      shelfLocationPrefix: String(data.shelfLocationPrefix || 'Fi'),
+      courseProgram: data.courseProgram || null,
+      isBorrowable: Boolean(data.isBorrowable !== false), // Default to true
       pages: Number.isFinite(Number(data.pages)) ? Number(data.pages) : 1,
       condition: (data.condition || 'GOOD') as any,
       availabilityStatus: (data.availabilityStatus || 'AVAILABLE') as any,

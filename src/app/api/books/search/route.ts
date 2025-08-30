@@ -71,6 +71,18 @@ export async function GET(request: Request) {
       whereClause.ddcClassification = { contains: parsedFilters.ddc, mode: 'insensitive' }
     }
 
+    if (parsedFilters.shelfLocation) {
+      whereClause.shelfLocationPrefix = parsedFilters.shelfLocation
+    }
+
+    if (parsedFilters.courseProgram) {
+      whereClause.courseProgram = parsedFilters.courseProgram
+    }
+
+    if (parsedFilters.borrowable) {
+      whereClause.isBorrowable = parsedFilters.borrowable === 'true'
+    }
+
     // Calculate pagination
     const skip = (page - 1) * limit
 

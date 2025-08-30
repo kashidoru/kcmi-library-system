@@ -45,6 +45,9 @@ export async function GET(request: Request) {
       }
     }
 
+    // Add borrowable filter (mobile users typically only see borrowable books)
+    whereClause.isBorrowable = true
+
     console.log('Mobile Book Search API: Where clause:', JSON.stringify(whereClause, null, 2))
 
     // Calculate pagination
@@ -100,6 +103,9 @@ export async function GET(request: Request) {
         year: book.year,
         totalCopies: book.totalCopies,
         availableCopies: book.availableCopies,
+        shelfLocationPrefix: book.shelfLocationPrefix || 'Fi',
+        courseProgram: book.courseProgram || null,
+        isBorrowable: book.isBorrowable !== false,
         coverImage: '', // coverImage field not available in current schema
         // Don't include individual copy details in search results - only aggregated counts
       }

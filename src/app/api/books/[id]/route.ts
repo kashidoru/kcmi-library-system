@@ -49,6 +49,15 @@ export async function PATCH(
     if (data.location !== undefined) {
       updateData.shelfLocation = data.location || ''
     }
+    if (data.shelfLocationPrefix !== undefined) {
+      updateData.shelfLocationPrefix = data.shelfLocationPrefix || 'Fi'
+    }
+    if (data.courseProgram !== undefined) {
+      updateData.courseProgram = data.courseProgram || null
+    }
+    if (data.isBorrowable !== undefined) {
+      updateData.isBorrowable = Boolean(data.isBorrowable)
+    }
     if (data.pages !== undefined) {
       updateData.pages = parseInt(data.pages) || 0
     }

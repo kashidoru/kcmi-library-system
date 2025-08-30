@@ -87,7 +87,14 @@ export async function GET(request: Request) {
     // Get total count
     const totalBooks = await prisma.book.count({ where: whereClause })
 
-    // Get books with pagination - only select fields that definitely exist
+    // Validate sortBy field - only allow sorting by fields that exist in select
+    const allowedSortFields = ['title', 'author', 'category', 'publisher', 'year', 'dateAdded', 'availableCopies', 'totalCopies']
+    const validSortBy = allowedSortFields.includes(sortBy) ? sortBy : 'title'
+    const validSortOrder = ['asc', 'desc'].includes(sortOrder) ? sortOrder : 'asc'
+
+    console.log('Book Search API: Using sort field:', validSortBy, 'order:', validSortOrder)
+
+    // Get books with pagination - simplified select without bookcopy relation
     const books = await prisma.book.findMany({
       where: whereClause,
       select: {
@@ -104,31 +111,17 @@ export async function GET(request: Request) {
         subtitle: true,
         dateAdded: true,
         availableCopies: true,
-        totalCopies: true,
-        bookcopy: {
-          where: {
-            status: { not: 'LOST' }
-          },
-          select: {
-            id: true,
-            copyNumber: true,
-            status: true
-          },
-          orderBy: { copyNumber: 'asc' }
-        }
+        totalCopies: true
       },
-      orderBy: { [sortBy]: sortOrder },
+      orderBy: { [validSortBy]: validSortOrder },
       skip,
       take: limit
     })
 
     console.log('Book Search API: Found books:', books.length)
 
-    // Transform to mobile API format with safe field access
+    // Transform to mobile API format using existing fields
     const mobileBooks = books.map(book => {
-      const totalCopies = book.bookcopy.length
-      const availableCopies = book.bookcopy.filter(copy => copy.status === 'AVAILABLE').length
-
       return {
         id: book.id,
         title: book.title,
@@ -136,9 +129,9 @@ export async function GET(request: Request) {
         subject: book.category,
         ddc: book.ddcClassification,
         location: book.shelfLocation,
-        availability: availableCopies > 0 ? 'available' : 'unavailable',
-        totalCopies,
-        availableCopies,
+        availability: book.availableCopies > 0 ? 'available' : 'unavailable',
+        totalCopies: book.totalCopies,
+        availableCopies: book.availableCopies,
         isbn: book.isbn,
         publicationYear: parseInt(book.year) || 2024,
         publisher: book.publisher,
@@ -172,8 +165,8 @@ export async function GET(request: Request) {
         search: {
           query: q,
           filters: parsedFilters,
-          sortBy,
-          sortOrder
+          sortBy: validSortBy,
+          sortOrder: validSortOrder
         }
       }
     }

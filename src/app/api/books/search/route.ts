@@ -47,7 +47,7 @@ export async function GET(request: Request) {
       whereClause.author = { contains: parsedFilters.author, mode: 'insensitive' }
     }
 
-    if (parsedFilters.category) {
+    if (parsedFilters.category && parsedFilters.category !== 'all') {
       whereClause.category = { contains: parsedFilters.category, mode: 'insensitive' }
     }
 
@@ -62,13 +62,17 @@ export async function GET(request: Request) {
     if (parsedFilters.availability) {
       if (parsedFilters.availability === 'available') {
         whereClause.availableCopies = { gt: 0 }
-      } else if (parsedFilters.availability === 'unavailable') {
+      } else if (parsedFilters.availability === 'unavailable' || parsedFilters.availability === 'borrowed') {
         whereClause.availableCopies = 0
       }
     }
 
     if (parsedFilters.ddc) {
       whereClause.ddcClassification = { contains: parsedFilters.ddc, mode: 'insensitive' }
+    }
+
+    if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
+      whereClause.shelfLocation = { contains: parsedFilters.shelfLocation, mode: 'insensitive' }
     }
 
     // Skip new field filters until database is migrated
@@ -94,21 +98,26 @@ export async function GET(request: Request) {
 
     console.log('Book Search API: Using sort field:', validSortBy, 'order:', validSortOrder)
 
-    // Get books with pagination - simplified select without bookcopy relation
+    // Get books with pagination - select fields used by OPAC/Admin modules
     const books = await prisma.book.findMany({
       where: whereClause,
       select: {
         id: true,
+        isbn: true,
         title: true,
+        subtitle: true,
         author: true,
         category: true,
         ddcClassification: true,
         callNumber: true,
         shelfLocation: true,
-        isbn: true,
         year: true,
         publisher: true,
-        subtitle: true,
+        edition: true,
+        pages: true,
+        condition: true,
+        availabilityStatus: true,
+        qrCode: true,
         dateAdded: true,
         availableCopies: true,
         totalCopies: true
@@ -120,31 +129,33 @@ export async function GET(request: Request) {
 
     console.log('Book Search API: Found books:', books.length)
 
-    // Transform to mobile API format using existing fields
-    const mobileBooks = books.map(book => {
-      return {
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        subject: book.category,
-        ddc: book.ddcClassification,
-        location: book.shelfLocation,
-        availability: book.availableCopies > 0 ? 'available' : 'unavailable',
-        totalCopies: book.totalCopies,
-        availableCopies: book.availableCopies,
-        isbn: book.isbn,
-        publicationYear: parseInt(book.year) || 2024,
-        publisher: book.publisher,
-        description: book.subtitle || '',
-        coverImage: '', // TODO: Add cover image support
-        createdAt: book.dateAdded,
-        updatedAt: book.dateAdded,
-        // Add new fields with defaults until database is migrated
-        shelfLocationPrefix: 'Fi', // Default value
-        courseProgram: null, // Default value
-        isBorrowable: true // Default value
-      }
-    })
+    // Transform to OPAC/Admin Book shape using actual fields (with safe defaults for not-yet-migrated ones)
+    const opacBooks = books.map(book => ({
+      id: book.id,
+      isbn: book.isbn,
+      title: book.title,
+      subtitle: book.subtitle || null,
+      author: book.author,
+      publisher: book.publisher,
+      year: book.year,
+      edition: book.edition || '',
+      category: book.category,
+      ddcClassification: book.ddcClassification,
+      callNumber: book.callNumber,
+      shelfLocation: book.shelfLocation,
+      // Not yet in DB: provide safe defaults so frontend doesn't crash
+      shelfLocationPrefix: 'Fi',
+      courseProgram: null,
+      isBorrowable: true,
+      pages: book.pages,
+      condition: book.condition,
+      availabilityStatus: book.availabilityStatus,
+      qrCode: book.qrCode,
+      dateAdded: book.dateAdded,
+      totalCopies: book.totalCopies,
+      availableCopies: book.availableCopies,
+      copies: [] as any[]
+    }))
 
     // Calculate pagination info
     const totalPages = Math.ceil(totalBooks / limit)
@@ -154,7 +165,7 @@ export async function GET(request: Request) {
     const response = {
       success: true,
       data: {
-        books: mobileBooks,
+        books: opacBooks,
         pagination: {
           currentPage: page,
           totalPages,

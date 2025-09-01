@@ -314,13 +314,26 @@ export function OPAC() {
       });
 
       const response = await fetch(`/api/books/search?${params}`);
+      const data = await response.json();
+
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to fetch books");
+        const message =
+          (data && data.error && (data.error.message || data.error)) ||
+          data?.message ||
+          "Failed to fetch books";
+        throw new Error(message);
       }
 
-      const data = await response.json();
-      setBooks(data.books || []);
+      // Accept both wrapped and unwrapped structures
+      const normalized = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.data?.books)
+        ? data.data.books
+        : Array.isArray(data?.books)
+        ? data.books
+        : [];
+
+      setBooks(normalized as Book[]);
       // setTotalItems(data.total || 0); // No total items in this component
       // setTotalPages(data.totalPages || 1); // No total pages in this component
     } catch (error) {

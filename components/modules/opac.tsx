@@ -265,6 +265,7 @@ export function OPAC() {
   const [searchTerm, setSearchTerm] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showCategories, setShowCategories] = useState(true);
+  const [showLocations, setShowLocations] = useState(false);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [selectedBookQueue, setSelectedBookQueue] = useState<any[]>([]);
@@ -693,6 +694,17 @@ export function OPAC() {
     setCourseProgramFilter("all");
   };
 
+  const clearAllSelections = () => {
+    setSelectedCategory(null);
+    setSelectedShelfLocation(null);
+    setSelectedSubject(null);
+    setShowSubjectCategories(false);
+    setShelfLocationFilter("all");
+    setCourseProgramFilter("all");
+    setShowCategories(true);
+    setShowLocations(false);
+  };
+
   if (loading) {
     return (
       <div className="p-6">
@@ -767,59 +779,104 @@ export function OPAC() {
         </div>
       </div>
 
-      {/* Enhanced Shelf Location Selection */}
+      {/* Browse Options */}
       <Card className="mb-6">
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-blue-600" />
-              <CardTitle>Browse by Library Section</CardTitle>
-            </div>
-            {(selectedShelfLocation || selectedSubject) && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={clearLocationSelection}
-                className="text-sm"
-              >
-                Clear Selection
-              </Button>
-            )}
-          </div>
+          <CardTitle>Browse Library Collection</CardTitle>
           <CardDescription>
-            Select a library section to browse books by academic level and
-            subject
+            Choose how you'd like to browse the library collection
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {/* Shelf Location Boxes */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-            {SHELF_LOCATIONS.map((location) => (
-              <button
-                key={location.id}
-                onClick={() => handleShelfLocationSelect(location.id)}
-                className={`
-                  p-4 rounded-lg border-2 transition-all duration-200 text-center
-                  ${
+          <div className="flex gap-4 mb-6">
+            <Button
+              variant={showCategories ? "default" : "outline"}
+              onClick={() => {
+                setShowCategories(true);
+                setShowLocations(false);
+                clearAllSelections();
+              }}
+              className="flex items-center gap-2"
+            >
+              <Grid3X3 className="w-4 h-4" />
+              Browse by Category
+            </Button>
+            <Button
+              variant={showLocations ? "default" : "outline"}
+              onClick={() => {
+                setShowLocations(true);
+                setShowCategories(false);
+                clearAllSelections();
+              }}
+              className="flex items-center gap-2"
+            >
+              <MapPin className="w-4 h-4" />
+              Browse by Location
+            </Button>
+          </div>
+
+          {/* Category Grid */}
+          {showCategories && (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {CATEGORIES.map((category) => (
+                <Card
+                  key={category.id}
+                  className={`cursor-pointer transition-all duration-300 hover:shadow-lg ${
+                    selectedCategory === category.id
+                      ? "border-blue-500 bg-blue-50 shadow-md"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                  onClick={() => setSelectedCategory(category.id)}
+                >
+                  <CardContent className="p-4 text-center">
+                    <div className="w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-white text-xl mx-auto mb-3">
+                      {category.name.charAt(0)}
+                    </div>
+                    <h3 className="font-semibold text-slate-800 mb-1">
+                      {category.name}
+                    </h3>
+                    <p className="text-sm text-slate-600">
+                      {categoryStats[category.id]}{" "}
+                      {categoryStats[category.id] === 1 ? "book" : "books"}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {/* Location Grid */}
+          {showLocations && (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+              {SHELF_LOCATIONS.map((location) => (
+                <Card
+                  key={location.id}
+                  className={`cursor-pointer transition-all duration-300 hover:shadow-lg ${
                     selectedShelfLocation === location.id
                       ? "border-blue-500 bg-blue-50 shadow-md"
-                      : "border-gray-200 bg-gray-50 hover:border-gray-300 hover:bg-gray-100"
-                  }
-                `}
-              >
-                <div className="font-semibold text-gray-900 mb-1">
-                  {location.name}
-                </div>
-                <div className="text-xs text-gray-600">
-                  {location.description}
-                </div>
-              </button>
-            ))}
-          </div>
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                  onClick={() => handleShelfLocationSelect(location.id)}
+                >
+                  <CardContent className="p-4 text-center">
+                    <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white text-xl mx-auto mb-3">
+                      <MapPin className="w-6 h-6" />
+                    </div>
+                    <h3 className="font-semibold text-slate-800 mb-1 text-sm">
+                      {location.name}
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      {location.description}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
 
           {/* Subject Categories (shown after shelf location selection) */}
           {showSubjectCategories && selectedShelfLocation && (
-            <div className="border-t pt-6">
+            <div className="border-t pt-6 mt-6">
               <div className="flex items-center gap-2 mb-4">
                 <BookOpen className="w-4 h-4 text-green-600" />
                 <h4 className="font-medium text-gray-900">
@@ -1143,93 +1200,37 @@ export function OPAC() {
         </div>
       )}
 
-      {/** Duplicate "Browse by Library Section" removed to avoid double rendering **/}
-
-      {/* Category Navigation Grid - Only show when no category is selected and showCategories is true */}
-      {!selectedCategory && showCategories && (
-        <div className="mb-8">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-semibold text-slate-800">
-              Browse by Category
-            </h2>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowCategories(false)}
-              className="text-slate-600 hover:text-slate-800"
-            >
-              <X className="w-4 h-4 mr-2" />
-              Hide Categories
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {CATEGORIES.map((category) => (
-              <Card
-                key={category.id}
-                className="cursor-pointer transition-all duration-300 hover:shadow-lg border-slate-200 hover:border-slate-300"
-                onClick={() => setSelectedCategory(category.id)}
-              >
-                <CardContent className="p-6 text-center relative overflow-hidden">
-                  {/* Background gradient overlay */}
-                  <div className="absolute inset-0 bg-slate-50 opacity-50 rounded-lg" />
-
-                  {/* Icon with enhanced styling */}
-                  <div className="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center text-white text-3xl mx-auto mb-4 shadow-md relative z-10">
-                    {/* Category icons would go here */}
-                    {category.name.charAt(0)}
-                  </div>
-
-                  {/* Category name with better typography */}
-                  <h3 className="font-bold text-slate-800 mb-2 text-lg relative z-10">
-                    {category.name}
-                  </h3>
-
-                  {/* Description */}
-                  <p className="text-xs text-slate-600 mb-3 relative z-10 line-clamp-2">
-                    {/* Category descriptions would go here */}
-                    {category.name}
-                  </p>
-
-                  {/* Book count with enhanced styling */}
-                  <div className="relative z-10">
-                    <span className="text-2xl font-bold text-slate-700">
-                      {categoryStats[category.id]}
-                    </span>
-                    <p className="text-sm text-slate-600 mt-1">
-                      {categoryStats[category.id] === 1 ? "book" : "books"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Show Categories Button - when categories are hidden */}
-      {!selectedCategory && !showCategories && (
-        <div className="mb-6">
-          <Button
-            variant="outline"
-            onClick={() => setShowCategories(true)}
-            className="text-slate-600 hover:text-slate-800"
-          >
-            <Grid3X3 className="w-4 h-4 mr-2" />
-            Show Browse by Category
-          </Button>
-        </div>
-      )}
-
       {/* Results Section */}
       <div className="mb-6">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-semibold text-slate-800">
-            {selectedCategory ? `${selectedCategory} Books` : "All Books"}
+            {selectedCategory
+              ? `${selectedCategory} Books`
+              : selectedShelfLocation
+              ? `${
+                  SHELF_LOCATIONS.find(
+                    (loc) => loc.id === selectedShelfLocation
+                  )?.name
+                } Books`
+              : "All Books"}
             {searchTerm && ` - Search Results`}
           </h2>
-          <div className="text-sm text-slate-600">
-            {Array.isArray(filteredBooks) ? filteredBooks.length : 0} of{" "}
-            {Array.isArray(books) ? books.length : 0} books found
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-slate-600">
+              {Array.isArray(filteredBooks) ? filteredBooks.length : 0} of{" "}
+              {Array.isArray(books) ? books.length : 0} books found
+            </div>
+            {(selectedCategory || selectedShelfLocation) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearAllSelections}
+                className="text-slate-600 hover:text-slate-800"
+              >
+                <X className="w-4 h-4 mr-2" />
+                Clear Selection
+              </Button>
+            )}
           </div>
         </div>
 

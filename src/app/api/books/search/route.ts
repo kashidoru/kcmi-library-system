@@ -75,14 +75,13 @@ export async function GET(request: Request) {
       whereClause.shelfLocation = { contains: parsedFilters.shelfLocation, mode: 'insensitive' }
     }
 
-    // Skip new field filters until database is migrated
-    // These will be re-enabled after running the migration script
-    if (parsedFilters.shelfLocation || parsedFilters.courseProgram || parsedFilters.borrowable) {
-      console.log('New field filters requested but skipping until database migration:', {
-        shelfLocation: parsedFilters.shelfLocation,
-        courseProgram: parsedFilters.courseProgram,
-        borrowable: parsedFilters.borrowable
-      })
+    // Note: courseProgram and borrowable filters are not yet in the database schema
+    // They will be added when the database migration is run
+    if (parsedFilters.courseProgram && parsedFilters.courseProgram !== 'all') {
+      console.log('Course program filter requested but not yet supported in database')
+    }
+    if (parsedFilters.borrowable && parsedFilters.borrowable !== 'all') {
+      console.log('Borrowable filter requested but not yet supported in database')
     }
 
     // Calculate pagination

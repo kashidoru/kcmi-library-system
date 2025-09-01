@@ -63,7 +63,7 @@ import { toast } from "@/components/ui/use-toast";
 import { QRCode } from "@/components/ui/qr-code";
 import { BatchQRPrinter } from "@/components/ui/batch-qr-printer";
 import { toTitleCase, formatAuthorName, toSentenceCase } from "@/lib/qr-utils";
-import { SkeletonTable, SkeletonBookCard } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonTable, SkeletonBookCard } from "@/components/ui/skeleton";
 import { LoadingArea } from "@/components/ui/loading-overlay";
 
 interface Book {

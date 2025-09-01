@@ -52,7 +52,11 @@ import {
   Users,
 } from "lucide-react";
 import { QRCode } from "@/components/ui/qr-code";
-import { SkeletonPage, SkeletonBookCard } from "@/components/ui/skeleton";
+import {
+  Skeleton,
+  SkeletonPage,
+  SkeletonBookCard,
+} from "@/components/ui/skeleton";
 import { LoadingArea } from "@/components/ui/loading-overlay";
 
 interface BookCopy {

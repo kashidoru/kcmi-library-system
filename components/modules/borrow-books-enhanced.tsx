@@ -35,6 +35,7 @@ import {
 import { toast } from "@/components/ui/use-toast";
 import { useUsers } from "@/hooks/use-users";
 import { useBookCopies } from "@/hooks/use-book-copies";
+import { SkeletonTable } from "@/components/ui/skeleton";
 import { useBorrowTransactions } from "@/hooks/use-borrow-transactions";
 import { QRScanner } from "@/components/ui/qr-scanner";
 import {
@@ -714,12 +715,7 @@ export function BorrowBooksEnhanced() {
   if (usersLoading || copiesLoading) {
     return (
       <div className="p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600 mx-auto"></div>
-            <p className="mt-2 text-slate-600">Loading...</p>
-          </div>
-        </div>
+        <SkeletonTable />
       </div>
     );
   }

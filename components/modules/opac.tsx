@@ -665,7 +665,7 @@ export function OPAC() {
   const handleShelfLocationSelect = (location: string) => {
     setSelectedShelfLocation(location);
     setSelectedSubject(null);
-    setShowSubjectCategories(true);
+    setShowSubjectCategories(false); // Don't show subject categories, go directly to books
 
     // Apply shelf location filter
     setShelfLocationFilter(location);
@@ -673,6 +673,9 @@ export function OPAC() {
     // Clear other filters when selecting a new location
     setSelectedCategory(null);
     setCourseProgramFilter("all");
+
+    // Hide the location grid and show books directly
+    setShowLocations(false);
   };
 
   const handleSubjectSelect = (subject: string) => {

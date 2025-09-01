@@ -72,9 +72,8 @@ export async function GET(request: Request) {
     }
 
     if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
-      // TODO: This will work after database migration
-      // For now, filter by shelfLocation field as fallback
-      whereClause.shelfLocation = { contains: parsedFilters.shelfLocation, mode: 'insensitive' }
+      // Filter by exact shelfLocation match
+      whereClause.shelfLocation = parsedFilters.shelfLocation
     }
 
     // TODO: These filters will work after database migration

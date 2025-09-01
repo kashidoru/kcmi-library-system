@@ -662,20 +662,23 @@ export function OPAC() {
     setIsViewDialogOpen(true);
   };
 
-  const handleShelfLocationSelect = (location: string) => {
+    const handleShelfLocationSelect = (location: string) => {
+    console.log("Location selected:", location);
     setSelectedShelfLocation(location);
     setSelectedSubject(null);
     setShowSubjectCategories(false); // Don't show subject categories, go directly to books
 
     // Apply shelf location filter
     setShelfLocationFilter(location);
+    console.log("Shelf location filter set to:", location);
 
     // Clear other filters when selecting a new location
     setSelectedCategory(null);
     setCourseProgramFilter("all");
-
+ 
     // Hide the location grid and show books directly
     setShowLocations(false);
+    console.log("Location grid hidden, should show books now");
   };
 
   const handleSubjectSelect = (subject: string) => {
@@ -807,9 +810,17 @@ export function OPAC() {
             <Button
               variant={showLocations ? "default" : "outline"}
               onClick={() => {
+                console.log("Browse by Location clicked");
                 setShowLocations(true);
                 setShowCategories(false);
-                clearAllSelections();
+                // Clear selections but don't reset showLocations
+                setSelectedCategory(null);
+                setSelectedShelfLocation(null);
+                setSelectedSubject(null);
+                setShowSubjectCategories(false);
+                setShelfLocationFilter("all");
+                setCourseProgramFilter("all");
+                console.log("showLocations should be true now");
               }}
               className="flex items-center gap-2"
             >

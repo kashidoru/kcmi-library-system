@@ -20,9 +20,9 @@ model book {
   ddcClassification  String
   callNumber         String
   shelfLocation      String
-  // shelfLocationPrefix String                 @default("Fi") // Fi, Fi/HS, Fi/E, Fi/K, Fi/senH
-  // courseProgram      String?                 // BEED, BSED, etc.
-  // isBorrowable       Boolean                 @default(true) // false for reference/periodicals
+  shelfLocationPrefix String                 @default("Fi") // Fi, Fi/HS, Fi/E, Fi/K, Fi/senH
+  courseProgram      String?                 // BEED, BSED, etc.
+  isBorrowable       Boolean                 @default(true) // false for reference/periodicals
   pages              Int
   condition          book_condition
   availabilityStatus book_availabilityStatus

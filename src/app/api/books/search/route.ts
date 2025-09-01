@@ -72,12 +72,12 @@ export async function GET(request: Request) {
     }
 
     if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
-      // Filter by shelfLocation field (which contains the full location string)
+      // TODO: This will work after database migration
+      // For now, filter by shelfLocation field as fallback
       whereClause.shelfLocation = { contains: parsedFilters.shelfLocation, mode: 'insensitive' }
     }
 
-    // Note: courseProgram and borrowable filters are not yet in the database schema
-    // They will be added when the database migration is run
+    // TODO: These filters will work after database migration
     if (parsedFilters.courseProgram && parsedFilters.courseProgram !== 'all') {
       console.log('Course program filter requested but not yet supported in database')
     }
@@ -142,11 +142,11 @@ export async function GET(request: Request) {
       category: book.category,
       ddcClassification: book.ddcClassification,
       callNumber: book.callNumber,
-      shelfLocation: book.shelfLocation,
-      // Not yet in DB: provide safe defaults so frontend doesn't crash
-      shelfLocationPrefix: 'Fi',
-      courseProgram: null,
-      isBorrowable: true,
+              shelfLocation: book.shelfLocation,
+        // TODO: These fields will be available after database migration
+        shelfLocationPrefix: 'Fi', // Default until migration
+        courseProgram: null, // Default until migration
+        isBorrowable: true, // Default until migration
       pages: book.pages,
       condition: book.condition,
       availabilityStatus: book.availabilityStatus,

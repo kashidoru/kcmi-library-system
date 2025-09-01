@@ -174,30 +174,26 @@ const CATEGORIES = [
 ];
 
 const SHELF_LOCATIONS = [
+  { id: "Fi", name: "College (Fi)", description: "Main college collection" },
   {
-    id: "CS-0012",
-    name: "Computer Science Section",
-    description: "CS-0012 shelf location",
+    id: "Fi/senH",
+    name: "Senior High School (Fi/senH)",
+    description: "Senior high school collection",
   },
   {
-    id: "A1-01",
-    name: "Section A1-01",
-    description: "A1-01 shelf location",
+    id: "Fi/HS",
+    name: "High School (Fi/HS)",
+    description: "High school collection",
   },
   {
-    id: "A1-02",
-    name: "Section A1-02",
-    description: "A1-02 shelf location",
+    id: "Fi/E",
+    name: "Elementary (Fi/E)",
+    description: "Elementary collection",
   },
   {
-    id: "SHELF-1",
-    name: "Main Shelf 1",
-    description: "SHELF-1 location",
-  },
-  {
-    id: "A1-03",
-    name: "Section A1-03",
-    description: "A1-03 shelf location",
+    id: "Fi/K",
+    name: "Kindergarten (Fi/K)",
+    description: "Kindergarten collection",
   },
 ];
 
@@ -406,10 +402,8 @@ export function OPAC() {
       yearFilter === "" || (book.year && book.year.includes(yearFilter));
     const matchesShelfLocation =
       shelfLocationFilter === "all" ||
-      (book.shelfLocation &&
-        book.shelfLocation
-          .toLowerCase()
-          .includes(shelfLocationFilter.toLowerCase()));
+      (book.shelfLocationPrefix &&
+        book.shelfLocationPrefix === shelfLocationFilter);
     const matchesCourseProgram =
       courseProgramFilter === "all" ||
       (book.courseProgram && book.courseProgram === courseProgramFilter);

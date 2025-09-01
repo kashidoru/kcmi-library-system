@@ -31,7 +31,25 @@ export async function GET(
     // Get book with all copy details
     const book = await prisma.book.findUnique({
       where: { id: bookId },
-      include: {
+      select: {
+        id: true,
+        title: true,
+        author: true,
+        category: true,
+        isbn: true,
+        year: true,
+        publisher: true,
+        edition: true,
+        ddcClassification: true,
+        callNumber: true,
+        shelfLocation: true,
+        // Enhanced fields for mobile app
+        shelfLocationPrefix: true,
+        courseProgram: true,
+        isBorrowable: true,
+        pages: true,
+        totalCopies: true,
+        availableCopies: true,
         bookcopy: {
           where: {
             status: { not: 'LOST' } // Exclude lost copies
@@ -79,15 +97,21 @@ export async function GET(
         title: book.title,
         author: book.author,
         category: book.category,
+        subject: book.category, // Mobile app expects 'subject' field
         isbn: book.isbn,
         year: book.year,
         publisher: book.publisher,
         edition: book.edition,
         ddcClassification: book.ddcClassification,
+        ddc: book.ddcClassification, // Mobile app expects 'ddc' field
         callNumber: book.callNumber,
         shelfLocation: book.shelfLocation,
+        // Enhanced fields for mobile app
+        shelfLocationPrefix: book.shelfLocationPrefix || 'Fi',
+        courseProgram: book.courseProgram || null,
+        isBorrowable: book.isBorrowable !== false,
         pages: book.pages,
-        description: book.description || '',
+        description: '', // Description field not available in current schema
         totalCopies: book.totalCopies,
         availableCopies: book.availableCopies,
         coverImage: '', // coverImage field not available in current schema

@@ -21,6 +21,9 @@ import { DashboardStats } from "@/components/modules/dashboard-stats";
 import { BookConditionHistory } from "@/components/modules/book-condition-history";
 import { LibrarianProfile } from "@/components/modules/librarian-profile";
 import { ProtectedRoute } from "@/components/auth/protected-route";
+import { SkeletonDashboard } from "@/components/ui/skeleton";
+import { LoadingArea } from "@/components/ui/loading-overlay";
+import { PerformanceOptimizer } from "@/components/ui/performance-optimizer";
 
 function DashboardContent() {
   const [activeModule, setActiveModule] = useState("dashboard");
@@ -116,18 +119,20 @@ function DashboardContent() {
 
   return (
     <ProtectedRoute>
-      <div className="flex h-screen bg-gray-50">
-        <Sidebar
-          activeModule={activeModule}
-          activeSubmodule={activeSubmodule}
-          setActiveModule={setActiveModule}
-          setActiveSubmodule={setActiveSubmodule}
-        />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header onNavigate={handleNavigate} />
-          <main className="flex-1 overflow-auto">{renderContent()}</main>
+      <PerformanceOptimizer targetLoadTime={3000}>
+        <div className="flex h-screen bg-gray-50">
+          <Sidebar
+            activeModule={activeModule}
+            activeSubmodule={activeSubmodule}
+            setActiveModule={setActiveModule}
+            setActiveSubmodule={setActiveSubmodule}
+          />
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <Header onNavigate={handleNavigate} />
+            <main className="flex-1 overflow-auto">{renderContent()}</main>
+          </div>
         </div>
-      </div>
+      </PerformanceOptimizer>
     </ProtectedRoute>
   );
 }

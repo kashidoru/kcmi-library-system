@@ -63,6 +63,8 @@ import { toast } from "@/components/ui/use-toast";
 import { QRCode } from "@/components/ui/qr-code";
 import { BatchQRPrinter } from "@/components/ui/batch-qr-printer";
 import { toTitleCase, formatAuthorName, toSentenceCase } from "@/lib/qr-utils";
+import { SkeletonTable, SkeletonBookCard } from "@/components/ui/skeleton";
+import { LoadingArea } from "@/components/ui/loading-overlay";
 
 interface Book {
   id: string;
@@ -1884,11 +1886,17 @@ export function BookInventoryEnhanced() {
   if (loading) {
     return (
       <div className="p-6">
-        <div className="flex justify-center items-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-            <p className="mt-2 text-gray-600">Loading books...</p>
+        <div className="space-y-6">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-64" />
           </div>
+          <div className="flex space-x-4">
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-10 w-24" />
+            <Skeleton className="h-10 w-28" />
+          </div>
+          <SkeletonTable />
         </div>
       </div>
     );

@@ -4,6 +4,8 @@ import { AuthProvider } from "@/components/auth/auth-context";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { NotificationProvider } from "@/components/notifications/notification-context";
+import { LoadingProvider } from "@/components/providers/loading-provider";
+import { LoadingOverlay } from "@/components/ui/loading-overlay";
 
 export const metadata: Metadata = {
   title: "School Library Management System",
@@ -20,11 +22,12 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning={true}>
       <body className="antialiased" suppressHydrationWarning={true}>
         <ThemeProvider>
-          <AuthProvider>
-            <NotificationProvider>
-              {children}
-            </NotificationProvider>
-          </AuthProvider>
+          <LoadingProvider>
+            <AuthProvider>
+              <NotificationProvider>{children}</NotificationProvider>
+            </AuthProvider>
+            <LoadingOverlay />
+          </LoadingProvider>
           <Toaster />
         </ThemeProvider>
       </body>

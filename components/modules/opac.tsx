@@ -52,6 +52,8 @@ import {
   Users,
 } from "lucide-react";
 import { QRCode } from "@/components/ui/qr-code";
+import { SkeletonPage, SkeletonBookCard } from "@/components/ui/skeleton";
+import { LoadingArea } from "@/components/ui/loading-overlay";
 
 interface BookCopy {
   id: string;
@@ -709,16 +711,7 @@ export function OPAC() {
   };
 
   if (loading) {
-    return (
-      <div className="p-6">
-        <div className="flex justify-center items-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-            <p className="mt-2 text-gray-600">Loading library catalog...</p>
-          </div>
-        </div>
-      </div>
-    );
+    return <SkeletonPage />;
   }
 
   if (error) {

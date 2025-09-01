@@ -72,16 +72,15 @@ export async function GET(request: Request) {
     }
 
     if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
-      // Filter by exact shelfLocation match
-      whereClause.shelfLocation = parsedFilters.shelfLocation
+      // Filter by shelfLocationPrefix field (Fi, Fi/HS, Fi/E, Fi/K, Fi/senH)
+      whereClause.shelfLocationPrefix = parsedFilters.shelfLocation
     }
 
-    // TODO: These filters will work after database migration
     if (parsedFilters.courseProgram && parsedFilters.courseProgram !== 'all') {
-      console.log('Course program filter requested but not yet supported in database')
+      whereClause.courseProgram = parsedFilters.courseProgram
     }
     if (parsedFilters.borrowable && parsedFilters.borrowable !== 'all') {
-      console.log('Borrowable filter requested but not yet supported in database')
+      whereClause.isBorrowable = parsedFilters.borrowable === 'true'
     }
 
     // Calculate pagination
@@ -110,6 +109,9 @@ export async function GET(request: Request) {
         ddcClassification: true,
         callNumber: true,
         shelfLocation: true,
+        shelfLocationPrefix: true,
+        courseProgram: true,
+        isBorrowable: true,
         year: true,
         publisher: true,
         edition: true,
@@ -142,10 +144,9 @@ export async function GET(request: Request) {
       ddcClassification: book.ddcClassification,
       callNumber: book.callNumber,
               shelfLocation: book.shelfLocation,
-        // TODO: These fields will be available after database migration
-        shelfLocationPrefix: 'Fi', // Default until migration
-        courseProgram: null, // Default until migration
-        isBorrowable: true, // Default until migration
+        shelfLocationPrefix: book.shelfLocationPrefix || 'Fi',
+        courseProgram: book.courseProgram || null,
+        isBorrowable: book.isBorrowable !== false,
       pages: book.pages,
       condition: book.condition,
       availabilityStatus: book.availabilityStatus,

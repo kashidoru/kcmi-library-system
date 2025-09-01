@@ -174,26 +174,30 @@ const CATEGORIES = [
 ];
 
 const SHELF_LOCATIONS = [
-  { id: "Fi", name: "College (Fi)", description: "Main college collection" },
   {
-    id: "Fi/senH",
-    name: "Senior High School (Fi/senH)",
-    description: "Senior high school collection",
+    id: "CS-0012",
+    name: "Computer Science Section",
+    description: "CS-0012 shelf location",
   },
   {
-    id: "Fi/HS",
-    name: "High School (Fi/HS)",
-    description: "High school collection",
+    id: "A1-01",
+    name: "Section A1-01",
+    description: "A1-01 shelf location",
   },
   {
-    id: "Fi/E",
-    name: "Elementary (Fi/E)",
-    description: "Elementary collection",
+    id: "A1-02",
+    name: "Section A1-02",
+    description: "A1-02 shelf location",
   },
   {
-    id: "Fi/K",
-    name: "Kindergarten (Fi/K)",
-    description: "Kindergarten collection",
+    id: "SHELF-1",
+    name: "Main Shelf 1",
+    description: "SHELF-1 location",
+  },
+  {
+    id: "A1-03",
+    name: "Section A1-03",
+    description: "A1-03 shelf location",
   },
 ];
 
@@ -377,18 +381,6 @@ export function OPAC() {
 
   const filteredBooks = (Array.isArray(books) ? books : []).filter((book) => {
     if (!book || typeof book !== "object") return false;
-
-    // Debug logging for shelf location filtering
-    if (shelfLocationFilter !== "all") {
-      console.log(
-        "Filtering book:",
-        book.title,
-        "shelfLocation:",
-        book.shelfLocation,
-        "filter:",
-        shelfLocationFilter
-      );
-    }
 
     const matchesSearch =
       searchTerm === "" ||
@@ -677,14 +669,12 @@ export function OPAC() {
   };
 
   const handleShelfLocationSelect = (location: string) => {
-    console.log("Location selected:", location);
     setSelectedShelfLocation(location);
     setSelectedSubject(null);
     setShowSubjectCategories(false); // Don't show subject categories, go directly to books
 
     // Apply shelf location filter
     setShelfLocationFilter(location);
-    console.log("Shelf location filter set to:", location);
 
     // Clear other filters when selecting a new location
     setSelectedCategory(null);
@@ -692,7 +682,6 @@ export function OPAC() {
 
     // Hide the location grid and show books directly
     setShowLocations(false);
-    console.log("Location grid hidden, should show books now");
   };
 
   const handleSubjectSelect = (subject: string) => {
@@ -750,16 +739,6 @@ export function OPAC() {
       </div>
     );
   }
-
-  // Debug logging
-  console.log(
-    "OPAC Render - showCategories:",
-    showCategories,
-    "showLocations:",
-    showLocations,
-    "selectedShelfLocation:",
-    selectedShelfLocation
-  );
 
   return (
     <div className="p-6">
@@ -834,7 +813,6 @@ export function OPAC() {
             <Button
               variant={showLocations ? "default" : "outline"}
               onClick={() => {
-                console.log("Browse by Location clicked");
                 setShowLocations(true);
                 setShowCategories(false);
                 // Clear selections but don't reset showLocations
@@ -844,7 +822,6 @@ export function OPAC() {
                 setShowSubjectCategories(false);
                 setShelfLocationFilter("all");
                 setCourseProgramFilter("all");
-                console.log("showLocations should be true now");
               }}
               className="flex items-center gap-2"
             >

@@ -72,6 +72,7 @@ export async function GET(request: Request) {
     }
 
     if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {
+      // Filter by shelfLocation field (which contains the full location string)
       whereClause.shelfLocation = { contains: parsedFilters.shelfLocation, mode: 'insensitive' }
     }
 

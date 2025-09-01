@@ -380,7 +380,14 @@ export function OPAC() {
 
     // Debug logging for shelf location filtering
     if (shelfLocationFilter !== "all") {
-      console.log("Filtering book:", book.title, "shelfLocationPrefix:", book.shelfLocationPrefix, "shelfLocation:", book.shelfLocation, "filter:", shelfLocationFilter);
+      console.log(
+        "Filtering book:",
+        book.title,
+        "shelfLocation:",
+        book.shelfLocation,
+        "filter:",
+        shelfLocationFilter
+      );
     }
 
     const matchesSearch =
@@ -407,10 +414,10 @@ export function OPAC() {
       yearFilter === "" || (book.year && book.year.includes(yearFilter));
     const matchesShelfLocation =
       shelfLocationFilter === "all" ||
-      (book.shelfLocationPrefix &&
-        book.shelfLocationPrefix === shelfLocationFilter) ||
       (book.shelfLocation &&
-        book.shelfLocation.toLowerCase().includes(shelfLocationFilter.toLowerCase()));
+        book.shelfLocation
+          .toLowerCase()
+          .includes(shelfLocationFilter.toLowerCase()));
     const matchesCourseProgram =
       courseProgramFilter === "all" ||
       (book.courseProgram && book.courseProgram === courseProgramFilter);
@@ -745,7 +752,14 @@ export function OPAC() {
   }
 
   // Debug logging
-  console.log("OPAC Render - showCategories:", showCategories, "showLocations:", showLocations, "selectedShelfLocation:", selectedShelfLocation);
+  console.log(
+    "OPAC Render - showCategories:",
+    showCategories,
+    "showLocations:",
+    showLocations,
+    "selectedShelfLocation:",
+    selectedShelfLocation
+  );
 
   return (
     <div className="p-6">
@@ -850,7 +864,10 @@ export function OPAC() {
                       ? "border-blue-500 bg-blue-50 shadow-md"
                       : "border-slate-200 hover:border-slate-300"
                   }`}
-                  onClick={() => setSelectedCategory(category.id)}
+                  onClick={() => {
+                    setSelectedCategory(category.id);
+                    setShowCategories(false); // Hide category grid and show books directly
+                  }}
                 >
                   <CardContent className="p-4 text-center">
                     <div className="w-12 h-12 bg-slate-700 rounded-full flex items-center justify-center text-white text-xl mx-auto mb-3">

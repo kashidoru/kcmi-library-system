@@ -296,7 +296,6 @@ export function OPAC() {
       const params = new URLSearchParams({
         q: searchTerm,
         filters: JSON.stringify({
-          title: authorFilter, // Assuming titleFilter is for authorFilter
           author: authorFilter,
           category: selectedCategory || "all",
           publisher: publisherFilter,
@@ -1144,90 +1143,7 @@ export function OPAC() {
         </div>
       )}
 
-      {/* Enhanced Shelf Location Selection */}
-      <div className="bg-white p-6 rounded-lg border shadow-sm mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-blue-600" />
-            <h3 className="font-semibold text-gray-900">
-              Browse by Library Section
-            </h3>
-          </div>
-          {(selectedShelfLocation || selectedSubject) && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={clearLocationSelection}
-              className="text-sm"
-            >
-              Clear Selection
-            </Button>
-          )}
-        </div>
-
-        {/* Shelf Location Boxes */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-          {SHELF_LOCATIONS.map((location) => (
-            <button
-              key={location.id}
-              onClick={() => handleShelfLocationSelect(location.id)}
-              className={`
-                p-4 rounded-lg border-2 transition-all duration-200 text-center
-                ${
-                  selectedShelfLocation === location.id
-                    ? "border-blue-500 bg-blue-50 shadow-md"
-                    : "border-gray-200 bg-gray-50 hover:border-gray-300 hover:bg-gray-100"
-                }
-              `}
-            >
-              <div className="font-semibold text-gray-900 mb-1">
-                {location.name}
-              </div>
-              <div className="text-xs text-gray-600">
-                {location.description}
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* Subject Categories (shown after shelf location selection) */}
-        {showSubjectCategories && selectedShelfLocation && (
-          <div className="border-t pt-6">
-            <div className="flex items-center gap-2 mb-4">
-              <BookOpen className="w-4 h-4 text-green-600" />
-              <h4 className="font-medium text-gray-900">
-                Select Subject Category for{" "}
-                {
-                  SHELF_LOCATIONS.find(
-                    (loc) => loc.id === selectedShelfLocation
-                  )?.name
-                }
-              </h4>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              {SUBJECTS_BY_LEVEL[
-                selectedShelfLocation as keyof typeof SUBJECTS_BY_LEVEL
-              ]?.map((subject) => (
-                <button
-                  key={subject}
-                  onClick={() => handleSubjectSelect(subject)}
-                  className={`
-                    p-3 rounded-lg border transition-all duration-200 text-center text-sm
-                    ${
-                      selectedSubject === subject
-                        ? "border-green-500 bg-green-50 text-green-800 shadow-md"
-                        : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"
-                    }
-                  `}
-                >
-                  {subject}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      {/** Duplicate "Browse by Library Section" removed to avoid double rendering **/}
 
       {/* Category Navigation Grid - Only show when no category is selected and showCategories is true */}
       {!selectedCategory && showCategories && (

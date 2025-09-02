@@ -479,24 +479,18 @@ export function BookReservations() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Book Reservations & Renewals
-          </h1>
-          <p className="text-muted-foreground">
-            Manage book reservations and renewal requests
-          </p>
-        </div>
+    <div className="p-6">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">
+          Book Reservations & Renewals
+        </h1>
+        <p className="text-gray-600">
+          Manage book reservations and renewal requests
+        </p>
       </div>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={setActiveTab}
-        className="space-y-4"
-      >
-        <TabsList className="grid w-full grid-cols-2">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2 mb-6">
           <TabsTrigger value="reservations" className="flex items-center gap-2">
             <BookOpen className="h-4 w-4" />
             Reservations
@@ -507,8 +501,8 @@ export function BookReservations() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="reservations" className="space-y-4">
-          <Card>
+        <TabsContent value="reservations" className="mt-0">
+          <Card className="mb-6">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <BookOpen className="h-5 w-5" />
@@ -516,7 +510,7 @@ export function BookReservations() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="flex gap-4 mb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div className="flex-1">
                   <div className="relative">
                     <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -543,7 +537,15 @@ export function BookReservations() {
                 </Select>
               </div>
 
-              <div className="rounded-md border">
+              <div className="bg-white rounded-lg shadow">
+                <div className="p-4 border-b border-gray-200">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-semibold">Book Reservations</h3>
+                    <p className="text-sm text-gray-600">
+                      {reservations.length} reservations found
+                    </p>
+                  </div>
+                </div>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -642,8 +644,8 @@ export function BookReservations() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="renewals" className="space-y-4">
-          <Card>
+        <TabsContent value="renewals" className="mt-0">
+          <Card className="mb-6">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <RefreshCw className="h-5 w-5" />
@@ -665,7 +667,15 @@ export function BookReservations() {
                 </div>
               </div>
 
-              <div className="rounded-md border">
+              <div className="bg-white rounded-lg shadow">
+                <div className="p-4 border-b border-gray-200">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-semibold">Renewal Requests</h3>
+                    <p className="text-sm text-gray-600">
+                      {filteredRenewalRequests.length} renewal requests found
+                    </p>
+                  </div>
+                </div>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -873,7 +883,7 @@ export function BookReservations() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="rounded-md border">
+            <div className="bg-white rounded-lg shadow">
               <Table>
                 <TableHeader>
                   <TableRow>

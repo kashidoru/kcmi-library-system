@@ -70,7 +70,8 @@ export function DashboardStats() {
       if (!booksResponse.ok) {
         throw new Error(`Failed to fetch books: ${booksResponse.status}`);
       }
-      const books = await booksResponse.json();
+      const booksData = await booksResponse.json();
+      const books = booksData?.data?.books || booksData || [];
 
       // Fetch book copies
       const copiesResponse = await fetch("/api/book-copies");
@@ -79,7 +80,8 @@ export function DashboardStats() {
           `Failed to fetch book copies: ${copiesResponse.status}`
         );
       }
-      const copies = await copiesResponse.json();
+      const copiesData = await copiesResponse.json();
+      const copies = copiesData?.data?.copies || copiesData || [];
 
       // Ensure copies is an array
       if (!Array.isArray(copies)) {
@@ -117,6 +119,19 @@ export function DashboardStats() {
         return new Date(c.dueDate) < new Date();
       }).length;
 
+      // Debug logging
+      console.log("Dashboard Stats Debug:", {
+        booksResponse: booksData,
+        booksArray: books,
+        totalBooks,
+        copiesResponse: copiesData,
+        copiesArray: copies,
+        totalCopies,
+        availableCopies,
+        borrowedCopies,
+        overdueCopies,
+      });
+
       const totalUsers = Array.isArray(users) ? users.length : 0;
       const activeUsers = Array.isArray(users)
         ? users.filter((u: any) => u.status === "ACTIVE").length
@@ -147,6 +162,13 @@ export function DashboardStats() {
         })
         .sort((a, b) => b.borrowCount - a.borrowCount)
         .slice(0, 10);
+
+      // Debug logging for most borrowed books
+      console.log("Most Borrowed Books Debug:", {
+        bookBorrowCounts,
+        booksArray: books,
+        mostBorrowedBooks,
+      });
 
       // Generate weekly trends data (mock data for now)
       const weeklyTrends = generateWeeklyTrends(borrowTransactions);

@@ -41,59 +41,77 @@ export function QRScanner({
 
     console.log("Starting QR scanner..."); // Debug log
 
-    const config = {
-      fps: 10,
-      qrbox: { width: 250, height: 250 },
-      aspectRatio: 1.0,
-      showTorchButtonIfSupported: true,
-      showZoomSliderIfSupported: true,
-      defaultZoomValueIfSupported: 2,
-    };
+    try {
+      const config = {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+        aspectRatio: 1.0,
+        showTorchButtonIfSupported: true,
+        showZoomSliderIfSupported: true,
+        defaultZoomValueIfSupported: 2,
+        // Add experimental features to fix MultiFormat Readers issue
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: true,
+        },
+      };
 
-    const scanner = new Html5QrcodeScanner(elementId, config, false);
+      const scanner = new Html5QrcodeScanner(elementId, config, false);
 
-    scanner.render(
-      (decodedText: string) => {
-        console.log("QR Scanner received:", decodedText); // Debug log
-        // Successfully scanned QR code
-        const libraryData = parseLibraryQRData(decodedText);
-        console.log("Parsed library data:", libraryData); // Debug log
+      scanner.render(
+        (decodedText: string) => {
+          console.log("QR Scanner received:", decodedText); // Debug log
+          // Successfully scanned QR code
+          const libraryData = parseLibraryQRData(decodedText);
+          console.log("Parsed library data:", libraryData); // Debug log
 
-        if (libraryData) {
-          // Valid library QR code (book or book copy)
-          onScan(libraryData);
-          setError(null);
-          // Don't stop scanner automatically - let user control it
-        } else {
-          // Invalid QR code format
-          const errorMsg =
-            "Invalid QR code. Please scan a library book or book copy QR code.";
-          setError(errorMsg);
-          onError?.(errorMsg);
-        }
-      },
-      (errorMessage: string) => {
-        // Handle scan errors (but don't show for every frame)
-        if (!errorMessage.includes("NotFoundException")) {
-          console.error("QR scan error:", errorMessage);
+          if (libraryData) {
+            // Valid library QR code (book or book copy)
+            onScan(libraryData);
+            setError(null);
+            // Don't stop scanner automatically - let user control it
+          } else {
+            // Invalid QR code format
+            const errorMsg =
+              "Invalid QR code. Please scan a library book or book copy QR code.";
+            setError(errorMsg);
+            onError?.(errorMsg);
+          }
+        },
+        (errorMessage: string) => {
+          // Handle scan errors (but don't show for every frame)
+          if (!errorMessage.includes("NotFoundException")) {
+            console.error("QR scan error:", errorMessage);
 
-          // Check for camera permission errors
-          if (
-            errorMessage.includes("NotAllowedError") ||
-            errorMessage.includes("PermissionDeniedError")
-          ) {
-            setError(
-              "Camera permission denied. Please allow camera access and try again."
-            );
-            onError?.(
-              "Camera permission denied. Please allow camera access and try again."
-            );
+            // Check for camera permission errors
+            if (
+              errorMessage.includes("NotAllowedError") ||
+              errorMessage.includes("PermissionDeniedError")
+            ) {
+              setError(
+                "Camera permission denied. Please allow camera access and try again."
+              );
+              onError?.(
+                "Camera permission denied. Please allow camera access and try again."
+              );
+            }
           }
         }
-      }
-    );
+      );
 
-    scannerRef.current = scanner;
+      scannerRef.current = scanner;
+    } catch (error) {
+      console.error("Error starting QR scanner:", error);
+      setError(
+        `Failed to start scanner: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`
+      );
+      onError?.(
+        `Failed to start scanner: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`
+      );
+    }
   };
 
   const stopScanner = () => {

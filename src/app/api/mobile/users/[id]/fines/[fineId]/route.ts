@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyAuth } from '../../../../../auth';
+import { verifyAuth } from '../auth';
 
 export async function GET(
   request: NextRequest,
@@ -66,12 +66,12 @@ export async function GET(
       status: fine.status,
       dateIssued: fine.dateIssued,
       notes: fine.notes,
-      book: fine.borrowtransaction.book,
+      book: fine.borrowtransaction?.book,
       borrowTransaction: {
-        borrowDate: fine.borrowtransaction.borrowDate,
-        dueDate: fine.borrowtransaction.dueDate
+        borrowDate: fine.borrowtransaction?.borrowDate,
+        dueDate: fine.borrowtransaction?.dueDate
       },
-      paymentHistory: fine.transactionLogs
+      paymentHistory: (fine.transactionLogs || [])
         .filter(log => log.action === 'PAYMENT')
         .map(log => ({
           id: log.id,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyAuth } from '../../../auth';
+import { verifyAuth } from '../auth';
 
 export async function GET(
   request: NextRequest,
@@ -49,8 +49,8 @@ export async function GET(
       paymentMethod: payment.notes?.replace(/^.*?payment:?\s*/i, '') || 'Unknown',
       datePaid: payment.timestamp,
       librarianId: payment.librarianId,
-      bookTitle: payment.fine.borrowtransaction.book.title,
-      fineType: payment.fine.fineType
+      bookTitle: payment.fine?.borrowtransaction?.book?.title || 'Unknown Book',
+      fineType: payment.fine?.fineType || 'Unknown'
     }));
 
     // Calculate summary

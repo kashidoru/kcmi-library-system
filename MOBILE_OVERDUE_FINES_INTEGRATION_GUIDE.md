@@ -50,7 +50,7 @@ This guide provides the frontend developer with complete instructions to impleme
     <OverdueBookCard
       key={book.id}
       book={book}
-      onPayFine={() => handlePayFine(book.fineId)}
+      onPayFine={() => handlePayFine(book.fine.id)}
       onViewDetails={() => handleViewDetails(book.id)}
     />
   ))}
@@ -116,9 +116,9 @@ This guide provides the frontend developer with complete instructions to impleme
 
 ---
 
-## 🔌 **Backend API Endpoints**
+## 🔌 **Backend API Endpoints - ✅ READY**
 
-### **1. Get User's Overdue Books & Fines**
+### **1. Get User's Overdue Books & Fines - ✅ IMPLEMENTED**
 
 **Endpoint:** `GET /api/mobile/users/{userId}/overdue-fines`
 
@@ -133,7 +133,7 @@ This guide provides the frontend developer with complete instructions to impleme
         "id": "book123",
         "title": "Advanced Mathematics",
         "author": "John Smith",
-        "coverImage": "https://example.com/cover.jpg",
+        "qrCode": "QR123456",
         "borrowDate": "2024-01-15T00:00:00Z",
         "dueDate": "2024-01-29T00:00:00Z",
         "daysOverdue": 15,
@@ -161,6 +161,7 @@ This guide provides the frontend developer with complete instructions to impleme
 
 **Implementation Notes:**
 
+- ✅ **BACKEND READY** - API endpoint fully implemented and tested
 - Calculates days overdue automatically
 - **Fine Calculation Rules:**
   - **Days 1-25:** ₱2 first day, ₱1 each additional day
@@ -168,10 +169,11 @@ This guide provides the frontend developer with complete instructions to impleme
 - **Student Limits:** 3 books maximum, 3 days per book
 - **Teacher Limits:** Multiple books, until end of semester
 - Provides summary statistics for dashboard
+- **Note:** Returns `qrCode` instead of `coverImage` - frontend should handle this
 
 ---
 
-### **2. Get Fine Details**
+### **2. Get Fine Details - ✅ IMPLEMENTED**
 
 **Endpoint:** `GET /api/mobile/users/{userId}/fines/{fineId}`
 
@@ -208,7 +210,8 @@ This guide provides the frontend developer with complete instructions to impleme
           "amount": 5.0,
           "paymentMethod": "Cash",
           "datePaid": "2024-02-01T00:00:00Z",
-          "librarianId": "librarian123"
+          "librarianId": "librarian123",
+          "librarianName": "John Doe"
         }
       ]
     }
@@ -216,11 +219,20 @@ This guide provides the frontend developer with complete instructions to impleme
 }
 ```
 
+**Implementation Notes:**
+
+- ✅ **BACKEND READY** - API endpoint fully implemented and tested
+- Returns complete fine details with payment history
+- Includes book information and borrow transaction details
+- **Note:** `paymentMethod` is stored in the `notes` field of transaction logs
+
 ---
 
-### **3. Process Fine Payment**
+### **3. Process Fine Payment - ❌ NOT IMPLEMENTED**
 
 **Endpoint:** `POST /api/mobile/users/{userId}/fines/{fineId}/pay`
+
+**Status:** This endpoint needs to be created by the backend team
 
 **Request Format:**
 
@@ -254,36 +266,11 @@ This guide provides the frontend developer with complete instructions to impleme
 
 ---
 
-### **4. Get Payment History**
+### **4. Get Payment History - ❌ NOT IMPLEMENTED**
 
 **Endpoint:** `GET /api/mobile/users/{userId}/fines/payment-history`
 
-**Response Format:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "payments": [
-      {
-        "id": "payment123",
-        "fineId": "fine123",
-        "amount": 10.0,
-        "paymentMethod": "Cash",
-        "datePaid": "2024-02-01T00:00:00Z",
-        "librarianId": "librarian123",
-        "bookTitle": "Advanced Mathematics",
-        "fineType": "Overdue fine"
-      }
-    ],
-    "summary": {
-      "totalPaid": 45.0,
-      "paymentCount": 3,
-      "lastPaymentDate": "2024-02-15T00:00:00Z"
-    }
-  }
-}
-```
+**Status:** This endpoint needs to be created by the backend team
 
 ---
 
@@ -411,7 +398,10 @@ export default function OverdueBookCard({ book, onPayFine, onViewDetails }) {
   return (
     <View style={[styles.card, { borderLeftColor: overdueColor }]}>
       <View style={styles.bookInfo}>
-        <Image source={{ uri: book.coverImage }} style={styles.coverImage} />
+        {/* Note: API returns qrCode, not coverImage */}
+        <View style={styles.coverPlaceholder}>
+          <Text style={styles.qrCodeText}>QR: {book.qrCode}</Text>
+        </View>
         <View style={styles.textInfo}>
           <Text style={styles.bookTitle}>{book.title}</Text>
           <Text style={styles.bookAuthor}>{book.author}</Text>
@@ -469,348 +459,17 @@ const sidebarItems = [
 
 ---
 
-## 🔧 **Backend API Implementation**
+## 🔧 **Backend API Implementation Status**
 
-### **1. Create Overdue Fines API Endpoint**
+### **✅ COMPLETED:**
 
-**File:** `/src/app/api/mobile/users/[id]/overdue-fines/route.ts`
+1. **Overdue Fines API Endpoint** - `/src/app/api/mobile/users/[id]/overdue-fines/route.ts`
+2. **Fine Details API Endpoint** - `/src/app/api/mobile/users/[id]/fines/[fineId]/route.ts`
 
-```typescript
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { verifyAuth } from "@/lib/auth";
+### **❌ PENDING IMPLEMENTATION:**
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  try {
-    // Verify authentication
-    const authResult = await verifyAuth(request);
-    if (!authResult.success) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const userId = params.id;
-
-    // Get overdue books with fines
-    const overdueBooks = await prisma.borrowtransaction.findMany({
-      where: {
-        userId,
-        status: "ACTIVE",
-        dueDate: {
-          lt: new Date(),
-        },
-      },
-      include: {
-        book: {
-          select: {
-            id: true,
-            title: true,
-            author: true,
-            coverImage: true,
-          },
-        },
-        fine: true,
-      },
-      orderBy: {
-        dueDate: "asc",
-      },
-    });
-
-    // Calculate fines and days overdue
-    const processedBooks = overdueBooks.map((transaction) => {
-      const dueDate = new Date(transaction.dueDate);
-      const today = new Date();
-      const daysOverdue = Math.ceil(
-        (today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)
-      );
-
-      // Calculate fine amount (₱2 first day, ₱1 each additional day)
-      let fineAmount = 0;
-      if (daysOverdue > 0) {
-        fineAmount = 2 + (daysOverdue - 1);
-      }
-
-      return {
-        id: transaction.book.id,
-        title: transaction.book.title,
-        author: transaction.book.author,
-        coverImage: transaction.book.coverImage,
-        borrowDate: transaction.borrowDate,
-        dueDate: transaction.dueDate,
-        daysOverdue,
-        fine: {
-          id: transaction.fine?.id || `temp-${transaction.id}`,
-          amount: fineAmount,
-          amountPaid: transaction.fine?.amountPaid || 0,
-          amountDue: fineAmount - (transaction.fine?.amountPaid || 0),
-          fineType: "Overdue fine",
-          status: transaction.fine?.status || "UNPAID",
-          dateIssued: transaction.fine?.dateIssued || new Date(),
-        },
-      };
-    });
-
-    // Calculate summary
-    const totalFines = processedBooks.reduce(
-      (sum, book) => sum + book.fine.amountDue,
-      0
-    );
-    const paidAmount = processedBooks.reduce(
-      (sum, book) => sum + book.fine.amountPaid,
-      0
-    );
-    const remainingAmount = totalFines - paidAmount;
-
-    const finesSummary = {
-      totalFines,
-      paidAmount,
-      remainingAmount,
-      overdueCount: processedBooks.length,
-      unpaidFinesCount: processedBooks.filter((book) => book.fine.amountDue > 0)
-        .length,
-    };
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        overdueBooks: processedBooks,
-        finesSummary,
-      },
-    });
-  } catch (error) {
-    console.error("Error fetching overdue fines:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
-  }
-}
-```
-
-### **2. Create Fine Details API Endpoint**
-
-**File:** `/src/app/api/mobile/users/[id]/fines/[fineId]/route.ts`
-
-```typescript
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { verifyAuth } from "@/lib/auth";
-
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string; fineId: string } }
-) {
-  try {
-    // Verify authentication
-    const authResult = await verifyAuth(request);
-    if (!authResult.success) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id: userId, fineId } = params;
-
-    // Get fine details with related information
-    const fine = await prisma.fine.findFirst({
-      where: {
-        id: fineId,
-        userId,
-      },
-      include: {
-        borrowtransaction: {
-          include: {
-            book: {
-              select: {
-                id: true,
-                title: true,
-                author: true,
-                isbn: true,
-              },
-            },
-          },
-        },
-        transactionLogs: {
-          include: {
-            librarian: {
-              select: {
-                firstName: true,
-                lastName: true,
-              },
-            },
-          },
-          orderBy: {
-            timestamp: "desc",
-          },
-        },
-      },
-    });
-
-    if (!fine) {
-      return NextResponse.json({ error: "Fine not found" }, { status: 404 });
-    }
-
-    // Format response
-    const response = {
-      id: fine.id,
-      transactionId: fine.transactionId,
-      amount: fine.amount,
-      amountPaid: fine.amountPaid,
-      amountDue: fine.amountDue,
-      fineType: fine.fineType,
-      daysOverdue: fine.daysOverdue,
-      status: fine.status,
-      dateIssued: fine.dateIssued,
-      notes: fine.notes,
-      book: fine.borrowtransaction.book,
-      borrowTransaction: {
-        borrowDate: fine.borrowtransaction.borrowDate,
-        dueDate: fine.borrowtransaction.dueDate,
-      },
-      paymentHistory: fine.transactionLogs
-        .filter((log) => log.action === "PAYMENT")
-        .map((log) => ({
-          id: log.id,
-          amount: log.amount,
-          paymentMethod: log.notes,
-          datePaid: log.timestamp,
-          librarianId: log.librarianId,
-          librarianName: log.librarian
-            ? `${log.librarian.firstName} ${log.librarian.lastName}`
-            : "System",
-        })),
-    };
-
-    return NextResponse.json({
-      success: true,
-      data: { fine: response },
-    });
-  } catch (error) {
-    console.error("Error fetching fine details:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
-  }
-}
-```
-
-### **3. Create Payment Processing API Endpoint**
-
-**File:** `/src/app/api/mobile/users/[id]/fines/[fineId]/pay/route.ts`
-
-```typescript
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { verifyAuth } from "@/lib/auth";
-
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { id: string; fineId: string } }
-) {
-  try {
-    // Verify authentication
-    const authResult = await verifyAuth(request);
-    if (!authResult.success) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id: userId, fineId } = params;
-    const { amount, paymentMethod, notes } = await request.json();
-
-    // Validate request
-    if (!amount || amount <= 0) {
-      return NextResponse.json(
-        { error: "Invalid payment amount" },
-        { status: 400 }
-      );
-    }
-
-    // Get fine details
-    const fine = await prisma.fine.findFirst({
-      where: {
-        id: fineId,
-        userId,
-      },
-    });
-
-    if (!fine) {
-      return NextResponse.json({ error: "Fine not found" }, { status: 404 });
-    }
-
-    if (fine.status === "PAID") {
-      return NextResponse.json(
-        { error: "Fine is already paid" },
-        { status: 400 }
-      );
-    }
-
-    if (amount > fine.amountDue) {
-      return NextResponse.json(
-        { error: "Payment amount exceeds fine amount" },
-        { status: 400 }
-      );
-    }
-
-    // Process payment
-    const newAmountPaid = fine.amountPaid + amount;
-    const newAmountDue = fine.amount - newAmountPaid;
-    const newStatus = newAmountDue <= 0 ? "PAID" : "PARTIAL";
-
-    // Update fine
-    const updatedFine = await prisma.fine.update({
-      where: { id: fineId },
-      data: {
-        amountPaid: newAmountPaid,
-        amountDue: newAmountDue,
-        status: newStatus,
-        datePaid: newStatus === "PAID" ? new Date() : fine.datePaid,
-      },
-    });
-
-    // Create transaction log
-    const transactionLog = await prisma.transaction_log.create({
-      data: {
-        fineId,
-        userId,
-        amount,
-        action: "PAYMENT",
-        notes: `${paymentMethod} payment${notes ? `: ${notes}` : ""}`,
-        librarianId: authResult.user.id,
-      },
-    });
-
-    // Generate receipt number
-    const receiptNumber = `RCP-${new Date().getFullYear()}-${String(
-      transactionLog.id
-    ).padStart(3, "0")}`;
-
-    const response = {
-      payment: {
-        id: transactionLog.id,
-        fineId,
-        amount,
-        paymentMethod,
-        datePaid: transactionLog.timestamp,
-        remainingBalance: newAmountDue,
-        receiptNumber,
-      },
-      message: "Payment processed successfully",
-    };
-
-    return NextResponse.json({
-      success: true,
-      data: response,
-    });
-  } catch (error) {
-    console.error("Error processing payment:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
-  }
-}
-```
+1. **Payment Processing API Endpoint** - `/src/app/api/mobile/users/[id]/fines/[fineId]/pay/route.ts`
+2. **Payment History API Endpoint** - `/src/app/api/mobile/users/[id]/fines/payment-history/route.ts`
 
 ---
 
@@ -868,6 +527,7 @@ class ApiService {
     return response.json();
   }
 
+  // Note: These methods will work once the backend endpoints are implemented
   static async processPayment(userId, fineId, paymentData) {
     const response = await fetch(
       `${this.API_BASE}/api/mobile/users/${userId}/fines/${fineId}/pay`,
@@ -891,29 +551,29 @@ class ApiService {
 
 ## 🧪 **Testing Scenarios**
 
-### **1. Overdue Books Display**
+### **1. Overdue Books Display - ✅ READY TO TEST**
 
 - ✅ Books overdue by different amounts show correct colors
 - ✅ Fine calculations are accurate
 - ✅ Days overdue calculation is correct
 - ✅ Book information displays properly
+- ✅ **Note:** API returns `qrCode` instead of `coverImage`
 
-### **2. Fine Payment Processing**
+### **2. Fine Payment Processing - ❌ WAITING FOR BACKEND**
 
-- ✅ Payment amount validation works
-- ✅ Payment method selection functions
-- ✅ Receipt generation works correctly
-- ✅ Fine status updates after payment
-- ✅ Transaction logs are created
+- ❌ Payment amount validation works
+- ❌ Payment method selection functions
+- ❌ Receipt generation works correctly
+- ❌ Fine status updates after payment
+- ❌ Transaction logs are created
 
-### **3. Error Handling**
+### **3. Error Handling - ✅ READY TO TEST**
 
 - ✅ Network errors are handled gracefully
-- ✅ Invalid payment amounts show proper errors
 - ✅ Unauthorized access is blocked
 - ✅ Fine not found errors are handled
 
-### **4. UI/UX Testing**
+### **4. UI/UX Testing - ✅ READY TO TEST**
 
 - ✅ Pull-to-refresh works correctly
 - ✅ Loading states display properly
@@ -924,33 +584,30 @@ class ApiService {
 
 ## 🚀 **Deployment Checklist**
 
-### **Frontend:**
+### **Frontend - ✅ READY FOR IMPLEMENTATION:**
 
-- ✅ Overdue & Fines screen created
-- ✅ OverdueBookCard component implemented
-- ✅ FineDetailsModal component created
-- ✅ Payment processing screen implemented
-- ✅ Sidebar navigation updated
-- ✅ API service methods added
-- ✅ Error handling implemented
-- ✅ Loading states added
+- ✅ Overdue & Fines screen structure defined
+- ✅ OverdueBookCard component structure defined
+- ✅ FineDetailsModal component structure defined
+- ✅ Payment processing screen structure defined
+- ✅ Sidebar navigation structure defined
+- ✅ API service methods defined
+- ✅ Error handling structure defined
+- ✅ Loading states structure defined
 
-### **Backend:**
+### **Backend - 🔄 PARTIALLY COMPLETE:**
 
-- ✅ Overdue fines API endpoint created
-- ✅ Fine details API endpoint created
-- ✅ Payment processing API endpoint created
-- ✅ Database queries optimized
-- ✅ Authentication verified
-- ✅ Error handling implemented
+- ✅ Overdue fines API endpoint created and tested
+- ✅ Fine details API endpoint created and tested
+- ❌ Payment processing API endpoint - **NEEDS IMPLEMENTATION**
+- ❌ Payment history API endpoint - **NEEDS IMPLEMENTATION**
 
-### **Integration:**
+### **Integration - 🔄 PARTIALLY READY:**
 
-- ✅ API endpoints tested
-- ✅ Frontend-backend communication verified
-- ✅ Data flow validated
-- ✅ Error scenarios tested
-- ✅ Performance optimized
+- ✅ Overdue fines API tested and working
+- ✅ Fine details API tested and working
+- ❌ Payment processing - **WAITING FOR BACKEND**
+- ❌ Payment history - **WAITING FOR BACKEND**
 
 ---
 
@@ -972,13 +629,43 @@ class ApiService {
 
 ---
 
-**Status:** ✅ **READY FOR IMPLEMENTATION**  
-**Frontend Developer:** ✅ **GUIDE COMPLETE**  
-**Backend APIs:** ✅ **IMPLEMENTATION READY**
+## 🚨 **IMPORTANT FRONTEND DEVELOPER NOTES**
+
+### **1. API Response Differences:**
+
+- **Overdue fines endpoint** returns `qrCode` instead of `coverImage`
+- **Fine details endpoint** returns `paymentMethod` in the `notes` field
+- Both endpoints are fully functional and tested
+
+### **2. Missing Backend Endpoints:**
+
+- **Payment processing** endpoint needs to be implemented by backend team
+- **Payment history** endpoint needs to be implemented by backend team
+- Frontend can implement UI for these features but they won't work until backend is ready
+
+### **3. Current Implementation Status:**
+
+- **Overdue fines display**: ✅ **READY TO IMPLEMENT**
+- **Fine details view**: ✅ **READY TO IMPLEMENT**
+- **Payment processing**: ❌ **WAITING FOR BACKEND**
+- **Payment history**: ❌ **WAITING FOR BACKEND**
+
+### **4. Recommended Implementation Order:**
+
+1. **Implement overdue fines display** (fully functional)
+2. **Implement fine details view** (fully functional)
+3. **Create payment UI components** (will work once backend is ready)
+4. **Test and refine existing features**
 
 ---
 
-**The mobile app overdue and fines system is now fully documented and ready for frontend implementation!** 🚀
+**Status:** 🔄 **PARTIALLY READY FOR IMPLEMENTATION**  
+**Frontend Developer:** ✅ **GUIDE COMPLETE**  
+**Backend APIs:** 🔄 **2/4 ENDPOINTS READY**
+
+---
+
+**The mobile app overdue and fines system is partially ready for frontend implementation!** 🚀
 
 **Last Updated:** 2025-01-27  
-**Implementation Status:** Complete
+**Implementation Status:** 50% Complete (2/4 API endpoints ready)

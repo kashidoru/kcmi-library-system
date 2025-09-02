@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyAuth } from '../../auth';
+import { verifyAuth } from '../../../auth';
 
 export async function GET(
   request: NextRequest,
@@ -30,7 +30,7 @@ export async function GET(
             id: true,
             title: true,
             author: true,
-            coverImage: true
+            qrCode: true
           }
         },
         fine: true
@@ -41,7 +41,7 @@ export async function GET(
     });
 
     // Calculate fines and days overdue
-    const processedBooks = overdueBooks.map(transaction => {
+    const processedBooks = overdueBooks.map((transaction) => {
       const dueDate = new Date(transaction.dueDate);
       const today = new Date();
       const daysOverdue = Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
@@ -62,10 +62,10 @@ export async function GET(
       }
 
       return {
-        id: transaction.book.id,
-        title: transaction.book.title,
-        author: transaction.book.author,
-        coverImage: transaction.book.coverImage,
+        id: transaction.book?.id || 'unknown',
+        title: transaction.book?.title || 'Unknown Title',
+        author: transaction.book?.author || 'Unknown Author',
+        qrCode: transaction.book?.qrCode || 'unknown',
         borrowDate: transaction.borrowDate,
         dueDate: transaction.dueDate,
         daysOverdue,
@@ -82,8 +82,8 @@ export async function GET(
     });
 
     // Calculate summary
-    const totalFines = processedBooks.reduce((sum, book) => sum + book.fine.amountDue, 0);
-    const paidAmount = processedBooks.reduce((sum, book) => sum + book.fine.amountPaid, 0);
+    const totalFines = processedBooks.reduce((sum: number, book) => sum + book.fine.amountDue, 0);
+    const paidAmount = processedBooks.reduce((sum: number, book) => sum + book.fine.amountPaid, 0);
     const remainingAmount = totalFines - paidAmount;
 
     const finesSummary = {
@@ -91,7 +91,7 @@ export async function GET(
       paidAmount,
       remainingAmount,
       overdueCount: processedBooks.length,
-      unpaidFinesCount: processedBooks.filter(book => book.fine.amountDue > 0).length
+      unpaidFinesCount: processedBooks.filter((book) => book.fine.amountDue > 0).length
     };
 
     return NextResponse.json({

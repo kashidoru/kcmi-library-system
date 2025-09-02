@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyAuth } from '../../../../../auth';
+import { verifyAuth } from '../../auth';
 
 export async function POST(
   request: NextRequest,

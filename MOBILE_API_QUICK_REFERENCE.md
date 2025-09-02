@@ -1,12 +1,15 @@
 # 📱 Mobile API Quick Reference
 
 ## 🔗 **Base URL**
+
 ```
 https://kcmi-library-system.vercel.app
 ```
 
 ## 🔐 **Authentication**
+
 All API requests require Bearer token authentication:
+
 ```javascript
 headers: {
   'Authorization': `Bearer ${userToken}`,
@@ -19,11 +22,13 @@ headers: {
 ## 📚 **Book Catalog APIs**
 
 ### **Get All Books**
+
 ```http
 GET /api/mobile/books
 ```
 
 **Query Parameters:**
+
 - `search` - Search term (title, author, ISBN, etc.)
 - `category` - Filter by category
 - `availability` - Filter by availability (available, unavailable, all)
@@ -34,6 +39,7 @@ GET /api/mobile/books
 - `limit` - Items per page (default: 20)
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -67,11 +73,13 @@ GET /api/mobile/books
 ```
 
 ### **Get Book Details**
+
 ```http
 GET /api/mobile/books/{bookId}
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -108,35 +116,56 @@ GET /api/mobile/books/{bookId}
 ```
 
 ### **Search Books**
+
 ```http
 GET /api/mobile/books/search?q={searchTerm}
 ```
 
 ### **Get Shelf Locations**
+
 ```http
 GET /api/mobile/books/shelf-locations
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
   "data": [
     { "id": "Fi", "name": "College", "description": "College collection" },
-    { "id": "Fi/senH", "name": "Senior High School", "description": "Senior High School collection" },
-    { "id": "Fi/HS", "name": "High School", "description": "High School collection" },
-    { "id": "Fi/E", "name": "Elementary", "description": "Elementary collection" },
-    { "id": "Fi/K", "name": "Kindergarten", "description": "Kindergarten collection" }
+    {
+      "id": "Fi/senH",
+      "name": "Senior High School",
+      "description": "Senior High School collection"
+    },
+    {
+      "id": "Fi/HS",
+      "name": "High School",
+      "description": "High School collection"
+    },
+    {
+      "id": "Fi/E",
+      "name": "Elementary",
+      "description": "Elementary collection"
+    },
+    {
+      "id": "Fi/K",
+      "name": "Kindergarten",
+      "description": "Kindergarten collection"
+    }
   ]
 }
 ```
 
 ### **Get Course Programs**
+
 ```http
 GET /api/mobile/books/course-programs
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -152,11 +181,13 @@ GET /api/mobile/books/course-programs
 ## 📋 **Reservation APIs**
 
 ### **Create Reservation**
+
 ```http
 POST /api/mobile/users/{userId}/books/{bookId}/reserve
 ```
 
 **Request Body:**
+
 ```json
 {
   "expectedReturnDate": "2024-01-15T00:00:00.000Z",
@@ -166,6 +197,7 @@ POST /api/mobile/users/{userId}/books/{bookId}/reserve
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -184,11 +216,13 @@ POST /api/mobile/users/{userId}/books/{bookId}/reserve
 ```
 
 ### **Get User Reservations**
+
 ```http
 GET /api/mobile/users/{userId}/reservations
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -214,11 +248,13 @@ GET /api/mobile/users/{userId}/reservations
 ```
 
 ### **Cancel Reservation**
+
 ```http
 DELETE /api/mobile/users/{userId}/reservations/{reservationId}
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -231,11 +267,13 @@ DELETE /api/mobile/users/{userId}/reservations/{reservationId}
 ## 📢 **Reporting APIs**
 
 ### **Report Lost/Damaged Book**
+
 ```http
 POST /api/mobile/users/{userId}/books/{bookId}/report
 ```
 
 **Request Body:**
+
 ```json
 {
   "reportType": "LOST",
@@ -245,6 +283,7 @@ POST /api/mobile/users/{userId}/books/{bookId}/report
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -264,11 +303,13 @@ POST /api/mobile/users/{userId}/books/{bookId}/report
 ## 👨‍🏫 **Teacher Request APIs**
 
 ### **Submit Book Request**
+
 ```http
 POST /api/book-requests
 ```
 
 **Request Body:**
+
 ```json
 {
   "title": "Advanced Mathematics",
@@ -281,6 +322,7 @@ POST /api/book-requests
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -302,11 +344,13 @@ POST /api/book-requests
 ## 🔔 **Notification APIs**
 
 ### **Send Overdue Notification**
+
 ```http
 POST /api/overdue-transactions/{transactionId}/notify
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -315,11 +359,13 @@ POST /api/overdue-transactions/{transactionId}/notify
 ```
 
 ### **Check Notification Status**
+
 ```http
 GET /api/overdue-transactions/{transactionId}/notification-status
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -338,16 +384,19 @@ GET /api/overdue-transactions/{transactionId}/notification-status
 ## 👤 **User APIs**
 
 ### **Get User Profile**
+
 ```http
 GET /api/mobile/users/{userId}/profile
 ```
 
 ### **Get User Dashboard Stats**
+
 ```http
 GET /api/mobile/users/{userId}/dashboard-stats
 ```
 
 ### **Get User Recent Activity**
+
 ```http
 GET /api/mobile/users/{userId}/recent-activity
 ```
@@ -369,6 +418,7 @@ All APIs return consistent error responses:
 ```
 
 **Common Error Codes:**
+
 - `USER_NOT_FOUND` - User doesn't exist
 - `BOOK_NOT_FOUND` - Book doesn't exist
 - `DUPLICATE_RESERVATION` - User already has reservation for this book
@@ -387,39 +437,50 @@ All APIs return consistent error responses:
 
 ```javascript
 // Get books with filters
-const response = await fetch('/api/mobile/books?search=gatsby&availability=available&page=1&limit=10', {
-  headers: {
-    'Authorization': `Bearer ${token}`
+const response = await fetch(
+  "/api/mobile/books?search=gatsby&availability=available&page=1&limit=10",
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
   }
-});
+);
 
 // Create reservation
-const reservation = await fetch(`/api/mobile/users/${userId}/books/${bookId}/reserve`, {
-  method: 'POST',
-  headers: {
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    expectedReturnDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-    initialCondition: 'EXCELLENT',
-    conditionNotes: 'Requested via mobile app'
-  })
-});
+const reservation = await fetch(
+  `/api/mobile/users/${userId}/books/${bookId}/reserve`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      expectedReturnDate: new Date(
+        Date.now() + 3 * 24 * 60 * 60 * 1000
+      ).toISOString(),
+      initialCondition: "EXCELLENT",
+      conditionNotes: "Requested via mobile app",
+    }),
+  }
+);
 
 // Report lost book
-const report = await fetch(`/api/mobile/users/${userId}/books/${bookId}/report`, {
-  method: 'POST',
-  headers: {
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    reportType: 'LOST',
-    description: 'Book was lost during commute',
-    reportDate: new Date().toISOString()
-  })
-});
+const report = await fetch(
+  `/api/mobile/users/${userId}/books/${bookId}/report`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      reportType: "LOST",
+      description: "Book was lost during commute",
+      reportDate: new Date().toISOString(),
+    }),
+  }
+);
 ```
 
 ---

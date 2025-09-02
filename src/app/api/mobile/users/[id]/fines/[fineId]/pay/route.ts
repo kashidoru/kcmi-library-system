@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyAuth } from '@/lib/auth';
+import { verifyAuth } from '../../../../../../../../lib/auth';
 
 export async function POST(
   request: NextRequest,
@@ -75,7 +75,7 @@ export async function POST(
         action: 'PAYMENT',
         type: 'FINE_PAYMENT',
         notes: `${paymentMethod} payment${notes ? `: ${notes}` : ''}`,
-        librarianId: authResult.user.id
+        librarianId: authResult.user!.id
       }
     });
 

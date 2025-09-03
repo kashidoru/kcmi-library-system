@@ -3916,8 +3916,6 @@ export function BookInventoryEnhanced() {
                             bookId={selectedBook.id}
                             isbn={selectedBook.isbn}
                             bookCopyId={copy.id}
-                            title={selectedBook.title}
-                            copyNumber={copy.copyNumber}
                             size={120}
                             showActions={false}
                           />

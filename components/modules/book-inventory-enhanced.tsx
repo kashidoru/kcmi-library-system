@@ -1612,16 +1612,20 @@ export function BookInventoryEnhanced() {
       );
     }
 
-    // Return transaction created successfully - navigate to return books module
+    // Notify other modules to refresh overdue/fines lists
+    try {
+      window.dispatchEvent(
+        new CustomEvent("fineProcessed", {
+          detail: { action: "RETURNED", borrowId: borrow.id },
+        })
+      );
+    } catch (_) {}
+
+    // Success toast
     toast({
       title: "Return Processed Successfully",
-      description: "Redirecting to return books module...",
+      description: "Overdue & Fines modules will refresh shortly.",
     });
-
-    // Navigate to return books module after a short delay
-    setTimeout(() => {
-      router.push("/dashboard?module=return-books");
-    }, 1500);
   };
 
   const handleDeleteCopy = async (copy: BookCopy) => {

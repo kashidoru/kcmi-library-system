@@ -261,7 +261,8 @@ export async function POST(request: Request) {
       category: String(data.category || 'General'),
       ddcClassification: String(data.ddc || '000'),
       callNumber: String(data.callNumber || `CN-${Math.random().toString(36).slice(2,6)}`),
-      shelfLocation: String(data.location || 'Main'),
+      // Use explicit shelfLocation (spec) if provided, fallback to legacy 'location'
+      shelfLocation: String((data as any).shelfLocation || data.location || ''),
       shelfLocationPrefix: String(data.shelfLocationPrefix || 'Fi'),
       courseProgram: data.courseProgram || null,
       isBorrowable: Boolean(data.isBorrowable !== false), // Default to true

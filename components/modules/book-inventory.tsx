@@ -889,10 +889,29 @@ export function BookInventory() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="shelfLocation">Shelf Location</Label>
+                    <Label htmlFor="shelfLocationPrefix">Shelf Location (Base)</Label>
+                    <Select
+                      value={formData.shelfLocationPrefix}
+                      onValueChange={(value: string) =>
+                        handleInputChange("shelfLocationPrefix", value)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select shelf" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Fi">Fi — College</SelectItem>
+                        <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
+                        <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
+                        <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="shelfLocation">Specification (optional)</Label>
                     <Input
                       id="shelfLocation"
-                      placeholder="CS-001-A"
+                      placeholder="e.g., A-1-01"
                       value={formData.shelfLocation}
                       onChange={(e) =>
                         handleInputChange("shelfLocation", e.target.value)

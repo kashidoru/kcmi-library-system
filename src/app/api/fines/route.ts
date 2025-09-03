@@ -90,6 +90,21 @@ export async function POST(request: NextRequest) {
 
     const parsedAmount = Number.parseFloat(String(amount));
 
+    // Ensure related borrow transaction exists and compute daysOverdue if possible
+    const borrow = await prisma.borrowtransaction.findUnique({
+      where: { id: String(transactionId) },
+      select: { dueDate: true }
+    });
+    const daysOverdue = borrow?.dueDate
+      ? Math.max(
+          0,
+          Math.ceil(
+            (Date.now() - new Date(borrow.dueDate).getTime()) /
+              (1000 * 60 * 60 * 24)
+          )
+        )
+      : 0;
+
     // Create fine (align with existing schema: flat foreign keys)
     const fine = await prisma.fine.create({
       data: {
@@ -103,15 +118,14 @@ export async function POST(request: NextRequest) {
         fineType: reason || "Overdue fine",
         notes,
         dateIssued: new Date(),
+        daysOverdue,
       },
     });
 
     return NextResponse.json(fine, { status: 201 });
   } catch (error) {
     console.error("Error creating fine:", error);
-    return NextResponse.json(
-      { error: "Failed to create fine" },
-      { status: 500 }
-    );
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: `Failed to create fine: ${message}` }, { status: 500 });
   }
 }

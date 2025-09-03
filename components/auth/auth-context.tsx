@@ -29,76 +29,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isClient, setIsClient] = useState(false);
   const router = useRouter();
 
-  // Session timeout (30 minutes)
-  const SESSION_TIMEOUT = 30 * 60 * 1000;
-  const [lastActivity, setLastActivity] = useState(Date.now());
-
   // Ensure client-side rendering
   useEffect(() => {
     setIsClient(true);
     // Clear login lockout on component mount
     if (typeof window !== "undefined") {
       localStorage.removeItem("loginAttempts");
-      console.log("🔓 Login lockout cleared on component mount");
     }
   }, []);
-
-  // Update last activity on user interaction
-  const updateActivity = () => {
-    setLastActivity(Date.now());
-  };
-
-  // Check for session timeout
-  useEffect(() => {
-    if (!isClient) return;
-
-    const checkSessionTimeout = () => {
-      if (user && Date.now() - lastActivity > SESSION_TIMEOUT) {
-        console.log("Session expired due to inactivity");
-        logout();
-      }
-    };
-
-    const interval = setInterval(checkSessionTimeout, 60000); // Check every minute
-    return () => clearInterval(interval);
-  }, [user, lastActivity, isClient]);
-
-  // Add activity listeners
-  useEffect(() => {
-    if (!isClient || !user) return;
-
-    const events = [
-      "mousedown",
-      "mousemove",
-      "keypress",
-      "scroll",
-      "touchstart",
-    ];
-    events.forEach((event) => {
-      document.addEventListener(event, updateActivity, true);
-    });
-
-    return () => {
-      events.forEach((event) => {
-        document.removeEventListener(event, updateActivity, true);
-      });
-    };
-  }, [user, isClient]);
 
   // Cross-tab communication for authentication
   useEffect(() => {
     if (!isClient) return;
 
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "authToken" && e.newValue) {
+      if (e.key === "lastLoginTime" && e.newValue) {
+        // New login detected, check if this tab has a valid session
+        const currentSessionId = localStorage.getItem("sessionId");
+        const lastLoginTime = localStorage.getItem("lastLoginTime");
+
+        if (currentSessionId && lastLoginTime) {
+          // Check if this session is still valid (created after the last login)
+          const sessionTime = parseInt(currentSessionId.split("_")[1]);
+          const loginTime = parseInt(lastLoginTime);
+
+          if (sessionTime < loginTime) {
+            // This session is older than the latest login, logout this tab
+            console.log("🔄 New login detected, logging out this tab");
+            setUser(null);
+            localStorage.removeItem("authToken");
+            localStorage.removeItem("user");
+            localStorage.removeItem("sessionId");
+          }
+        }
+      } else if (e.key === "authToken" && e.newValue) {
         // Another tab logged in, sync this tab
-        const token = e.newValue;
         const userData = localStorage.getItem("user");
         if (userData) {
           try {
             const user = JSON.parse(userData);
             setUser(user);
-            setLastActivity(Date.now());
             console.log("🔄 Synced authentication from other tab");
           } catch (error) {
             console.error("Error syncing user data:", error);
@@ -107,7 +77,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else if (e.key === "authToken" && !e.newValue) {
         // Another tab logged out, sync this tab
         setUser(null);
-        setLastActivity(0);
         console.log("🔄 Synced logout from other tab");
       }
     };
@@ -116,11 +85,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (e.data && e.data.type === "AUTH_SYNC") {
         if (e.data.action === "LOGIN" && e.data.user) {
           setUser(e.data.user);
-          setLastActivity(Date.now());
           console.log("🔄 Synced authentication from other tab via message");
         } else if (e.data.action === "LOGOUT") {
           setUser(null);
-          setLastActivity(0);
           console.log("🔄 Synced logout from other tab via message");
         }
       }
@@ -137,46 +104,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (username: string, password: string) => {
     try {
-      console.log("Auth context login called with:", { username, password });
-
       if (!isClient) {
-        console.log("Not on client side, returning false");
         return false;
-      }
-
-      // Get login attempts from localStorage
-      const loginAttempts = JSON.parse(
-        localStorage.getItem("loginAttempts") || "{}"
-      );
-
-      const now = Date.now();
-      const userAttempts = loginAttempts[username] || {
-        count: 0,
-        lastAttempt: 0,
-      };
-
-      // Check if user is locked out
-      if (userAttempts.count >= 5) {
-        const timeLeft = Math.ceil(
-          (userAttempts.lastAttempt + 1 * 60 * 1000 - now) / 1000 / 60
-        );
-        if (timeLeft > 0) {
-          console.log("User locked out, time left:", timeLeft, "minutes");
-          // Temporarily disable lockout for testing
-          console.log("Lockout disabled for testing - allowing login attempt");
-          // return false; // Commented out to disable lockout
-        }
-        // Reset attempts after lockout period
-        delete loginAttempts[username];
-        userAttempts.count = 0;
       }
 
       // Convert username to email format
       const email = username.includes("@")
         ? username
         : `${username}@school.edu`;
-
-      console.log("Converted username to email:", email);
 
       const response = await fetch("/api/auth/login", {
         method: "POST",
@@ -187,8 +122,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       const data = await response.text();
-      console.log("Login API response body:", data);
-
       let parsedData;
       try {
         parsedData = JSON.parse(data);
@@ -198,8 +131,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (parsedData.success && parsedData.data && parsedData.data.user) {
-        console.log("Login successful, setting user:", parsedData.data.user);
-
         // Create user object with proper structure
         const userObj = {
           id: parsedData.data.user.id,
@@ -212,31 +143,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
 
         setUser(userObj);
-        setLastActivity(Date.now());
 
-        // Store session data persistently
+        // Store session data persistently for cross-tab sync
         if (parsedData.data.token) {
           localStorage.setItem("authToken", parsedData.data.token);
-          sessionStorage.setItem("authToken", parsedData.data.token);
         }
 
         // Store user data persistently
         localStorage.setItem("user", JSON.stringify(userObj));
 
-        // Generate unique session ID for this device
+        // Generate unique session ID for single device login
+        // This will invalidate any previous sessions on other devices/tabs
         const sessionId = `session_${Date.now()}_${Math.random()
           .toString(36)
           .substr(2, 9)}`;
         localStorage.setItem("sessionId", sessionId);
 
-        // Store device info for single device login
-        const deviceInfo = {
-          sessionId,
-          deviceId: `device_${navigator.userAgent.slice(0, 50)}_${Date.now()}`,
-          loginTime: new Date().toISOString(),
-          userAgent: navigator.userAgent,
-        };
-        localStorage.setItem("deviceInfo", JSON.stringify(deviceInfo));
+        // Clear any existing sessions by updating the session timestamp
+        localStorage.setItem("lastLoginTime", Date.now().toString());
 
         // Notify other tabs about login
         window.postMessage(
@@ -248,19 +172,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "*"
         );
 
-        // Reset login attempts on success
-        delete loginAttempts[username];
-        localStorage.setItem("loginAttempts", JSON.stringify(loginAttempts));
-
         return true;
       } else {
-        console.log("Login failed:", parsedData);
-        // Increment failed attempts
-        userAttempts.count += 1;
-        userAttempts.lastAttempt = now;
-        loginAttempts[username] = userAttempts;
-        localStorage.setItem("loginAttempts", JSON.stringify(loginAttempts));
-
         return false;
       }
     } catch (error) {
@@ -271,15 +184,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     setUser(null);
-    setLastActivity(0);
 
     // Clear session data
     if (isClient) {
-      sessionStorage.removeItem("authToken");
       localStorage.removeItem("authToken");
       localStorage.removeItem("user");
       localStorage.removeItem("sessionId");
-      localStorage.removeItem("deviceInfo");
+      localStorage.removeItem("lastLoginTime");
 
       // Notify other tabs about logout
       window.postMessage(
@@ -305,36 +216,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userData = localStorage.getItem("user");
       const token = localStorage.getItem("authToken");
       const sessionId = localStorage.getItem("sessionId");
-      const deviceInfo = localStorage.getItem("deviceInfo");
+      const lastLoginTime = localStorage.getItem("lastLoginTime");
 
-      if (userData && token && sessionId && deviceInfo) {
+      if (userData && token && sessionId && lastLoginTime) {
         try {
           const user = JSON.parse(userData);
-          const device = JSON.parse(deviceInfo);
 
-          // Check if this is the same device (simple device validation)
-          const currentDeviceId = `device_${navigator.userAgent.slice(0, 50)}_${
-            device.loginTime
-          }`;
+          // Verify session is still valid (not logged out by another device)
+          const sessionTime = parseInt(sessionId.split("_")[1]);
+          const loginTime = parseInt(lastLoginTime);
 
-          if (device.deviceId === currentDeviceId) {
+          if (sessionTime >= loginTime) {
             setUser(user);
-            setLastActivity(Date.now());
-            console.log("✅ Session verified successfully");
+            console.log("✅ Session restored from localStorage");
           } else {
-            // Different device detected, clear authentication
-            console.log(
-              "❌ Different device detected, clearing authentication"
-            );
-            logout();
-            return;
+            // Session is invalid, clear it
+            console.log("❌ Session invalidated by newer login");
+            localStorage.removeItem("user");
+            localStorage.removeItem("authToken");
+            localStorage.removeItem("sessionId");
+            localStorage.removeItem("lastLoginTime");
+            setUser(null);
           }
         } catch (error) {
           console.error("Error parsing user data:", error);
           localStorage.removeItem("user");
           localStorage.removeItem("authToken");
           localStorage.removeItem("sessionId");
-          localStorage.removeItem("deviceInfo");
+          localStorage.removeItem("lastLoginTime");
           setUser(null);
         }
       } else {

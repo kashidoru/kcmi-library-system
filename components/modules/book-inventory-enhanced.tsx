@@ -2998,16 +2998,18 @@ export function BookInventoryEnhanced() {
                       <TableCell>{copy.location}</TableCell>
                       <TableCell>
                         <div className="flex items-center space-x-2">
-                          <QRCode
-                            bookId={copy.bookId}
-                            isbn={book?.isbn || ""}
-                            bookCopyId={copy.id}
-                            size={48}
-                            showActions={false}
-                            className="inline-block"
-                            hideLabels
-                            variant="compact"
-                          />
+                          <div className="w-16 h-16 flex items-center justify-center">
+                            <QRCode
+                              bookId={copy.bookId}
+                              isbn={book?.isbn || ""}
+                              bookCopyId={copy.id}
+                              size={64}
+                              showActions={false}
+                              className="block"
+                              hideLabels
+                              variant="compact"
+                            />
+                          </div>
                           <Button
                             {...({ variant: "ghost", size: "sm" } as any)}
                             onClick={() =>
@@ -3920,6 +3922,8 @@ export function BookInventoryEnhanced() {
                             bookCopyId={copy.id}
                             size={120}
                             showActions={false}
+                            hideLabels
+                            variant="compact"
                           />
                         </div>
                       ))}

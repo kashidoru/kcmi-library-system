@@ -65,11 +65,11 @@ export function DashboardStats() {
     try {
       setLoading(true);
 
-      // Create a timeout promise for 3 seconds
+      // Create a timeout promise for 10 seconds
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(
           () => reject(new Error("Request timeout - taking too long")),
-          3000
+          10000
         );
       });
 
@@ -381,37 +381,7 @@ export function DashboardStats() {
   };
 
   if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900">
-              Dashboard Overview
-            </h1>
-            <p className="text-slate-600 mt-1">Loading library statistics...</p>
-          </div>
-        </div>
-
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <h3 className="text-lg font-medium text-slate-900 mb-2">
-            Loading Dashboard Data
-          </h3>
-          <p className="text-slate-600 mb-4">
-            Fetching real-time library statistics and trends
-          </p>
-          <div className="w-full bg-slate-200 rounded-full h-2">
-            <div
-              className="bg-blue-600 h-2 rounded-full animate-pulse"
-              style={{ width: "60%" }}
-            ></div>
-          </div>
-          <p className="text-sm text-slate-500 mt-2">
-            Expected loading time: &lt;3 seconds
-          </p>
-        </div>
-      </div>
-    );
+    return <SkeletonDashboard />;
   }
 
   if (error) {

@@ -125,9 +125,10 @@ export function OverdueTracking() {
         const overdue = list.filter((txn: any) => {
           const dueDate = new Date(txn.dueDate);
           const today = new Date();
-          const isOverdue = !txn.returnDate && dueDate < today;
-          const hasNoFine = !txn.fine || txn.fine.length === 0;
-          return isOverdue && hasNoFine;
+          const notReturned = !txn.returnDate;
+          const isOverdue = dueDate < today;
+          // Show ALL overdue active transactions irrespective of existing fine records
+          return notReturned && isOverdue;
         });
         setOverdueTransactions(overdue);
 

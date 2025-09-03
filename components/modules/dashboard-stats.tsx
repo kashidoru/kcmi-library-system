@@ -71,7 +71,19 @@ export function DashboardStats() {
         throw new Error(`Failed to fetch books: ${booksResponse.status}`);
       }
       const booksData = await booksResponse.json();
-      const books = booksData?.data?.books || booksData || [];
+
+      // Handle both paginated and non-paginated responses
+      let books = [];
+      if (booksData?.data?.books) {
+        books = booksData.data.books;
+      } else if (booksData?.books) {
+        books = booksData.books;
+      } else if (Array.isArray(booksData)) {
+        books = booksData;
+      } else {
+        console.warn("Unexpected books data structure:", booksData);
+        books = [];
+      }
 
       // Fetch book copies
       const copiesResponse = await fetch("/api/book-copies");
@@ -81,12 +93,24 @@ export function DashboardStats() {
         );
       }
       const copiesData = await copiesResponse.json();
-      const copies = copiesData?.data?.copies || copiesData || [];
+
+      // Handle both paginated and non-paginated responses
+      let copies = [];
+      if (copiesData?.data?.copies) {
+        copies = copiesData.data.copies;
+      } else if (copiesData?.copies) {
+        copies = copiesData.copies;
+      } else if (Array.isArray(copiesData)) {
+        copies = copiesData;
+      } else {
+        console.warn("Unexpected copies data structure:", copiesData);
+        copies = [];
+      }
 
       // Ensure copies is an array
       if (!Array.isArray(copies)) {
         console.warn("Copies response is not an array:", copies);
-        throw new Error("Invalid copies data received");
+        copies = [];
       }
 
       // Fetch users
@@ -94,7 +118,20 @@ export function DashboardStats() {
       if (!usersResponse.ok) {
         throw new Error(`Failed to fetch users: ${usersResponse.status}`);
       }
-      const users = await usersResponse.json();
+      const usersData = await usersResponse.json();
+
+      // Handle both paginated and non-paginated responses
+      let users = [];
+      if (usersData?.data?.users) {
+        users = usersData.data.users;
+      } else if (usersData?.users) {
+        users = usersData.users;
+      } else if (Array.isArray(usersData)) {
+        users = usersData;
+      } else {
+        console.warn("Unexpected users data structure:", usersData);
+        users = [];
+      }
 
       // Fetch borrow transactions for analytics
       const borrowResponse = await fetch("/api/borrow-transactions");
@@ -103,21 +140,39 @@ export function DashboardStats() {
           `Failed to fetch borrow transactions: ${borrowResponse.status}`
         );
       }
-      const borrowTransactions = await borrowResponse.json();
+      const borrowData = await borrowResponse.json();
 
-      // Calculate stats
+      // Handle both paginated and non-paginated responses
+      let borrowTransactions = [];
+      if (borrowData?.data?.transactions) {
+        borrowTransactions = borrowData.data.transactions;
+      } else if (borrowData?.transactions) {
+        borrowTransactions = borrowData.transactions;
+      } else if (Array.isArray(borrowData)) {
+        borrowTransactions = borrowData;
+      } else {
+        console.warn(
+          "Unexpected borrow transactions data structure:",
+          borrowData
+        );
+        borrowTransactions = [];
+      }
+
+      // Calculate stats with proper validation
       const totalBooks = Array.isArray(books) ? books.length : 0;
-      const totalCopies = copies.length;
-      const availableCopies = copies.filter(
-        (c: any) => c.status === "AVAILABLE"
-      ).length;
-      const borrowedCopies = copies.filter(
-        (c: any) => c.status === "BORROWED"
-      ).length;
-      const overdueCopies = copies.filter((c: any) => {
-        if (c.status !== "BORROWED" || !c.dueDate) return false;
-        return new Date(c.dueDate) < new Date();
-      }).length;
+      const totalCopies = Array.isArray(copies) ? copies.length : 0;
+      const availableCopies = Array.isArray(copies)
+        ? copies.filter((c: any) => c.status === "AVAILABLE").length
+        : 0;
+      const borrowedCopies = Array.isArray(copies)
+        ? copies.filter((c: any) => c.status === "BORROWED").length
+        : 0;
+      const overdueCopies = Array.isArray(copies)
+        ? copies.filter((c: any) => {
+            if (c.status !== "BORROWED" || !c.dueDate) return false;
+            return new Date(c.dueDate) < new Date();
+          }).length
+        : 0;
 
       // Debug logging
       console.log("Dashboard Stats Debug:", {
@@ -179,7 +234,16 @@ export function DashboardStats() {
         const activityResponse = await fetch("/api/activity?limit=10");
         if (activityResponse.ok) {
           const activityData = await activityResponse.json();
-          recentActivity = Array.isArray(activityData) ? activityData : [];
+          // Handle both paginated and non-paginated responses
+          if (activityData?.data?.activities) {
+            recentActivity = activityData.data.activities;
+          } else if (activityData?.activities) {
+            recentActivity = activityData.activities;
+          } else if (Array.isArray(activityData)) {
+            recentActivity = activityData;
+          } else {
+            recentActivity = [];
+          }
         }
       } catch (activityError) {
         console.warn("Failed to fetch activity:", activityError);
@@ -192,7 +256,19 @@ export function DashboardStats() {
       try {
         const finesResponse = await fetch("/api/fines");
         if (finesResponse.ok) {
-          const fines = await finesResponse.json();
+          const finesData = await finesResponse.json();
+          // Handle both paginated and non-paginated responses
+          let fines = [];
+          if (finesData?.data?.fines) {
+            fines = finesData.data.fines;
+          } else if (finesData?.fines) {
+            fines = finesData.fines;
+          } else if (Array.isArray(finesData)) {
+            fines = finesData;
+          } else {
+            fines = [];
+          }
+
           totalFines = Array.isArray(fines) ? fines.length : 0;
           pendingFines = Array.isArray(fines)
             ? fines.filter((f: any) => f.status === "UNPAID").length
@@ -218,6 +294,7 @@ export function DashboardStats() {
         weeklyTrends,
       });
     } catch (err) {
+      console.error("Dashboard stats error:", err);
       setError(
         err instanceof Error ? err.message : "Failed to fetch dashboard stats"
       );
@@ -230,6 +307,15 @@ export function DashboardStats() {
     const weeks = [];
     const now = new Date();
 
+    // Ensure transactions is an array
+    if (!Array.isArray(transactions)) {
+      console.warn(
+        "generateWeeklyTrends: transactions is not an array:",
+        transactions
+      );
+      transactions = [];
+    }
+
     for (let i = 3; i >= 0; i--) {
       const weekStart = new Date(now);
       weekStart.setDate(now.getDate() - i * 7);
@@ -237,13 +323,25 @@ export function DashboardStats() {
       weekEnd.setDate(weekStart.getDate() + 6);
 
       const weekBorrows = transactions.filter((t: any) => {
-        const borrowDate = new Date(t.borrowDate);
-        return borrowDate >= weekStart && borrowDate <= weekEnd;
+        if (!t || !t.borrowDate) return false;
+        try {
+          const borrowDate = new Date(t.borrowDate);
+          return borrowDate >= weekStart && borrowDate <= weekEnd;
+        } catch (error) {
+          console.warn("Invalid borrow date:", t.borrowDate);
+          return false;
+        }
       }).length;
 
       const weekReturns = transactions.filter((t: any) => {
-        const returnDate = new Date(t.returnDate || t.dueDate);
-        return returnDate >= weekStart && returnDate <= weekEnd;
+        if (!t || (!t.returnDate && !t.dueDate)) return false;
+        try {
+          const returnDate = new Date(t.returnDate || t.dueDate);
+          return returnDate >= weekStart && returnDate <= weekEnd;
+        } catch (error) {
+          console.warn("Invalid return/due date:", t.returnDate || t.dueDate);
+          return false;
+        }
       }).length;
 
       weeks.push({
@@ -292,14 +390,39 @@ export function DashboardStats() {
 
   if (!stats) return null;
 
+  // Ensure all required properties exist with fallbacks
+  const safeStats = {
+    totalBooks: stats.totalBooks || 0,
+    totalCopies: stats.totalCopies || 0,
+    availableCopies: stats.availableCopies || 0,
+    borrowedCopies: stats.borrowedCopies || 0,
+    overdueCopies: stats.overdueCopies || 0,
+    totalUsers: stats.totalUsers || 0,
+    activeUsers: stats.activeUsers || 0,
+    pendingUsers: stats.pendingUsers || 0,
+    totalFines: stats.totalFines || 0,
+    pendingFines: stats.pendingFines || 0,
+    mostBorrowedBooks: Array.isArray(stats.mostBorrowedBooks)
+      ? stats.mostBorrowedBooks
+      : [],
+    recentActivity: Array.isArray(stats.recentActivity)
+      ? stats.recentActivity
+      : [],
+    weeklyTrends: Array.isArray(stats.weeklyTrends) ? stats.weeklyTrends : [],
+  };
+
   const barChartData = {
-    labels: stats.mostBorrowedBooks.map((book) =>
-      book.title.length > 15 ? book.title.substring(0, 15) + "..." : book.title
+    labels: (safeStats.mostBorrowedBooks || []).map((book) =>
+      book.title && book.title.length > 15
+        ? book.title.substring(0, 15) + "..."
+        : book.title || "Unknown"
     ),
     datasets: [
       {
         label: "Borrow Count",
-        data: stats.mostBorrowedBooks.map((book) => book.borrowCount),
+        data: (safeStats.mostBorrowedBooks || []).map(
+          (book) => book.borrowCount || 0
+        ),
         backgroundColor: "rgba(59, 130, 246, 0.8)",
         borderColor: "rgb(59, 130, 246)",
         borderWidth: 2,
@@ -309,11 +432,13 @@ export function DashboardStats() {
   };
 
   const lineChartData = {
-    labels: stats.weeklyTrends.map((week) => week.week),
+    labels: (safeStats.weeklyTrends || []).map(
+      (week) => week.week || "Unknown"
+    ),
     datasets: [
       {
         label: "Borrows",
-        data: stats.weeklyTrends.map((week) => week.borrows),
+        data: (safeStats.weeklyTrends || []).map((week) => week.borrows || 0),
         borderColor: "rgb(59, 130, 246)",
         backgroundColor: "rgba(59, 130, 246, 0.1)",
         borderWidth: 3,
@@ -322,7 +447,7 @@ export function DashboardStats() {
       },
       {
         label: "Returns",
-        data: stats.weeklyTrends.map((week) => week.returns),
+        data: (safeStats.weeklyTrends || []).map((week) => week.returns || 0),
         borderColor: "rgb(34, 197, 94)",
         backgroundColor: "rgba(34, 197, 94, 0.1)",
         borderWidth: 3,
@@ -377,10 +502,10 @@ export function DashboardStats() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-slate-900">
-              {stats.totalBooks}
+              {safeStats.totalBooks}
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              {stats.totalCopies} total copies available
+              {safeStats.totalCopies} total copies available
             </p>
           </CardContent>
         </Card>
@@ -396,10 +521,10 @@ export function DashboardStats() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-slate-900">
-              {stats.activeUsers}
+              {safeStats.activeUsers}
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              {stats.pendingUsers} pending approval
+              {safeStats.pendingUsers} pending approval
             </p>
           </CardContent>
         </Card>
@@ -415,10 +540,10 @@ export function DashboardStats() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-slate-900">
-              {stats.borrowedCopies}
+              {safeStats.borrowedCopies}
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              {stats.overdueCopies} overdue copies
+              {safeStats.overdueCopies} overdue copies
             </p>
           </CardContent>
         </Card>
@@ -434,11 +559,15 @@ export function DashboardStats() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-slate-900">
-              {stats.availableCopies}
+              {safeStats.availableCopies}
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              {Math.round((stats.availableCopies / stats.totalCopies) * 100)}%
-              of total
+              {safeStats.totalCopies > 0
+                ? Math.round(
+                    (safeStats.availableCopies / safeStats.totalCopies) * 100
+                  )
+                : 0}
+              % of total
             </p>
           </CardContent>
         </Card>
@@ -503,7 +632,7 @@ export function DashboardStats() {
               </p>
             </CardHeader>
             <CardContent>
-              {stats.mostBorrowedBooks.length > 0 ? (
+              {safeStats.mostBorrowedBooks.length > 0 ? (
                 <div className="h-80">
                   <Chart
                     type="bar"
@@ -548,8 +677,8 @@ export function DashboardStats() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {stats.recentActivity.length > 0 ? (
-                  stats.recentActivity.map((activity, index) => (
+                {safeStats.recentActivity.length > 0 ? (
+                  safeStats.recentActivity.map((activity, index) => (
                     <div
                       key={`${activity.id}-${index}`}
                       className="flex items-center space-x-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"

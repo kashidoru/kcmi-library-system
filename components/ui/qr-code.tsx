@@ -19,6 +19,7 @@ interface QRCodeProps {
   showActions?: boolean;
   className?: string;
   hideLabels?: boolean;
+  variant?: "default" | "compact";
 }
 
 interface BatchQRPrintProps {
@@ -42,6 +43,7 @@ export function QRCode({
   showActions = true,
   className = "",
   hideLabels = false,
+  variant = "default",
 }: QRCodeProps) {
   const [qrCodeDataURL, setQrCodeDataURL] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -267,7 +269,13 @@ export function QRCode({
 
   return (
     <div className={`inline-block ${className}`}>
-      <div className="border-2 border-gray-300 rounded p-2 bg-white">
+      <div
+        className={
+          variant === "compact"
+            ? "border border-gray-300 rounded-md p-1 bg-white"
+            : "border-2 border-gray-300 rounded p-2 bg-white"
+        }
+      >
         <img
           src={qrCodeDataURL}
           alt={`QR Code for book ${bookId}`}

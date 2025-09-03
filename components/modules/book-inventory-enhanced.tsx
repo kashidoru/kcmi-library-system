@@ -3002,10 +3002,11 @@ export function BookInventoryEnhanced() {
                             bookId={copy.bookId}
                             isbn={book?.isbn || ""}
                             bookCopyId={copy.id}
-                            size={30}
+                            size={28}
                             showActions={false}
                             className="inline-block"
                             hideLabels
+                            variant="compact"
                           />
                           <Button
                             {...({ variant: "ghost", size: "sm" } as any)}
@@ -3990,6 +3991,7 @@ export function BookInventoryEnhanced() {
                               bookCopyId={copy.id}
                               size={96}
                               showActions={true}
+                              variant="compact"
                             />
                           </div>
                         </div>

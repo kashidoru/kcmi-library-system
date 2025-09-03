@@ -102,21 +102,19 @@ export async function POST(
       console.log('Mobile Return API: Reservation fulfilled for book:', bookId)
     }
 
-    // Create fine if overdue using correct calculation
+    // Create fine if overdue using KCMI calculation rules
     let fineAmount = 0
     if (isOverdue && overdueDays > 0) {
-      // Calculate fine according to the correct rules
-      if (overdueDays === 1) {
-        fineAmount = 2; // Day 1: ₱2
-      } else if (overdueDays <= 25) {
-        fineAmount = 2 + (overdueDays - 1); // ₱2 for first day + ₱1 for each additional day
+      // Calculate fine amount according to KCMI rules (consistent with overdue-fines endpoint)
+      if (overdueDays <= 25) {
+        // Days 1-25: ₱2 first day, ₱1 each additional day
+        fineAmount = 2 + (overdueDays - 1);
       } else {
-        // After ₱25 (day 25), double to ₱50, then add ₱25 per day
-        const baseAmount = 25; // Amount at day 25
-        const doubledAmount = baseAmount * 2; // ₱50
+        // Day 26 onwards: ₱25 per day (accumulating)
+        const baseFine = 2 + 24; // ₱2 + 24 days × ₱1 = ₱26
         const additionalDays = overdueDays - 25;
-        const additionalAmount = additionalDays * 25; // ₱25 per day after doubling
-        fineAmount = doubledAmount + additionalAmount;
+        const additionalFine = additionalDays * 25; // ₱25 per additional day
+        fineAmount = baseFine + additionalFine;
       }
       
       // Create fine record

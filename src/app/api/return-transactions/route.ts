@@ -155,7 +155,7 @@ export async function POST(request: NextRequest) {
       }
     }
     
-    const fineStatus = fineAmount > 0 ? 'PENDING' : 'NONE';
+    const fineStatus = fineAmount > 0 ? 'UNPAID' : 'NONE';
 
     // Create fine record if overdue
     let fineRecord = null;

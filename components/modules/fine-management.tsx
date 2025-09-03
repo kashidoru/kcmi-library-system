@@ -448,17 +448,26 @@ export function FineManagement() {
   const fetchOverdueBooks = async () => {
     try {
       setOverdueLoading(true);
-      const response = await fetch("/api/borrow-transactions");
+      const response = await fetch(
+        "/api/borrow-transactions?status=overdue&limit=500"
+      );
       if (response.ok) {
         const data = await response.json();
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data.transactions)
+          ? data.transactions
+          : [];
 
         // Filter for overdue transactions
-        const overdue = data.filter((txn: any) => {
+        const overdue = list.filter((txn: any) => {
           const dueDate = new Date(txn.dueDate);
           const today = new Date();
           const isActive = txn.status === "ACTIVE" || txn.status === "OVERDUE";
           const notReturned = !txn.returnDate;
-          const hasFine = Boolean(txn.fine && txn.fine.id);
+          const hasFine = Boolean(
+            (Array.isArray(txn.fine) && txn.fine.length > 0) || txn.fine?.id
+          );
           return isActive && notReturned && dueDate < today && !hasFine;
         });
 
@@ -484,6 +493,11 @@ export function FineManagement() {
         }));
 
         setOverdueBooks(transformedOverdue);
+      } else {
+        console.error(
+          "Overdue API error (fines module):",
+          await response.text()
+        );
       }
     } catch (error) {
       console.error("Error fetching overdue books:", error);

@@ -155,7 +155,8 @@ export async function POST(request: NextRequest) {
       }
     }
     
-    const fineStatus = fineAmount > 0 ? 'UNPAID' : 'NONE';
+    // Enum on return_transaction allows only 'PAID' | 'NONE'
+    const fineStatus = fineAmount > 0 ? 'PAID' : 'NONE';
 
     // Create fine record if overdue
     let fineRecord = null;

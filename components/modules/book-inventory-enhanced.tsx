@@ -2977,7 +2977,7 @@ export function BookInventoryEnhanced() {
                             </div>
                           </div>
                         ) : (
-                          <span className="text-gray-500">-</span>
+                          <span className="text-gray-500">None</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -2989,10 +2989,10 @@ export function BookInventoryEnhanced() {
                                 : ""
                             }
                           >
-                            {copy.dueDate}
+                            {new Date(copy.dueDate).toLocaleDateString()}
                           </span>
                         ) : (
-                          <span className="text-gray-500">-</span>
+                          <span className="text-gray-500">Not applicable</span>
                         )}
                       </TableCell>
                       <TableCell>{copy.location}</TableCell>
@@ -3002,8 +3002,6 @@ export function BookInventoryEnhanced() {
                             bookId={copy.bookId}
                             isbn={book?.isbn || ""}
                             bookCopyId={copy.id}
-                            title={book?.title}
-                            copyNumber={copy.copyNumber}
                             size={30}
                             showActions={false}
                             className="inline-block"
@@ -3972,7 +3970,9 @@ export function BookInventoryEnhanced() {
                             {copy.location}
                           </div>
                           <div>
-                            <span className="font-medium">Current Borrower:</span>{" "}
+                            <span className="font-medium">
+                              Current Borrower:
+                            </span>{" "}
                             {copy.borrowerName || "None"}
                           </div>
                           <div>

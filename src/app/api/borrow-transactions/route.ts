@@ -8,6 +8,8 @@ export async function GET(request: Request) {
     const status = searchParams.get('status') || 'all'
     const userId = searchParams.get('userId')
     const bookCopyId = searchParams.get('bookCopyId')
+    const page = parseInt(searchParams.get('page') || '1')
+    const limit = parseInt(searchParams.get('limit') || '50')
 
     const whereClause: any = {}
 
@@ -53,6 +55,14 @@ export async function GET(request: Request) {
       whereClause.bookCopyId = bookCopyId
     }
 
+    // Calculate pagination
+    const skip = (page - 1) * limit
+    
+    // Get total count for pagination
+    const totalCount = await prisma.borrowtransaction.count({
+      where: whereClause,
+    })
+
     const transactions = await prisma.borrowtransaction.findMany({
       where: whereClause,
       include: {
@@ -94,11 +104,20 @@ export async function GET(request: Request) {
       orderBy: {
         borrowDate: 'desc',
       },
+      skip,
+      take: limit,
     })
 
-    return NextResponse.json(transactions)
+    // Return paginated response
+    return NextResponse.json({
+      transactions,
+      total: totalCount,
+      page,
+      limit,
+      totalPages: Math.ceil(totalCount / limit),
+    })
   } catch (error) {
-    console.error('Failed to fetch borrow transactions:', error)
+    console.error('Error fetching borrow transactions:', error)
     return NextResponse.json(
       { error: 'Failed to fetch borrow transactions' },
       { status: 500 }

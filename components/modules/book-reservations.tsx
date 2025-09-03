@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,8 +45,27 @@ import {
   User,
   RefreshCw,
   AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+
+// Debounce hook for search optimization
+function useDebounce<T>(value: T, delay: number): T {
+  const [debouncedValue, setDebouncedValue] = useState<T>(value);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedValue(value);
+    }, delay);
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [value, delay]);
+
+  return debouncedValue;
+}
 
 export function BookReservations() {
   const router = useRouter();
@@ -67,18 +86,96 @@ export function BookReservations() {
   >(null);
   const [activeTab, setActiveTab] = useState("reservations");
 
-  // Fetch reservations from API
-  const fetchReservations = async () => {
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize] = useState(20);
+  const [totalItems, setTotalItems] = useState(0);
+
+  // Debounced search for better performance
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  // Memoized filtered data for better performance
+  const filteredReservations = useMemo(() => {
+    if (!reservations.length) return [];
+
+    return reservations.filter((reservation) => {
+      const matchesSearch =
+        debouncedSearchTerm === "" ||
+        reservation.borrowerName
+          .toLowerCase()
+          .includes(debouncedSearchTerm.toLowerCase()) ||
+        reservation.bookTitle
+          .toLowerCase()
+          .includes(debouncedSearchTerm.toLowerCase()) ||
+        reservation.bookId
+          .toLowerCase()
+          .includes(debouncedSearchTerm.toLowerCase()) ||
+        reservation.id
+          .toLowerCase()
+          .includes(debouncedSearchTerm.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === "all" ||
+        reservation.status.toLowerCase().includes(statusFilter.toLowerCase());
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [reservations, debouncedSearchTerm, statusFilter]);
+
+  const filteredRenewalRequests = useMemo(() => {
+    if (!renewalRequests.length) return [];
+
+    return renewalRequests.filter((request) => {
+      const matchesSearch =
+        debouncedSearchTerm === "" ||
+        request.user?.firstName
+          ?.toLowerCase()
+          .includes(debouncedSearchTerm.toLowerCase()) ||
+        request.user?.lastName
+          ?.toLowerCase()
+          .includes(debouncedSearchTerm.toLowerCase()) ||
+        request.book?.title
+          ?.toLowerCase()
+          .includes(debouncedSearchTerm.toLowerCase()) ||
+        request.id.toLowerCase().includes(debouncedSearchTerm.toLowerCase());
+
+      return matchesSearch;
+    });
+  }, [renewalRequests, debouncedSearchTerm]);
+
+  // Paginated data
+  const paginatedReservations = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    return filteredReservations.slice(startIndex, endIndex);
+  }, [filteredReservations, currentPage, pageSize]);
+
+  const totalPages = Math.ceil(filteredReservations.length / pageSize);
+
+  // Fetch reservations from API with pagination
+  const fetchReservations = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const response = await fetch("/api/book-reservations");
+      const response = await fetch(
+        `/api/book-reservations?page=${currentPage}&limit=${pageSize}&status=${
+          statusFilter !== "all" ? statusFilter : ""
+        }`
+      );
       if (!response.ok) {
         throw new Error("Failed to fetch reservations");
       }
       const data = await response.json();
-      setReservations(data);
+
+      // Handle both paginated and non-paginated responses
+      if (data.reservations && data.total !== undefined) {
+        setReservations(data.reservations);
+        setTotalItems(data.total);
+      } else {
+        setReservations(data);
+        setTotalItems(data.length);
+      }
     } catch (error) {
       console.error("Error fetching reservations:", error);
       setError(
@@ -87,15 +184,17 @@ export function BookReservations() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, pageSize, statusFilter]);
 
   // Fetch renewal requests from API
-  const fetchRenewalRequests = async () => {
+  const fetchRenewalRequests = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const response = await fetch("/api/borrow-transactions?status=ACTIVE");
+      const response = await fetch(
+        "/api/borrow-transactions?status=ACTIVE&limit=50"
+      );
       if (!response.ok) {
         throw new Error("Failed to fetch renewal requests");
       }
@@ -126,44 +225,20 @@ export function BookReservations() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, debouncedSearchTerm]);
 
   useEffect(() => {
     fetchReservations();
+  }, [fetchReservations]);
+
+  useEffect(() => {
     fetchRenewalRequests();
-  }, []);
-
-  const filteredReservations = reservations.filter((reservation) => {
-    const matchesSearch =
-      searchTerm === "" ||
-      reservation.borrowerName
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      reservation.bookTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      reservation.bookId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      reservation.id.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === "all" ||
-      reservation.status.toLowerCase().includes(statusFilter.toLowerCase());
-
-    return matchesSearch && matchesStatus;
-  });
-
-  const filteredRenewalRequests = renewalRequests.filter((request) => {
-    const matchesSearch =
-      searchTerm === "" ||
-      request.user?.firstName
-        ?.toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      request.user?.lastName
-        ?.toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      request.book?.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.id.toLowerCase().includes(searchTerm.toLowerCase());
-
-    return matchesSearch;
-  });
+  }, [fetchRenewalRequests]);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -542,7 +617,7 @@ export function BookReservations() {
                   <div className="flex justify-between items-center">
                     <h3 className="text-lg font-semibold">Book Reservations</h3>
                     <p className="text-sm text-gray-600">
-                      {reservations.length} reservations found
+                      {totalItems} reservations found
                     </p>
                   </div>
                 </div>
@@ -560,7 +635,7 @@ export function BookReservations() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredReservations.length === 0 ? (
+                    {paginatedReservations.length === 0 ? (
                       <TableRow>
                         <TableCell
                           colSpan={8}
@@ -570,7 +645,7 @@ export function BookReservations() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredReservations.map((reservation) => (
+                      paginatedReservations.map((reservation) => (
                         <TableRow key={reservation.id}>
                           <TableCell className="font-mono text-sm">
                             {reservation.id}
@@ -639,6 +714,31 @@ export function BookReservations() {
                     )}
                   </TableBody>
                 </Table>
+                {totalPages > 1 && (
+                  <div className="flex justify-center items-center gap-2 mt-4">
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        setCurrentPage((prev) => Math.max(1, prev - 1))
+                      }
+                      disabled={currentPage === 1}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="text-sm text-gray-600">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                      }
+                      disabled={currentPage === totalPages}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -699,7 +799,7 @@ export function BookReservations() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredRenewalRequests.map((request) => (
+                      filteredRenewalRequests.slice(0, 20).map((request) => (
                         <TableRow key={request.id}>
                           <TableCell className="font-mono text-sm">
                             {request.id}
@@ -746,6 +846,12 @@ export function BookReservations() {
                     )}
                   </TableBody>
                 </Table>
+                {filteredRenewalRequests.length > 20 && (
+                  <div className="p-4 text-center text-sm text-gray-600">
+                    Showing first 20 renewal requests. Use search to find
+                    specific items.
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

@@ -98,13 +98,11 @@ model bookreservation {
   conditionNotes        String?                // Optional: Reservation notes
   fulfilledDate         DateTime?              // When reservation was fulfilled
   cancelledDate         DateTime?              // When reservation was cancelled
-  cancelledReason       String?                // Reason for cancellation
-  created_at            DateTime               @default(now())
-  updated_at            DateTime               @updatedAt
-  expiryDate            DateTime?              // Legacy field - kept for compatibility
-  notes                 String?                // Legacy field - kept for compatibility
-  notificationsSent     Int?                   // Legacy field - kept for compatibility
-  priority              String?                // Legacy field - kept for compatibility
+  notes                 String?                // Optional: Reservation notes
+  priority              Int                    @default(1) // Priority number for queue management
+  notificationsSent     Int                    @default(0) // Number of notifications sent
+  librarianId           String?                // ID of librarian who processed this reservation
+  librarianNotes        String?                // Notes from librarian
   book                  book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
   user                  user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
   bookcopy              bookcopy?              @relation(fields: [bookCopyId], references: [id])
@@ -113,27 +111,28 @@ model bookreservation {
   @@index([userId], map: "BookReservation_userId_fkey")
   @@index([status], map: "idx_book_reservation_status")
   @@index([reservationDate], map: "idx_book_reservation_date")
+  @@index([priority], map: "idx_book_reservation_priority")
+  @@index([bookId, status], map: "idx_book_reservation_book_status")
+  @@index([userId, status], map: "idx_book_reservation_user_status")
 }
 
 model borrowtransaction {
-  id                String                             @id
+  id                String                    @id
   userId            String
   bookId            String
   bookCopyId        String
-  borrowDate        DateTime                           @default(now())
+  borrowDate        DateTime                  @default(now())
   dueDate           DateTime
   returnDate        DateTime?
-  initialCondition  borrowtransaction_initialCondition
-  returnCondition   borrowtransaction_returnCondition?
-  status            borrowtransaction_status           @default(ACTIVE)
-  librarianId       String?
+  status            borrowtransaction_status  @default(ACTIVE)
+  librarianId       String?                  // ID of librarian who processed the transaction
   notes             String?
-  bookcopy          bookcopy                           @relation(fields: [bookCopyId], references: [id], map: "BorrowTransaction_bookCopyId_fkey")
-  book              book                               @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
-  user              user                               @relation(fields: [userId], references: [id], map: "BorrowTransaction_userId_fkey")
-  librarian         user?                              @relation("LibrarianBorrows", fields: [librarianId], references: [id])
-  fine              fine?
-  returnTransaction return_transaction?
+  fine              fine[]
+  return_transaction return_transaction[]
+  book              book                     @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
+  bookcopy          bookcopy                 @relation(fields: [bookCopyId], references: [id], map: "BorrowTransaction_bookCopyId_fkey")
+  user              user                     @relation(fields: [userId], references: [id], map: "BorrowTransaction_userId_fkey")
+  librarian         user?                    @relation("LibrarianBorrows", fields: [librarianId], references: [id])
 
   @@index([bookCopyId], map: "BorrowTransaction_bookCopyId_fkey")
   @@index([bookId], map: "BorrowTransaction_bookId_fkey")
@@ -142,6 +141,9 @@ model borrowtransaction {
   @@index([userId], map: "idx_borrow_transaction_user")
   @@index([status], map: "idx_borrow_transaction_status")
   @@index([librarianId], map: "borrowtransaction_librarianId_fkey")
+  @@index([dueDate], map: "idx_borrow_transaction_due_date")
+  @@index([status, dueDate], map: "idx_borrow_transaction_status_due")
+  @@index([userId, status], map: "idx_borrow_transaction_user_status")
 }
 
 model conditionchange {
@@ -224,6 +226,14 @@ model user {
   returnTransaction           return_transaction[]
   librarianTransactions       transaction_log[]    @relation("LibrarianTransactions")
   transactionLogs             transaction_log[]
+
+  @@index([role], map: "idx_user_role")
+  @@index([status], map: "idx_user_status")
+  @@index([academicLevelType], map: "idx_user_academic_level")
+  @@index([firstName, lastName], map: "idx_user_name")
+  @@index([email], map: "idx_user_email")
+  @@index([role, status], map: "idx_user_role_status")
+  @@index([academicLevelType, status], map: "idx_user_academic_status")
 }
 
 model return_transaction {

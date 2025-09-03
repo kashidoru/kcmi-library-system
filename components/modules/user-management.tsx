@@ -167,6 +167,7 @@ export function UserManagement({ type }: UserManagementProps) {
   const [pendingUsers, setPendingUsers] = useState<User[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [academicLevelFilter, setAcademicLevelFilter] = useState("all");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
@@ -307,31 +308,32 @@ export function UserManagement({ type }: UserManagementProps) {
     setRejectionReason("");
   };
 
-  const handlePhotoApproval = async (userId: string, photoType: 'studentPhoto' | 'idPhoto', action: 'approve' | 'reject') => {
+  const handlePhotoApproval = async (
+    userId: string,
+    photoType: "studentPhoto" | "idPhoto",
+    action: "approve" | "reject"
+  ) => {
     if (!userId || !photoType || !action) {
       return;
     }
 
     setIsProcessingApproval(true);
     try {
-      const response = await fetch(
-        `/api/users/${userId}/photo-approval`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            photoType: photoType,
-            action: action,
-            rejectionReason:
-              action === "reject"
-                ? 'Photo does not meet requirements'
-                : undefined,
-            librarianId: currentUser?.id,
-          }),
-        }
-      );
+      const response = await fetch(`/api/users/${userId}/photo-approval`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          photoType: photoType,
+          action: action,
+          rejectionReason:
+            action === "reject"
+              ? "Photo does not meet requirements"
+              : undefined,
+          librarianId: currentUser?.id,
+        }),
+      });
 
       if (!response.ok) {
         throw new Error("Failed to process photo approval");
@@ -353,17 +355,18 @@ export function UserManagement({ type }: UserManagementProps) {
         }
 
         // Show success message
-        const photoTypeName = photoType === 'studentPhoto' ? 'Student Photo' : 'School ID Photo';
-        const actionText = action === 'approve' ? 'approved' : 'rejected';
-        
+        const photoTypeName =
+          photoType === "studentPhoto" ? "Student Photo" : "School ID Photo";
+        const actionText = action === "approve" ? "approved" : "rejected";
+
         toast.success(`${photoTypeName} ${actionText}`, {
           description: `Email notification sent to user`,
           duration: 3000,
         });
-        
+
         // Refresh users to update the UI
         await refreshUsers();
-        
+
         // Close the view dialog if both photos are approved and account is activated
         if (data.accountActivated) {
           setIsViewDialogOpen(false);
@@ -808,8 +811,6 @@ export function UserManagement({ type }: UserManagementProps) {
     }
   };
 
-
-
   // Handle deactivate user
   const handleDeactivateUser = async (user: User) => {
     try {
@@ -845,7 +846,16 @@ export function UserManagement({ type }: UserManagementProps) {
       (statusFilter === "active" && user.status === "ACTIVE") ||
       (statusFilter === "inactive" && user.status === "INACTIVE");
 
-    return matchesSearch && matchesStatus;
+    const matchesAcademicLevel =
+      academicLevelFilter === "all" ||
+      (academicLevelFilter === "elementary" &&
+        user.academicLevelType === "elementary") ||
+      (academicLevelFilter === "highschool" &&
+        user.academicLevelType === "highschool") ||
+      (academicLevelFilter === "college" &&
+        user.academicLevelType === "college");
+
+    return matchesSearch && matchesStatus && matchesAcademicLevel;
   });
 
   const filteredPendingUsers = pendingUsers.filter(
@@ -1256,16 +1266,66 @@ export function UserManagement({ type }: UserManagementProps) {
               />
             </div>
             {activeTab === "active" && (
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
+              <>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                  </SelectContent>
+                </Select>
+                {type === "student" && (
+                  <Select
+                    value={academicLevelFilter}
+                    onValueChange={setAcademicLevelFilter}
+                  >
+                    <SelectTrigger className="w-48">
+                      <SelectValue placeholder="Filter by academic level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Academic Levels</SelectItem>
+                      <SelectItem value="elementary">Elementary</SelectItem>
+                      <SelectItem value="highschool">High School</SelectItem>
+                      <SelectItem value="college">College</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+                {type === "teacher" && (
+                  <Select
+                    value={academicLevelFilter}
+                    onValueChange={setAcademicLevelFilter}
+                  >
+                    <SelectTrigger className="w-48">
+                      <SelectValue placeholder="Filter by department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Departments</SelectItem>
+                      <SelectItem value="elementary">Elementary</SelectItem>
+                      <SelectItem value="highschool">High School</SelectItem>
+                      <SelectItem value="college">College</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+                {type === "librarian" && (
+                  <Select
+                    value={academicLevelFilter}
+                    onValueChange={setAcademicLevelFilter}
+                  >
+                    <SelectTrigger className="w-48">
+                      <SelectValue placeholder="Filter by role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Roles</SelectItem>
+                      <SelectItem value="elementary">Elementary</SelectItem>
+                      <SelectItem value="highschool">High School</SelectItem>
+                      <SelectItem value="college">College</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -2335,7 +2395,10 @@ export function UserManagement({ type }: UserManagementProps) {
                                   alt="Student Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
                                   onLoad={() => {
-                                    console.log('✅ Student photo loaded successfully:', selectedUser.studentPhoto);
+                                    console.log(
+                                      "✅ Student photo loaded successfully:",
+                                      selectedUser.studentPhoto
+                                    );
                                   }}
                                   onClick={() => {
                                     setZoomedPhoto({
@@ -2348,7 +2411,10 @@ export function UserManagement({ type }: UserManagementProps) {
                                     setIsPhotoZoomOpen(true);
                                   }}
                                   onError={(e) => {
-                                    console.error('❌ ID photo failed to load:', selectedUser.idPhoto);
+                                    console.error(
+                                      "❌ ID photo failed to load:",
+                                      selectedUser.idPhoto
+                                    );
                                     const target = e.target as HTMLImageElement;
                                     target.style.display = "none";
                                     const fallback =
@@ -2403,7 +2469,10 @@ export function UserManagement({ type }: UserManagementProps) {
                                   alt="School ID Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
                                   onLoad={() => {
-                                    console.log('✅ ID photo loaded successfully:', selectedUser.idPhoto);
+                                    console.log(
+                                      "✅ ID photo loaded successfully:",
+                                      selectedUser.idPhoto
+                                    );
                                   }}
                                   onClick={() => {
                                     setZoomedPhoto({
@@ -2461,41 +2530,63 @@ export function UserManagement({ type }: UserManagementProps) {
                             <CheckCircle className="w-4 h-4" />
                             Photo Approval Actions
                           </h4>
-                          
+
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {/* Student Photo Approval */}
                             <div className="space-y-2">
-                              <p className="text-xs font-medium text-blue-800">Student Photo</p>
+                              <p className="text-xs font-medium text-blue-800">
+                                Student Photo
+                              </p>
                               <div className="flex gap-2">
-                                {selectedUser.studentPhoto && !selectedUser.studentPhotoApproved && !selectedUser.studentPhotoRejected && (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      onClick={() => handlePhotoApproval(selectedUser.id, 'studentPhoto', 'approve')}
-                                      className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 py-1 h-7"
-                                    >
-                                      <Check className="w-3 h-3 mr-1" />
-                                      Approve
-                                    </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => handlePhotoApproval(selectedUser.id, 'studentPhoto', 'reject')}
-                                      className="text-red-600 border-red-300 hover:bg-red-50 text-xs px-2 py-1 h-7"
-                                    >
-                                      <X className="w-3 h-3 mr-1" />
-                                      Reject
-                                    </Button>
-                                  </>
-                                )}
+                                {selectedUser.studentPhoto &&
+                                  !selectedUser.studentPhotoApproved &&
+                                  !selectedUser.studentPhotoRejected && (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        onClick={() =>
+                                          handlePhotoApproval(
+                                            selectedUser.id,
+                                            "studentPhoto",
+                                            "approve"
+                                          )
+                                        }
+                                        className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 py-1 h-7"
+                                      >
+                                        <Check className="w-3 h-3 mr-1" />
+                                        Approve
+                                      </Button>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                          handlePhotoApproval(
+                                            selectedUser.id,
+                                            "studentPhoto",
+                                            "reject"
+                                          )
+                                        }
+                                        className="text-red-600 border-red-300 hover:bg-red-50 text-xs px-2 py-1 h-7"
+                                      >
+                                        <X className="w-3 h-3 mr-1" />
+                                        Reject
+                                      </Button>
+                                    </>
+                                  )}
                                 {selectedUser.studentPhotoApproved && (
-                                  <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
+                                  <Badge
+                                    variant="secondary"
+                                    className="bg-green-100 text-green-800 text-xs"
+                                  >
                                     <Check className="w-3 h-3 mr-1" />
                                     Approved
                                   </Badge>
                                 )}
                                 {selectedUser.studentPhotoRejected && (
-                                  <Badge variant="secondary" className="bg-red-100 text-red-800 text-xs">
+                                  <Badge
+                                    variant="secondary"
+                                    className="bg-red-100 text-red-800 text-xs"
+                                  >
                                     <X className="w-3 h-3 mr-1" />
                                     Rejected
                                   </Badge>
@@ -2505,37 +2596,59 @@ export function UserManagement({ type }: UserManagementProps) {
 
                             {/* ID Photo Approval */}
                             <div className="space-y-2">
-                              <p className="text-xs font-medium text-blue-800">School ID Photo</p>
+                              <p className="text-xs font-medium text-blue-800">
+                                School ID Photo
+                              </p>
                               <div className="flex gap-2">
-                                {selectedUser.idPhoto && !selectedUser.idPhotoApproved && !selectedUser.idPhotoRejected && (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      onClick={() => handlePhotoApproval(selectedUser.id, 'idPhoto', 'approve')}
-                                      className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 py-1 h-7"
-                                    >
-                                      <Check className="w-3 h-3 mr-1" />
-                                      Approve
-                                    </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => handlePhotoApproval(selectedUser.id, 'idPhoto', 'reject')}
-                                      className="text-red-600 border-red-300 hover:bg-red-50 text-xs px-2 py-1 h-7"
-                                    >
-                                      <X className="w-3 h-3 mr-1" />
-                                      Reject
-                                    </Button>
-                                  </>
-                                )}
+                                {selectedUser.idPhoto &&
+                                  !selectedUser.idPhotoApproved &&
+                                  !selectedUser.idPhotoRejected && (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        onClick={() =>
+                                          handlePhotoApproval(
+                                            selectedUser.id,
+                                            "idPhoto",
+                                            "approve"
+                                          )
+                                        }
+                                        className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 py-1 h-7"
+                                      >
+                                        <Check className="w-3 h-3 mr-1" />
+                                        Approve
+                                      </Button>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                          handlePhotoApproval(
+                                            selectedUser.id,
+                                            "idPhoto",
+                                            "reject"
+                                          )
+                                        }
+                                        className="text-red-600 border-red-300 hover:bg-red-50 text-xs px-2 py-1 h-7"
+                                      >
+                                        <X className="w-3 h-3 mr-1" />
+                                        Reject
+                                      </Button>
+                                    </>
+                                  )}
                                 {selectedUser.idPhotoApproved && (
-                                  <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
+                                  <Badge
+                                    variant="secondary"
+                                    className="bg-green-100 text-green-800 text-xs"
+                                  >
                                     <Check className="w-3 h-3 mr-1" />
                                     Approved
                                   </Badge>
                                 )}
                                 {selectedUser.idPhotoRejected && (
-                                  <Badge variant="secondary" className="bg-red-100 text-red-800 text-xs">
+                                  <Badge
+                                    variant="secondary"
+                                    className="bg-red-100 text-red-800 text-xs"
+                                  >
                                     <X className="w-3 h-3 mr-1" />
                                     Rejected
                                   </Badge>
@@ -2547,19 +2660,22 @@ export function UserManagement({ type }: UserManagementProps) {
                           {/* Account Status */}
                           <div className="mt-4 pt-3 border-t border-blue-200">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-medium text-blue-800">Account Status</span>
-                              <Badge 
-                                variant="secondary" 
+                              <span className="text-xs font-medium text-blue-800">
+                                Account Status
+                              </span>
+                              <Badge
+                                variant="secondary"
                                 className={
-                                  selectedUser.studentPhotoApproved && selectedUser.idPhotoApproved
+                                  selectedUser.studentPhotoApproved &&
+                                  selectedUser.idPhotoApproved
                                     ? "bg-green-100 text-green-800"
                                     : "bg-yellow-100 text-yellow-800"
                                 }
                               >
-                                {selectedUser.studentPhotoApproved && selectedUser.idPhotoApproved
+                                {selectedUser.studentPhotoApproved &&
+                                selectedUser.idPhotoApproved
                                   ? "Ready to Activate"
-                                  : "Pending Photos"
-                                }
+                                  : "Pending Photos"}
                               </Badge>
                             </div>
                           </div>
@@ -2826,8 +2942,6 @@ export function UserManagement({ type }: UserManagementProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-
     </div>
   );
 }

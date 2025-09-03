@@ -8,6 +8,9 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status");
     const userId = searchParams.get("userId");
     const bookId = searchParams.get("bookId");
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "50");
+    const search = searchParams.get("search") || "";
 
     let whereClause: any = {};
 
@@ -23,6 +26,39 @@ export async function GET(request: NextRequest) {
       whereClause.bookId = bookId;
     }
 
+    // Add search functionality
+    if (search) {
+      whereClause.OR = [
+        {
+          user: {
+            OR: [
+              { firstName: { contains: search, mode: 'insensitive' } },
+              { lastName: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+            ],
+          },
+        },
+        {
+          book: {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { author: { contains: search, mode: 'insensitive' } },
+              { isbn: { contains: search, mode: 'insensitive' } },
+            ],
+          },
+        },
+      ];
+    }
+
+    // Calculate pagination
+    const skip = (page - 1) * limit;
+    
+    // Get total count for pagination
+    const totalCount = await prisma.bookreservation.count({
+      where: whereClause,
+    });
+
+    // Get paginated reservations with optimized includes
     const reservations = await prisma.bookreservation.findMany({
       where: whereClause,
       include: {
@@ -49,6 +85,8 @@ export async function GET(request: NextRequest) {
       orderBy: {
         reservationDate: "desc",
       },
+      skip,
+      take: limit,
     });
 
     // Transform the data to include borrower name and book title
@@ -72,7 +110,14 @@ export async function GET(request: NextRequest) {
       notes: reservation.notes,
     }));
 
-    return NextResponse.json(transformedReservations);
+    // Return paginated response
+    return NextResponse.json({
+      reservations: transformedReservations,
+      total: totalCount,
+      page,
+      limit,
+      totalPages: Math.ceil(totalCount / limit),
+    });
   } catch (error) {
     console.error("Error fetching book reservations:", error);
     return NextResponse.json(

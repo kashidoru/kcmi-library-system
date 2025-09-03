@@ -123,6 +123,9 @@ export function BorrowBooksEnhanced() {
     refreshTransactions: refreshBorrows,
   } = useBorrowTransactions();
 
+  // Ensure transactions is always an array to prevent filter errors
+  const safeTransactions = Array.isArray(transactions) ? transactions : [];
+
   // Handle pre-filled reservation data
   useEffect(() => {
     const storedData = sessionStorage.getItem("reservationData");
@@ -382,7 +385,7 @@ export function BorrowBooksEnhanced() {
     }
 
     // Check current borrowing status
-    const currentBorrows = transactions.filter(
+    const currentBorrows = safeTransactions.filter(
       (transaction) =>
         transaction.userId === selectedBorrower.id && !transaction.returnDate
     ).length;
@@ -471,7 +474,7 @@ export function BorrowBooksEnhanced() {
       for (const item of bulkBorrowItems) {
         try {
           // Check borrowing limit again before processing
-          const currentBorrows = transactions.filter(
+          const currentBorrows = safeTransactions.filter(
             (transaction) =>
               transaction.userId === item.borrower.id && !transaction.returnDate
           ).length;
@@ -1358,7 +1361,7 @@ export function BorrowBooksEnhanced() {
                   <div className="text-sm text-slate-600">
                     <span className="font-medium">Current Borrows:</span>{" "}
                     {
-                      transactions.filter(
+                      safeTransactions.filter(
                         (transaction) =>
                           transaction.userId === selectedBorrower.id &&
                           !transaction.returnDate

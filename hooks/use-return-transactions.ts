@@ -89,7 +89,19 @@ export function useReturnTransactions() {
         throw new Error(errorData.error || 'Failed to fetch return transactions');
       }
       const data = await response.json();
-      setTransactions(data);
+      
+      // Handle both paginated and direct array responses
+      let transactionsArray = [];
+      if (data?.transactions && Array.isArray(data.transactions)) {
+        transactionsArray = data.transactions;
+      } else if (Array.isArray(data)) {
+        transactionsArray = data;
+      } else {
+        console.warn("Unexpected return transactions data structure:", data);
+        transactionsArray = [];
+      }
+      
+      setTransactions(transactionsArray);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
       console.error('Error fetching return transactions:', err);

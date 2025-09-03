@@ -156,6 +156,9 @@ export function BorrowBooks() {
     refreshTransactions: refreshBorrows,
   } = useBorrowTransactions();
 
+  // Ensure transactions is always an array to prevent filter errors
+  const safeTransactions = Array.isArray(transactions) ? transactions : [];
+
   // Handle pre-filled reservation data
   useEffect(() => {
     const storedReservationData = sessionStorage.getItem("reservationData");
@@ -217,12 +220,12 @@ export function BorrowBooks() {
     fineAmount: number;
   } => {
     // Get current borrows from transactions
-    const currentBorrows = transactions.filter(
+    const currentBorrows = safeTransactions.filter(
       (transaction) => transaction.userId === userId && !transaction.returnDate
     ).length;
 
     // Check for overdue books
-    const overdueBooks = transactions.filter(
+    const overdueBooks = safeTransactions.filter(
       (transaction) =>
         transaction.userId === userId &&
         !transaction.returnDate &&
@@ -360,7 +363,7 @@ export function BorrowBooks() {
     }
 
     // Check borrowing limit
-    const currentBorrows = transactions.filter(
+    const currentBorrows = safeTransactions.filter(
       (transaction) =>
         transaction.userId === selectedBorrower.id && !transaction.returnDate
     ).length;
@@ -484,7 +487,7 @@ export function BorrowBooks() {
     }
 
     // Check current borrowing status
-    const currentBorrows = transactions.filter(
+    const currentBorrows = safeTransactions.filter(
       (transaction) =>
         transaction.userId === selectedBorrower.id && !transaction.returnDate
     ).length;
@@ -601,7 +604,7 @@ export function BorrowBooks() {
     }
 
     // Check current borrowing status
-    const currentBorrows = transactions.filter(
+    const currentBorrows = safeTransactions.filter(
       (transaction) =>
         transaction.userId === selectedBorrower.id && !transaction.returnDate
     ).length;
@@ -767,7 +770,7 @@ export function BorrowBooks() {
       for (const item of bulkBorrowItems) {
         try {
           // Check borrowing limit again before processing
-          const currentBorrows = transactions.filter(
+          const currentBorrows = safeTransactions.filter(
             (transaction) =>
               transaction.userId === item.borrower.id && !transaction.returnDate
           ).length;
@@ -1456,7 +1459,7 @@ export function BorrowBooks() {
                   <div className="text-sm text-gray-600">
                     <span className="font-medium">Current Borrows:</span>{" "}
                     {
-                      transactions.filter(
+                      safeTransactions.filter(
                         (transaction) =>
                           transaction.userId === selectedBorrower.id &&
                           !transaction.returnDate

@@ -3002,7 +3002,7 @@ export function BookInventoryEnhanced() {
                             bookId={copy.bookId}
                             isbn={book?.isbn || ""}
                             bookCopyId={copy.id}
-                            size={28}
+                            size={48}
                             showActions={false}
                             className="inline-block"
                             hideLabels
@@ -3984,7 +3984,10 @@ export function BookInventoryEnhanced() {
                         </div>
 
                         <div className="flex justify-center mt-3">
-                          <div data-copy-id={copy.id}>
+                          <div
+                            className="flex justify-center"
+                            data-copy-id={copy.id}
+                          >
                             <QRCode
                               bookId={selectedBook.id}
                               isbn={selectedBook.isbn}

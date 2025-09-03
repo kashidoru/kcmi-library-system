@@ -1,7 +1,6 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-
 import { useRouter } from "next/navigation";
 
 interface User {
@@ -86,6 +85,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, isClient]);
 
+  // Cross-tab communication for authentication
+  useEffect(() => {
+    if (!isClient) return;
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === "authToken" && e.newValue) {
+        // Another tab logged in, sync this tab
+        const token = e.newValue;
+        const userData = localStorage.getItem("user");
+        if (userData) {
+          try {
+            const user = JSON.parse(userData);
+            setUser(user);
+            setLastActivity(Date.now());
+            console.log("🔄 Synced authentication from other tab");
+          } catch (error) {
+            console.error("Error syncing user data:", error);
+          }
+        }
+      } else if (e.key === "authToken" && !e.newValue) {
+        // Another tab logged out, sync this tab
+        setUser(null);
+        setLastActivity(0);
+        console.log("🔄 Synced logout from other tab");
+      }
+    };
+
+    const handleMessage = (e: MessageEvent) => {
+      if (e.data && e.data.type === "AUTH_SYNC") {
+        if (e.data.action === "LOGIN" && e.data.user) {
+          setUser(e.data.user);
+          setLastActivity(Date.now());
+          console.log("🔄 Synced authentication from other tab via message");
+        } else if (e.data.action === "LOGOUT") {
+          setUser(null);
+          setLastActivity(0);
+          console.log("🔄 Synced logout from other tab via message");
+        }
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener("message", handleMessage);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("message", handleMessage);
+    };
+  }, [isClient]);
+
   const login = async (username: string, password: string) => {
     try {
       console.log("Auth context login called with:", { username, password });
@@ -150,13 +199,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (parsedData.success && parsedData.data && parsedData.data.user) {
         console.log("Login successful, setting user:", parsedData.data.user);
-        setUser(parsedData.data.user);
+
+        // Create user object with proper structure
+        const userObj = {
+          id: parsedData.data.user.id,
+          firstName: parsedData.data.user.fullName.split(" ")[0] || "",
+          lastName:
+            parsedData.data.user.fullName.split(" ").slice(1).join(" ") || "",
+          email: parsedData.data.user.email,
+          role: parsedData.data.user.role,
+          status: parsedData.data.user.status,
+        };
+
+        setUser(userObj);
         setLastActivity(Date.now());
 
-        // Store session token securely
+        // Store session data persistently
         if (parsedData.data.token) {
+          localStorage.setItem("authToken", parsedData.data.token);
           sessionStorage.setItem("authToken", parsedData.data.token);
         }
+
+        // Store user data persistently
+        localStorage.setItem("user", JSON.stringify(userObj));
+
+        // Generate unique session ID for this device
+        const sessionId = `session_${Date.now()}_${Math.random()
+          .toString(36)
+          .substr(2, 9)}`;
+        localStorage.setItem("sessionId", sessionId);
+
+        // Store device info for single device login
+        const deviceInfo = {
+          sessionId,
+          deviceId: `device_${navigator.userAgent.slice(0, 50)}_${Date.now()}`,
+          loginTime: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+        };
+        localStorage.setItem("deviceInfo", JSON.stringify(deviceInfo));
+
+        // Notify other tabs about login
+        window.postMessage(
+          {
+            type: "AUTH_SYNC",
+            action: "LOGIN",
+            user: userObj,
+          },
+          "*"
+        );
 
         // Reset login attempts on success
         delete loginAttempts[username];
@@ -186,7 +276,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Clear session data
     if (isClient) {
       sessionStorage.removeItem("authToken");
+      localStorage.removeItem("authToken");
       localStorage.removeItem("user");
+      localStorage.removeItem("sessionId");
+      localStorage.removeItem("deviceInfo");
+
+      // Notify other tabs about logout
+      window.postMessage(
+        {
+          type: "AUTH_SYNC",
+          action: "LOGOUT",
+        },
+        "*"
+      );
+
       router.push("/");
     }
   };
@@ -200,15 +303,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       // Check if user data exists in localStorage
       const userData = localStorage.getItem("user");
+      const token = localStorage.getItem("authToken");
+      const sessionId = localStorage.getItem("sessionId");
+      const deviceInfo = localStorage.getItem("deviceInfo");
 
-      if (userData) {
+      if (userData && token && sessionId && deviceInfo) {
         try {
           const user = JSON.parse(userData);
-          setUser(user);
-          setLastActivity(Date.now());
+          const device = JSON.parse(deviceInfo);
+
+          // Check if this is the same device (simple device validation)
+          const currentDeviceId = `device_${navigator.userAgent.slice(0, 50)}_${
+            device.loginTime
+          }`;
+
+          if (device.deviceId === currentDeviceId) {
+            setUser(user);
+            setLastActivity(Date.now());
+            console.log("✅ Session verified successfully");
+          } else {
+            // Different device detected, clear authentication
+            console.log(
+              "❌ Different device detected, clearing authentication"
+            );
+            logout();
+            return;
+          }
         } catch (error) {
           console.error("Error parsing user data:", error);
           localStorage.removeItem("user");
+          localStorage.removeItem("authToken");
+          localStorage.removeItem("sessionId");
+          localStorage.removeItem("deviceInfo");
           setUser(null);
         }
       } else {

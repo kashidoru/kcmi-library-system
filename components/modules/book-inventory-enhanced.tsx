@@ -83,6 +83,7 @@ interface Book {
   ddcClassification: string;
   callNumber: string;
   shelfLocation: string;
+  shelfLocationPrefix?: string;
   pages: number;
   totalCopies: number;
   availableCopies: number;
@@ -187,6 +188,7 @@ export function BookInventoryEnhanced() {
     condition: "GOOD" as BookCopy["condition"],
     status: "AVAILABLE" as BookCopy["status"],
     location: "",
+    locationSpec: "",
     userId: "", // For borrowed/reserved status
     dueDate: "", // For borrowed status
   });
@@ -619,6 +621,7 @@ export function BookInventoryEnhanced() {
       condition: "GOOD",
       status: "AVAILABLE",
       location: "",
+      locationSpec: "",
       userId: "",
       dueDate: "",
     });
@@ -1048,6 +1051,7 @@ export function BookInventoryEnhanced() {
           condition: copyFormData.condition,
           status: copyFormData.status,
           location: copyFormData.location,
+          locationSpec: (copyFormData as any).locationSpec || undefined,
           userId: copyFormData.userId || null,
           dueDate: copyFormData.dueDate || null,
         }),
@@ -1746,7 +1750,10 @@ export function BookInventoryEnhanced() {
       }
     }
 
-    setCopyFormData(formData);
+    setCopyFormData({
+      ...formData,
+      locationSpec: (formData as any).locationSpec || "",
+    });
     setIsEditCopyDialogOpen(true);
   };
 
@@ -2872,7 +2879,10 @@ export function BookInventoryEnhanced() {
                             setCopyFormData({
                               condition: "GOOD",
                               status: "AVAILABLE",
-                              location: book.shelfLocation,
+                              location:
+                                (book as any).shelfLocationPrefix ||
+                                book.shelfLocation,
+                              locationSpec: "",
                               userId: "",
                               dueDate: "",
                             });
@@ -3667,7 +3677,9 @@ export function BookInventoryEnhanced() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Fi">Fi — College</SelectItem>
-                      <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
+                      <SelectItem value="Fi/senH">
+                        Fi/senH — Senior High School
+                      </SelectItem>
                       <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
                       <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
                     </SelectContent>
@@ -3990,7 +4002,11 @@ export function BookInventoryEnhanced() {
                   setCopyFormData({
                     condition: "GOOD",
                     status: "AVAILABLE",
-                    location: selectedBook?.shelfLocation || "",
+                    location:
+                      (selectedBook as any)?.shelfLocationPrefix ||
+                      selectedBook?.shelfLocation ||
+                      "",
+                    locationSpec: "",
                     userId: "",
                     dueDate: "",
                   });
@@ -4068,11 +4084,17 @@ export function BookInventoryEnhanced() {
                 }
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={selectedBook?.shelfLocation || "Select location"} />
+                  <SelectValue
+                    placeholder={
+                      selectedBook?.shelfLocation || "Select location"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Fi">Fi — College</SelectItem>
-                  <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
+                  <SelectItem value="Fi/senH">
+                    Fi/senH — Senior High School
+                  </SelectItem>
                   <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
                   <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
                 </SelectContent>
@@ -4181,24 +4203,42 @@ export function BookInventoryEnhanced() {
               </Select>
             </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="location">Location</Label>
-              <Select
-                value={copyFormData.location}
-                onValueChange={(value: string) =>
-                  handleCopyInputChange("location", value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select location" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Fi">Fi — College</SelectItem>
-                  <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
-                  <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
-                  <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-2">
+                <Label htmlFor="baseLocation">Shelf Location</Label>
+                <Select
+                  value={
+                    copyFormData.location ||
+                    (selectedBook as any)?.shelfLocationPrefix ||
+                    ""
+                  }
+                  onValueChange={(value: string) =>
+                    handleCopyInputChange("location", value)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select shelf" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Fi">Fi — College</SelectItem>
+                    <SelectItem value="Fi/senH">
+                      Fi/senH — Senior High School
+                    </SelectItem>
+                    <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
+                    <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="locationSpec">Specification (optional)</Label>
+                <Input
+                  id="locationSpec"
+                  placeholder="e.g., A-1-01"
+                  onChange={(e) =>
+                    handleCopyInputChange("locationSpec" as any, e.target.value)
+                  }
+                />
+              </div>
             </div>
 
             {/* User selection for borrowed/reserved status */}

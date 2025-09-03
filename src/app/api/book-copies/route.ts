@@ -111,10 +111,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { bookId, copyNumber, condition, status, location, qr, dateAcquired, userId, dueDate } = body
+    const { bookId, copyNumber, condition, status, location, locationSpec, qr, dateAcquired, userId, dueDate } = body
     
-    // Validate required fields
-    if (!bookId || !condition || !status || !location) {
+    // Validate required fields (location will be derived from book.shelfLocationPrefix)
+    if (!bookId || !condition || !status) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -140,6 +140,7 @@ export async function POST(request: Request) {
     // Get the book to check if it exists
     const book = await prisma.book.findUnique({
       where: { id: bookId },
+      select: { shelfLocationPrefix: true }
     })
 
     if (!book) {
@@ -160,6 +161,15 @@ export async function POST(request: Request) {
       nextCopyNumber = existingCopies.length > 0 ? existingCopies[0].copyNumber + 1 : 1
     }
 
+    // Compose location from selected base (location) or book prefix, plus optional specification
+    const baseLocation = (typeof location === 'string' && location.trim().length > 0)
+      ? String(location)
+      : (book.shelfLocationPrefix || 'Fi')
+    const spec = (typeof locationSpec === 'string' && locationSpec.trim().length > 0)
+      ? ` ${locationSpec.trim()}`
+      : ''
+    const derivedLocation = `${baseLocation}${spec}`
+
     // Create new book copy
     const newCopy = await prisma.bookcopy.create({
       data: {
@@ -168,7 +178,7 @@ export async function POST(request: Request) {
         copyNumber: nextCopyNumber,
         condition: condition.toUpperCase() as any,
         status: status.toUpperCase() as any,
-        location,
+        location: derivedLocation,
         qr: qr || null,
         dateAcquired: dateAcquired ? new Date(dateAcquired) : new Date(),
         lastUpdated: new Date(),

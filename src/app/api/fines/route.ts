@@ -88,20 +88,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const parsedAmount = parseFloat(amount);
+    const parsedAmount = Number.parseFloat(String(amount));
 
-    // Create fine
+    // Create fine (align with existing schema: flat foreign keys)
     const fine = await prisma.fine.create({
       data: {
         id: randomUUID(),
+        transactionId: transactionId,
+        userId: userId,
         amount: parsedAmount,
         amountDue: parsedAmount,
+        amountPaid: 0,
         status: (status || "UNPAID").toUpperCase(),
         fineType: reason || "Overdue fine",
         notes,
         dateIssued: new Date(),
-        borrowtransaction: { connect: { id: transactionId } },
-        user: { connect: { id: userId } },
       },
     });
 

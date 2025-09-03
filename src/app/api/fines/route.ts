@@ -105,6 +105,17 @@ export async function POST(request: NextRequest) {
         )
       : 0;
 
+    // Idempotency: if a fine for this borrow already exists and is not PAID, return it
+    const existing = await prisma.fine.findFirst({
+      where: {
+        transactionId: String(transactionId),
+        NOT: { status: 'PAID' as any },
+      },
+    });
+    if (existing) {
+      return NextResponse.json(existing, { status: 200 });
+    }
+
     // Create fine (align with existing schema: flat foreign keys)
     const fine = await prisma.fine.create({
       data: {

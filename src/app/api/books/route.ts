@@ -286,13 +286,16 @@ export async function POST(request: Request) {
       console.log('Books API: Book created successfully:', createdBook.id)
 
       // Create the copies
+      // Compose copy location from base prefix + optional specification
+      const composedCopyLocation = `${bookData.shelfLocationPrefix}${bookData.shelfLocation ? ' ' + bookData.shelfLocation : ''}`
+
       const copiesToCreate = Array.from({ length: numberOfCopies }, (_, index) => ({
         id: `cp_${Date.now()}_${index}_${Math.random().toString(36).slice(2,6)}`,
         bookId: createdBook.id,
         copyNumber: index + 1,
         condition: (data.condition || 'GOOD') as any,
         status: 'AVAILABLE' as any,
-        location: String(data.location || 'Main'),
+        location: composedCopyLocation,
         dateAcquired: new Date(),
         lastUpdated: new Date(),
       }))

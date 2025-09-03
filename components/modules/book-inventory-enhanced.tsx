@@ -3943,13 +3943,13 @@ export function BookInventoryEnhanced() {
                 <Label className="text-sm font-medium">
                   Copies Information
                 </Label>
-                <div className="mt-2 space-y-3">
+                <div className="mt-2 grid grid-cols-1 gap-3">
                   {(bookCopies || [])
                     .filter((c) => c.bookId === selectedBook.id)
                     .map((copy) => (
                       <div
                         key={copy.id}
-                        className="p-3 bg-gray-50 rounded-lg border"
+                        className="p-3 bg-white rounded-lg border shadow-sm"
                       >
                         <div className="flex justify-between items-start mb-2">
                           <div>
@@ -3966,32 +3966,22 @@ export function BookInventoryEnhanced() {
                             {getStatusBadge(copy.status)}
                           </div>
                         </div>
-
-                        <div className="grid grid-cols-2 gap-4 text-xs">
+                        <div className="grid grid-cols-3 gap-3 text-xs">
                           <div>
                             <span className="font-medium">Location:</span>{" "}
                             {copy.location}
                           </div>
                           <div>
-                            <span className="font-medium">Last Updated:</span>{" "}
-                            {new Date(copy.lastUpdated).toLocaleDateString()}
+                            <span className="font-medium">Current Borrower:</span>{" "}
+                            {copy.borrowerName || "None"}
+                          </div>
+                          <div>
+                            <span className="font-medium">Due Date:</span>{" "}
+                            {copy.dueDate
+                              ? new Date(copy.dueDate).toLocaleDateString()
+                              : "Not applicable"}
                           </div>
                         </div>
-
-                        {copy.borrowerId && (
-                          <div className="mt-2 p-2 bg-blue-50 rounded text-xs">
-                            <span className="font-medium">
-                              Currently borrowed by:
-                            </span>{" "}
-                            {copy.borrowerName}
-                            {copy.dueDate && (
-                              <span className="ml-2 text-red-600">
-                                Due:{" "}
-                                {new Date(copy.dueDate).toLocaleDateString()}
-                              </span>
-                            )}
-                          </div>
-                        )}
 
                         <div className="flex justify-center mt-3">
                           <div data-copy-id={copy.id}>
@@ -3999,9 +3989,7 @@ export function BookInventoryEnhanced() {
                               bookId={selectedBook.id}
                               isbn={selectedBook.isbn}
                               bookCopyId={copy.id}
-                              title={selectedBook.title}
-                              copyNumber={copy.copyNumber}
-                              size={100}
+                              size={96}
                               showActions={true}
                             />
                           </div>

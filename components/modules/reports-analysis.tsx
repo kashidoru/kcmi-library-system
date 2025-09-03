@@ -67,6 +67,9 @@ export function ReportsAnalysis() {
   const [reportData, setReportData] = useState<any>(null);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
 
+  // Ensure reportData is always an array to prevent map/filter errors
+  const safeReportData = Array.isArray(reportData) ? reportData : [];
+
   const reportTypes = [
     {
       value: "total-borrowed",
@@ -160,7 +163,46 @@ export function ReportsAnalysis() {
 
       if (response.ok) {
         const data = await response.json();
-        const normalized = data?.data?.books ?? data?.books ?? data;
+
+        // Handle different response structures based on endpoint
+        let normalized = [];
+        if (endpoint.includes("borrow-transactions")) {
+          // Handle borrow transactions response
+          if (data?.transactions && Array.isArray(data.transactions)) {
+            normalized = data.transactions;
+          } else if (Array.isArray(data)) {
+            normalized = data;
+          } else {
+            console.warn(
+              "Unexpected borrow transactions data structure:",
+              data
+            );
+            normalized = [];
+          }
+        } else if (endpoint.includes("books")) {
+          // Handle books response
+          if (data?.data?.books && Array.isArray(data.data.books)) {
+            normalized = data.data.books;
+          } else if (data?.books && Array.isArray(data.books)) {
+            normalized = data.books;
+          } else if (Array.isArray(data)) {
+            normalized = data;
+          } else {
+            console.warn("Unexpected books data structure:", data);
+            normalized = [];
+          }
+        } else {
+          // Handle other endpoints (fines, lost-damaged, etc.)
+          if (data?.data && Array.isArray(data.data)) {
+            normalized = data.data;
+          } else if (Array.isArray(data)) {
+            normalized = data;
+          } else {
+            console.warn("Unexpected data structure:", data);
+            normalized = [];
+          }
+        }
+
         console.log(`Received data for ${selectedReport}:`, normalized);
         setReportData(normalized);
         generateAnalytics(normalized, selectedReport);
@@ -1029,18 +1071,19 @@ export function ReportsAnalysis() {
   };
 
   const renderStatusDistributionChart = () => {
-    if (!reportData || reportData.length === 0) return null;
+    if (!safeReportData || safeReportData.length === 0) return null;
 
     let statusData: { [key: string]: number } = {};
 
     switch (selectedReport) {
       case "total-borrowed":
         statusData = {
-          Active: reportData.filter((item: any) => item.status === "ACTIVE")
+          Active: safeReportData.filter((item: any) => item.status === "ACTIVE")
             .length,
-          Returned: reportData.filter((item: any) => item.status === "RETURNED")
-            .length,
-          Overdue: reportData.filter((item: any) => {
+          Returned: safeReportData.filter(
+            (item: any) => item.status === "RETURNED"
+          ).length,
+          Overdue: safeReportData.filter((item: any) => {
             if (item.status !== "ACTIVE") return false;
             const dueDate = new Date(item.dueDate);
             const today = new Date();
@@ -1050,22 +1093,23 @@ export function ReportsAnalysis() {
         break;
       case "overdue-fines":
         statusData = {
-          Paid: reportData.filter((fine: any) => fine.status === "PAID").length,
-          Unpaid: reportData.filter((fine: any) => fine.status === "UNPAID")
+          Paid: safeReportData.filter((fine: any) => fine.status === "PAID")
+            .length,
+          Unpaid: safeReportData.filter((fine: any) => fine.status === "UNPAID")
             .length,
         };
         break;
       case "lost-damaged":
         statusData = {
-          Pending: reportData.filter(
+          Pending: safeReportData.filter(
             (report: any) => report.status === "PENDING"
           ).length,
-          "On Process": reportData.filter(
+          "On Process": safeReportData.filter(
             (report: any) =>
               report.status === "RESOLVED" &&
               report.resolutionType === "FINE_PAID"
           ).length,
-          Resolved: reportData.filter(
+          Resolved: safeReportData.filter(
             (report: any) =>
               report.status === "RESOLVED" &&
               report.resolutionType !== "FINE_PAID"
@@ -1145,7 +1189,7 @@ export function ReportsAnalysis() {
       );
     }
 
-    if (!reportData || reportData.length === 0) {
+    if (!safeReportData || safeReportData.length === 0) {
       return (
         <Card>
           <CardContent className="p-8 text-center">
@@ -1185,7 +1229,7 @@ export function ReportsAnalysis() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.slice(0, 10).map((item: any) => (
+                  {safeReportData.slice(0, 10).map((item: any) => (
                     <TableRow key={item.id}>
                       <TableCell className="text-gray-900">
                         {item.book?.title || "Unknown"}
@@ -1246,7 +1290,7 @@ export function ReportsAnalysis() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.slice(0, 10).map((book: any) => {
+                  {safeReportData.slice(0, 10).map((book: any) => {
                     const borrowCount =
                       Number(book.borrowCount) ||
                       book.copies?.reduce((total: number, copy: any) => {
@@ -1373,7 +1417,7 @@ export function ReportsAnalysis() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.slice(0, 10).map((fine: any) => (
+                  {safeReportData.slice(0, 10).map((fine: any) => (
                     <TableRow key={fine.id}>
                       <TableCell className="text-gray-900">
                         {fine.fineType}
@@ -1433,7 +1477,7 @@ export function ReportsAnalysis() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.slice(0, 10).map((report: any) => (
+                  {safeReportData.slice(0, 10).map((report: any) => (
                     <TableRow key={report.id}>
                       <TableCell>
                         <Badge
@@ -1525,7 +1569,7 @@ export function ReportsAnalysis() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.slice(0, 10).map((record: any) => (
+                  {safeReportData.slice(0, 10).map((record: any) => (
                     <TableRow key={record.id}>
                       <TableCell className="text-gray-900">
                         {record.bookTitle || "Unknown"}

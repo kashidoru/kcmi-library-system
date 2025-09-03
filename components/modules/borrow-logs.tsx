@@ -72,7 +72,19 @@ export function BorrowLogs() {
       const response = await fetch("/api/borrow-transactions");
       if (response.ok) {
         const data = await response.json();
-        setTransactions(data);
+
+        // Handle both paginated and direct array responses
+        let transactionsArray = [];
+        if (data?.transactions && Array.isArray(data.transactions)) {
+          transactionsArray = data.transactions;
+        } else if (Array.isArray(data)) {
+          transactionsArray = data;
+        } else {
+          console.warn("Unexpected borrow transactions data structure:", data);
+          transactionsArray = [];
+        }
+
+        setTransactions(transactionsArray);
       }
     } catch (error) {
       console.error("Error fetching transactions:", error);
@@ -85,8 +97,11 @@ export function BorrowLogs() {
     fetchTransactions();
   }, []);
 
+  // Ensure transactions is always an array to prevent map errors
+  const safeTransactions = Array.isArray(transactions) ? transactions : [];
+
   // Convert transactions to log format for compatibility
-  const borrowLogs = transactions.map((txn) => ({
+  const borrowLogs = safeTransactions.map((txn) => ({
     id: txn.id,
     transactionId: txn.id,
     borrowerId: txn.userId,
@@ -170,7 +185,7 @@ export function BorrowLogs() {
             Refresh Data
           </Button>
           <span className="text-sm text-gray-600">
-            Total: {transactions.length} | Loading: {loading ? "Yes" : "No"}
+            Total: {safeTransactions.length} | Loading: {loading ? "Yes" : "No"}
           </span>
           <Button>
             <Download className="w-4 h-4 mr-2" />
@@ -186,7 +201,7 @@ export function BorrowLogs() {
             <CardTitle className="text-sm font-medium">Total Borrows</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{transactions.length}</div>
+            <div className="text-2xl font-bold">{safeTransactions.length}</div>
             <p className="text-xs text-muted-foreground">All time</p>
           </CardContent>
         </Card>
@@ -199,7 +214,7 @@ export function BorrowLogs() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {transactions.filter((t) => !t.returnDate).length}
+              {safeTransactions.filter((t) => !t.returnDate).length}
             </div>
             <p className="text-xs text-muted-foreground">Currently borrowed</p>
           </CardContent>
@@ -212,7 +227,7 @@ export function BorrowLogs() {
           <CardContent>
             <div className="text-2xl font-bold text-red-600">
               {
-                transactions.filter(
+                safeTransactions.filter(
                   (t) => !t.returnDate && new Date(t.dueDate) < new Date()
                 ).length
               }
@@ -230,7 +245,7 @@ export function BorrowLogs() {
           <CardContent>
             <div className="text-2xl font-bold">
               {
-                transactions.filter(
+                safeTransactions.filter(
                   (t) =>
                     t.returnDate &&
                     new Date(t.returnDate).toDateString() ===

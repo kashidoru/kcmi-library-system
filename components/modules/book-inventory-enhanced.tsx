@@ -2684,15 +2684,47 @@ export function BookInventoryEnhanced() {
                 <div className="grid grid-cols-2 gap-6">
                   <div className="grid gap-3">
                     <Label
+                      htmlFor="shelfLocationPrefix"
+                      className="text-sm font-semibold text-gray-700"
+                    >
+                      Shelf Location (Base)
+                    </Label>
+                    <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                      <Select
+                        value={bookFormData.shelfLocationPrefix}
+                        onValueChange={(value: string) =>
+                          handleBookInputChange("shelfLocationPrefix", value)
+                        }
+                      >
+                        <SelectTrigger className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0">
+                          <SelectValue placeholder="Select shelf" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Fi">Fi — College</SelectItem>
+                          <SelectItem value="Fi/senH">
+                            Fi/senH — Senior High School
+                          </SelectItem>
+                          <SelectItem value="Fi/HS">
+                            Fi/HS — Highschool
+                          </SelectItem>
+                          <SelectItem value="Fi/E">
+                            Fi/E — Elementary
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="grid gap-3">
+                    <Label
                       htmlFor="location"
                       className="text-sm font-semibold text-gray-700"
                     >
-                      Shelf Location
+                      Specification (optional)
                     </Label>
                     <div className="border border-gray-200 rounded-lg p-3 bg-white">
                       <Input
                         id="location"
-                        placeholder="e.g., CS-001-A, MATH-205-B, LIT-101-C"
+                        placeholder="e.g., A-1-01"
                         value={bookFormData.location}
                         onChange={(e) =>
                           handleBookInputChange("location", e.target.value)

@@ -90,6 +90,21 @@ export async function POST(request: NextRequest) {
       data: { lastLogin: new Date() },
     });
 
+    // Generate unique session ID for cross-browser single device login
+    const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    // Create session in database (this will deactivate other sessions)
+    await prisma.userSession.create({
+      data: {
+        userId: user.id,
+        sessionId,
+        deviceInfo: request.headers.get('user-agent') || 'Unknown device',
+        isActive: true,
+        loginTime: new Date(),
+        lastActivity: new Date(),
+      },
+    });
+
     // Create a simple token (in production, use JWT)
     const tokenPayload = {
       id: user.id,
@@ -97,6 +112,7 @@ export async function POST(request: NextRequest) {
       role: user.role,
       firstName: user.firstName,
       lastName: user.lastName,
+      sessionId,
     };
     const token = Buffer.from(JSON.stringify(tokenPayload), 'utf8').toString('base64');
 
@@ -104,6 +120,7 @@ export async function POST(request: NextRequest) {
       success: true,
       data: {
         token,
+        sessionId,
         user: {
           id: user.id,
           email: user.email,

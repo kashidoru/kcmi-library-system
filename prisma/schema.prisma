@@ -103,6 +103,9 @@ model bookreservation {
   notificationsSent     Int                    @default(0) // Number of notifications sent
   librarianId           String?                // ID of librarian who processed this reservation
   librarianNotes        String?                // Notes from librarian
+  created_at            DateTime               @default(now()) // Preserve existing data
+  expiryDate            DateTime?              // Preserve existing data
+  updated_at            DateTime               @updatedAt // Preserve existing data
   book                  book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
   user                  user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
   bookcopy              bookcopy?              @relation(fields: [bookCopyId], references: [id])
@@ -125,8 +128,12 @@ model borrowtransaction {
   dueDate           DateTime
   returnDate        DateTime?
   status            borrowtransaction_status  @default(ACTIVE)
+  initialCondition  book_condition           @default(GOOD) // Preserve existing data
+  returnCondition   book_condition?          // Preserve existing data
   librarianId       String?                  // ID of librarian who processed the transaction
   notes             String?
+  created_at        DateTime                 @default(now()) // Preserve existing data
+  updated_at        DateTime?                @updatedAt // Preserve existing data
   fine              fine[]
   return_transaction return_transaction[]
   book              book                     @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
@@ -234,6 +241,24 @@ model user {
   @@index([email], map: "idx_user_email")
   @@index([role, status], map: "idx_user_role_status")
   @@index([academicLevelType, status], map: "idx_user_academic_status")
+  userSessions userSession[]
+}
+
+model userSession {
+  id            String   @id @default(cuid())
+  sessionId     String   @unique
+  userId        String
+  deviceInfo    String
+  loginTime     DateTime @default(now())
+  logoutTime    DateTime?
+  lastActivity  DateTime @default(now())
+  isActive      Boolean  @default(true)
+  user          user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_user_session_user")
+  @@index([sessionId], map: "idx_user_session_id")
+  @@index([isActive], map: "idx_user_session_active")
+  @@index([lastActivity], map: "idx_user_session_activity")
 }
 
 model return_transaction {

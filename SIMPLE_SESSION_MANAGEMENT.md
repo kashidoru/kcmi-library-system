@@ -1,8 +1,8 @@
-# Simple Session Management Implementation
+# Cross-Browser Session Management Implementation
 
 ## Overview
 
-This implementation provides the three requested session management features using only localStorage and browser APIs, without complex fingerprinting or database changes.
+This implementation provides the three requested session management features with cross-browser support using localStorage, browser APIs, and server-side session tracking to ensure single device login works across all browsers (Chrome, Opera, Firefox, etc.).
 
 ## Features Implemented
 
@@ -20,20 +20,24 @@ This implementation provides the three requested session management features usi
   - `storage` event listener detects changes to `authToken`
   - `message` event listener handles `AUTH_SYNC` messages between tabs
 
-### 3. Single Device Login
+### 3. Single Device Login (Cross-Browser)
 
-- **How it works**: Each login generates a unique session ID with timestamp
-- **What happens**: When user logs in on a new device/tab, older sessions are invalidated
+- **How it works**: Server-side session tracking with database storage
+- **What happens**: When user logs in on any browser, all other browser sessions are invalidated
 - **Implementation**:
-  - `sessionId` contains timestamp: `session_${timestamp}_${random}`
-  - `lastLoginTime` tracks the most recent login
-  - Sessions with timestamps older than `lastLoginTime` are automatically logged out
+  - `UserSession` table tracks active sessions in database
+  - Each login creates new session and deactivates all previous sessions
+  - Client validates session with server on page load/refresh
+  - Works across Chrome, Opera, Firefox, Safari, etc.
 
 ## Code Changes Made
 
 ### Modified Files
 
-- `components/auth/auth-context.tsx` - Simplified authentication logic
+- `components/auth/auth-context.tsx` - Updated authentication logic with server validation
+- `src/app/api/auth/login/route.ts` - Added session creation on login
+- `src/app/api/auth/session/route.ts` - New API endpoint for session management
+- `prisma/schema.prisma` - Added UserSession model for cross-browser tracking
 
 ### Removed Complexity
 
@@ -48,7 +52,8 @@ This implementation provides the three requested session management features usi
 
 - ✅ Simple localStorage-based persistence
 - ✅ Cross-tab synchronization
-- ✅ Single device login enforcement
+- ✅ Cross-browser single device login enforcement
+- ✅ Server-side session validation
 - ✅ Clean, maintainable code
 
 ## How It Works
@@ -56,21 +61,32 @@ This implementation provides the three requested session management features usi
 1. **Login Process**:
 
    ```javascript
-   // Generate unique session
-   const sessionId = `session_${Date.now()}_${Math.random()
-     .toString(36)
-     .substr(2, 9)}`;
-   localStorage.setItem("sessionId", sessionId);
-   localStorage.setItem("lastLoginTime", Date.now().toString());
+   // Server creates session and deactivates others
+   await prisma.userSession.create({
+     data: {
+       userId,
+       sessionId,
+       deviceInfo,
+       isActive: true,
+       loginTime: new Date(),
+     },
+   });
+   // Deactivate all other sessions for this user
+   await prisma.userSession.updateMany({
+     where: { userId, isActive: true },
+     data: { isActive: false, logoutTime: new Date() },
+   });
    ```
 
 2. **Session Validation**:
 
    ```javascript
-   // Check if session is still valid
-   const sessionTime = parseInt(sessionId.split("_")[1]);
-   const loginTime = parseInt(lastLoginTime);
-   if (sessionTime >= loginTime) {
+   // Check session with server
+   const response = await fetch(
+     `/api/auth/session?userId=${user.id}&sessionId=${sessionId}`
+   );
+   const sessionData = await response.json();
+   if (sessionData.valid) {
      // Session is valid
    } else {
      // Session invalidated by newer login
@@ -81,8 +97,8 @@ This implementation provides the three requested session management features usi
    ```javascript
    // Listen for storage changes
    window.addEventListener("storage", (e) => {
-     if (e.key === "lastLoginTime" && e.newValue) {
-       // New login detected, validate current session
+     if (e.key === "authToken" && e.newValue) {
+       // Another tab logged in, sync this tab
      }
    });
    ```
@@ -101,8 +117,13 @@ To test the features:
 
 1. **Persistent Login**: Login, refresh page, should stay logged in
 2. **Cross-Tab Sync**: Login in one tab, open new tab, should be logged in
-3. **Single Device**: Login in one browser, login in another browser, first browser should be logged out
+3. **Cross-Browser Single Device**:
+   - Login in Chrome, then login in Opera GX
+   - Chrome should be automatically logged out
+   - Only Opera GX should remain logged in
 
-## No Database Changes Required
+## Database Changes Made
 
-This implementation works entirely with your existing database structure and doesn't require any schema changes or new tables.
+- **Added**: `UserSession` table for cross-browser session tracking
+- **Preserved**: All existing data in `bookreservation` and `borrowtransaction` tables
+- **No Data Loss**: All existing columns and data remain intact

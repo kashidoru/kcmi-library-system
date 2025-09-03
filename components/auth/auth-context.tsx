@@ -43,26 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isClient) return;
 
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "lastLoginTime" && e.newValue) {
-        // New login detected, check if this tab has a valid session
-        const currentSessionId = localStorage.getItem("sessionId");
-        const lastLoginTime = localStorage.getItem("lastLoginTime");
-
-        if (currentSessionId && lastLoginTime) {
-          // Check if this session is still valid (created after the last login)
-          const sessionTime = parseInt(currentSessionId.split("_")[1]);
-          const loginTime = parseInt(lastLoginTime);
-
-          if (sessionTime < loginTime) {
-            // This session is older than the latest login, logout this tab
-            console.log("🔄 New login detected, logging out this tab");
-            setUser(null);
-            localStorage.removeItem("authToken");
-            localStorage.removeItem("user");
-            localStorage.removeItem("sessionId");
-          }
-        }
-      } else if (e.key === "authToken" && e.newValue) {
+      if (e.key === "authToken" && e.newValue) {
         // Another tab logged in, sync this tab
         const userData = localStorage.getItem("user");
         if (userData) {
@@ -152,15 +133,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Store user data persistently
         localStorage.setItem("user", JSON.stringify(userObj));
 
-        // Generate unique session ID for single device login
-        // This will invalidate any previous sessions on other devices/tabs
-        const sessionId = `session_${Date.now()}_${Math.random()
-          .toString(36)
-          .substr(2, 9)}`;
-        localStorage.setItem("sessionId", sessionId);
-
-        // Clear any existing sessions by updating the session timestamp
-        localStorage.setItem("lastLoginTime", Date.now().toString());
+        // Store session ID from server (for cross-browser single device login)
+        if (parsedData.data.sessionId) {
+          localStorage.setItem("sessionId", parsedData.data.sessionId);
+        }
 
         // Notify other tabs about login
         window.postMessage(
@@ -182,15 +158,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     setUser(null);
 
     // Clear session data
     if (isClient) {
+      const userData = localStorage.getItem("user");
+      const sessionId = localStorage.getItem("sessionId");
+
+      // Logout from server if we have session data
+      if (userData && sessionId) {
+        try {
+          const user = JSON.parse(userData);
+          await fetch(
+            `/api/auth/session?userId=${user.id}&sessionId=${sessionId}`,
+            {
+              method: "DELETE",
+            }
+          );
+        } catch (error) {
+          console.error("Error logging out from server:", error);
+        }
+      }
+
       localStorage.removeItem("authToken");
       localStorage.removeItem("user");
       localStorage.removeItem("sessionId");
-      localStorage.removeItem("lastLoginTime");
 
       // Notify other tabs about logout
       window.postMessage(
@@ -216,34 +209,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userData = localStorage.getItem("user");
       const token = localStorage.getItem("authToken");
       const sessionId = localStorage.getItem("sessionId");
-      const lastLoginTime = localStorage.getItem("lastLoginTime");
 
-      if (userData && token && sessionId && lastLoginTime) {
+      if (userData && token && sessionId) {
         try {
           const user = JSON.parse(userData);
 
-          // Verify session is still valid (not logged out by another device)
-          const sessionTime = parseInt(sessionId.split("_")[1]);
-          const loginTime = parseInt(lastLoginTime);
+          // Verify session with server (for cross-browser single device login)
+          const response = await fetch(
+            `/api/auth/session?userId=${user.id}&sessionId=${sessionId}`
+          );
+          const sessionData = await response.json();
 
-          if (sessionTime >= loginTime) {
+          if (sessionData.valid) {
             setUser(user);
-            console.log("✅ Session restored from localStorage");
+            console.log("✅ Session validated with server");
           } else {
             // Session is invalid, clear it
-            console.log("❌ Session invalidated by newer login");
+            console.log("❌ Session invalidated by server");
             localStorage.removeItem("user");
             localStorage.removeItem("authToken");
             localStorage.removeItem("sessionId");
-            localStorage.removeItem("lastLoginTime");
             setUser(null);
           }
         } catch (error) {
-          console.error("Error parsing user data:", error);
+          console.error("Error validating session:", error);
           localStorage.removeItem("user");
           localStorage.removeItem("authToken");
           localStorage.removeItem("sessionId");
-          localStorage.removeItem("lastLoginTime");
           setUser(null);
         }
       } else {

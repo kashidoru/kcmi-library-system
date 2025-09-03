@@ -65,14 +65,72 @@ export function DashboardStats() {
     try {
       setLoading(true);
 
-      // Fetch books and copies
-      const booksResponse = await fetch("/api/books");
-      if (!booksResponse.ok) {
-        throw new Error(`Failed to fetch books: ${booksResponse.status}`);
-      }
-      const booksData = await booksResponse.json();
+      // Create a timeout promise for 3 seconds
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(
+          () => reject(new Error("Request timeout - taking too long")),
+          3000
+        );
+      });
 
-      // Handle both paginated and non-paginated responses
+      // Fetch all data in parallel with timeout
+      const fetchPromise = Promise.all([
+        fetch("/api/books?limit=100").then((res) =>
+          res.ok
+            ? res.json()
+            : Promise.reject(new Error(`Books: ${res.status}`))
+        ),
+        fetch("/api/book-copies?limit=100").then((res) =>
+          res.ok
+            ? res.json()
+            : Promise.reject(new Error(`Copies: ${res.status}`))
+        ),
+        fetch("/api/users?limit=100").then((res) =>
+          res.ok
+            ? res.json()
+            : Promise.reject(new Error(`Users: ${res.status}`))
+        ),
+        fetch("/api/borrow-transactions?limit=100").then((res) =>
+          res.ok
+            ? res.json()
+            : Promise.reject(new Error(`Transactions: ${res.status}`))
+        ),
+        fetch("/api/activity?limit=10")
+          .then((res) =>
+            res.ok
+              ? res.json()
+              : Promise.reject(new Error(`Activity: ${res.status}`))
+          )
+          .catch(() => ({ activities: [] })),
+        fetch("/api/fines?limit=100")
+          .then((res) =>
+            res.ok
+              ? res.json()
+              : Promise.reject(new Error(`Fines: ${res.status}`))
+          )
+          .catch(() => ({ fines: [] })),
+      ]);
+
+      // Race between fetch and timeout
+      const result = (await Promise.race([fetchPromise, timeoutPromise])) as [
+        any,
+        any,
+        any,
+        any,
+        any,
+        any
+      ];
+
+      const [
+        booksData,
+        copiesData,
+        usersData,
+        borrowData,
+        activityData,
+        finesData,
+      ] = result;
+
+      // Handle books data
       let books = [];
       if (booksData?.data?.books) {
         books = booksData.data.books;
@@ -85,16 +143,7 @@ export function DashboardStats() {
         books = [];
       }
 
-      // Fetch book copies
-      const copiesResponse = await fetch("/api/book-copies");
-      if (!copiesResponse.ok) {
-        throw new Error(
-          `Failed to fetch book copies: ${copiesResponse.status}`
-        );
-      }
-      const copiesData = await copiesResponse.json();
-
-      // Handle both paginated and non-paginated responses
+      // Handle copies data
       let copies = [];
       if (copiesData?.data?.copies) {
         copies = copiesData.data.copies;
@@ -107,20 +156,7 @@ export function DashboardStats() {
         copies = [];
       }
 
-      // Ensure copies is an array
-      if (!Array.isArray(copies)) {
-        console.warn("Copies response is not an array:", copies);
-        copies = [];
-      }
-
-      // Fetch users
-      const usersResponse = await fetch("/api/users");
-      if (!usersResponse.ok) {
-        throw new Error(`Failed to fetch users: ${usersResponse.status}`);
-      }
-      const usersData = await usersResponse.json();
-
-      // Handle both paginated and non-paginated responses
+      // Handle users data
       let users = [];
       if (usersData?.data?.users) {
         users = usersData.data.users;
@@ -133,16 +169,7 @@ export function DashboardStats() {
         users = [];
       }
 
-      // Fetch borrow transactions for analytics
-      const borrowResponse = await fetch("/api/borrow-transactions");
-      if (!borrowResponse.ok) {
-        throw new Error(
-          `Failed to fetch borrow transactions: ${borrowResponse.status}`
-        );
-      }
-      const borrowData = await borrowResponse.json();
-
-      // Handle both paginated and non-paginated responses
+      // Handle borrow transactions data
       let borrowTransactions = [];
       if (borrowData?.data?.transactions) {
         borrowTransactions = borrowData.data.transactions;
@@ -156,6 +183,30 @@ export function DashboardStats() {
           borrowData
         );
         borrowTransactions = [];
+      }
+
+      // Handle activity data
+      let recentActivity = [];
+      if (activityData?.data?.activities) {
+        recentActivity = activityData.data.activities;
+      } else if (activityData?.activities) {
+        recentActivity = activityData.activities;
+      } else if (Array.isArray(activityData)) {
+        recentActivity = activityData;
+      } else {
+        recentActivity = [];
+      }
+
+      // Handle fines data
+      let fines = [];
+      if (finesData?.data?.fines) {
+        fines = finesData.data.fines;
+      } else if (finesData?.fines) {
+        fines = finesData.fines;
+      } else if (Array.isArray(finesData)) {
+        fines = finesData;
+      } else {
+        fines = [];
       }
 
       // Calculate stats with proper validation
@@ -225,58 +276,14 @@ export function DashboardStats() {
         mostBorrowedBooks,
       });
 
-      // Generate weekly trends data (mock data for now)
+      // Generate weekly trends data
       const weeklyTrends = generateWeeklyTrends(borrowTransactions);
 
-      // Fetch recent activity from API
-      let recentActivity: any[] = [];
-      try {
-        const activityResponse = await fetch("/api/activity?limit=10");
-        if (activityResponse.ok) {
-          const activityData = await activityResponse.json();
-          // Handle both paginated and non-paginated responses
-          if (activityData?.data?.activities) {
-            recentActivity = activityData.data.activities;
-          } else if (activityData?.activities) {
-            recentActivity = activityData.activities;
-          } else if (Array.isArray(activityData)) {
-            recentActivity = activityData;
-          } else {
-            recentActivity = [];
-          }
-        }
-      } catch (activityError) {
-        console.warn("Failed to fetch activity:", activityError);
-        recentActivity = [];
-      }
-
-      // Fetch fines data
-      let totalFines = 0;
-      let pendingFines = 0;
-      try {
-        const finesResponse = await fetch("/api/fines");
-        if (finesResponse.ok) {
-          const finesData = await finesResponse.json();
-          // Handle both paginated and non-paginated responses
-          let fines = [];
-          if (finesData?.data?.fines) {
-            fines = finesData.data.fines;
-          } else if (finesData?.fines) {
-            fines = finesData.fines;
-          } else if (Array.isArray(finesData)) {
-            fines = finesData;
-          } else {
-            fines = [];
-          }
-
-          totalFines = Array.isArray(fines) ? fines.length : 0;
-          pendingFines = Array.isArray(fines)
-            ? fines.filter((f: any) => f.status === "UNPAID").length
-            : 0;
-        }
-      } catch (finesError) {
-        console.warn("Failed to fetch fines:", finesError);
-      }
+      // Calculate fines data
+      const totalFines = Array.isArray(fines) ? fines.length : 0;
+      const pendingFines = Array.isArray(fines)
+        ? fines.filter((f: any) => f.status === "UNPAID").length
+        : 0;
 
       setStats({
         totalBooks,
@@ -374,7 +381,37 @@ export function DashboardStats() {
   };
 
   if (loading) {
-    return <SkeletonDashboard />;
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">
+              Dashboard Overview
+            </h1>
+            <p className="text-slate-600 mt-1">Loading library statistics...</p>
+          </div>
+        </div>
+
+        <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <h3 className="text-lg font-medium text-slate-900 mb-2">
+            Loading Dashboard Data
+          </h3>
+          <p className="text-slate-600 mb-4">
+            Fetching real-time library statistics and trends
+          </p>
+          <div className="w-full bg-slate-200 rounded-full h-2">
+            <div
+              className="bg-blue-600 h-2 rounded-full animate-pulse"
+              style={{ width: "60%" }}
+            ></div>
+          </div>
+          <p className="text-sm text-slate-500 mt-2">
+            Expected loading time: &lt;3 seconds
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (error) {

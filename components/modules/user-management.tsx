@@ -846,16 +846,31 @@ export function UserManagement({ type }: UserManagementProps) {
       (statusFilter === "active" && user.status === "ACTIVE") ||
       (statusFilter === "inactive" && user.status === "INACTIVE");
 
-    const matchesAcademicLevel =
-      academicLevelFilter === "all" ||
-      (academicLevelFilter === "elementary" &&
-        user.academicLevelType === "elementary") ||
-      (academicLevelFilter === "highschool" &&
-        user.academicLevelType === "highschool") ||
-      (academicLevelFilter === "college" &&
-        user.academicLevelType === "college");
+    let matchesFilter = true;
 
-    return matchesSearch && matchesStatus && matchesAcademicLevel;
+    if (type === "student") {
+      // For students, filter by academic level
+      matchesFilter =
+        academicLevelFilter === "all" ||
+        (academicLevelFilter === "elementary" &&
+          user.academicLevelType === "elementary") ||
+        (academicLevelFilter === "highschool" &&
+          user.academicLevelType === "highschool") ||
+        (academicLevelFilter === "college" &&
+          user.academicLevelType === "college");
+    } else if (type === "teacher") {
+      // For teachers, filter by department
+      matchesFilter =
+        academicLevelFilter === "all" ||
+        user.department === academicLevelFilter;
+    } else if (type === "librarian") {
+      // For librarians, filter by role
+      matchesFilter =
+        academicLevelFilter === "all" ||
+        user.librarianRole === academicLevelFilter;
+    }
+
+    return matchesSearch && matchesStatus && matchesFilter;
   });
 
   const filteredPendingUsers = pendingUsers.filter(
@@ -1145,14 +1160,30 @@ export function UserManagement({ type }: UserManagementProps) {
                 {type === "teacher" && (
                   <div className="grid gap-2">
                     <Label htmlFor="department">Department</Label>
-                    <Input
-                      id="department"
-                      placeholder="Enter department (e.g., Mathematics, Science)"
+                    <Select
                       value={formData.department}
-                      onChange={(e) =>
-                        handleInputChange("department", e.target.value)
+                      onValueChange={(value) =>
+                        handleInputChange("department", value)
                       }
-                    />
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select department" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Elementary Department">
+                          Elementary Department
+                        </SelectItem>
+                        <SelectItem value="High School Department">
+                          High School Department
+                        </SelectItem>
+                        <SelectItem value="College of Education - BEED">
+                          College of Education - BEED
+                        </SelectItem>
+                        <SelectItem value="College of Education - BSED">
+                          College of Education - BSED
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
 
@@ -1169,14 +1200,11 @@ export function UserManagement({ type }: UserManagementProps) {
                         <SelectValue placeholder="Select librarian role" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Head Librarian">
-                          Head Librarian
+                        <SelectItem value="Main Librarian">
+                          Main Librarian
                         </SelectItem>
                         <SelectItem value="Assistant Librarian">
                           Assistant Librarian
-                        </SelectItem>
-                        <SelectItem value="Library Staff">
-                          Library Staff
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -1298,14 +1326,23 @@ export function UserManagement({ type }: UserManagementProps) {
                     value={academicLevelFilter}
                     onValueChange={setAcademicLevelFilter}
                   >
-                    <SelectTrigger className="w-48">
+                    <SelectTrigger className="w-64">
                       <SelectValue placeholder="Filter by department" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Departments</SelectItem>
-                      <SelectItem value="elementary">Elementary</SelectItem>
-                      <SelectItem value="highschool">High School</SelectItem>
-                      <SelectItem value="college">College</SelectItem>
+                      <SelectItem value="Elementary Department">
+                        Elementary Department
+                      </SelectItem>
+                      <SelectItem value="High School Department">
+                        High School Department
+                      </SelectItem>
+                      <SelectItem value="College of Education - BEED">
+                        College of Education - BEED
+                      </SelectItem>
+                      <SelectItem value="College of Education - BSED">
+                        College of Education - BSED
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 )}
@@ -1314,14 +1351,17 @@ export function UserManagement({ type }: UserManagementProps) {
                     value={academicLevelFilter}
                     onValueChange={setAcademicLevelFilter}
                   >
-                    <SelectTrigger className="w-48">
+                    <SelectTrigger className="w-64">
                       <SelectValue placeholder="Filter by role" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Roles</SelectItem>
-                      <SelectItem value="elementary">Elementary</SelectItem>
-                      <SelectItem value="highschool">High School</SelectItem>
-                      <SelectItem value="college">College</SelectItem>
+                      <SelectItem value="Main Librarian">
+                        Main Librarian
+                      </SelectItem>
+                      <SelectItem value="Assistant Librarian">
+                        Assistant Librarian
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 )}
@@ -1974,20 +2014,70 @@ export function UserManagement({ type }: UserManagementProps) {
 
             {type === "teacher" && (
               <div className="grid gap-2">
-                <Label>Department</Label>
-                <Input
+                <Label htmlFor="department">Department</Label>
+                <Select
                   value={formData.department}
-                  onChange={(e) =>
-                    handleInputChange("department", e.target.value)
+                  onValueChange={(value) =>
+                    handleInputChange("department", value)
                   }
-                  placeholder="Enter department"
-                />
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select department" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Elementary Department">
+                      Elementary Department
+                    </SelectItem>
+                    <SelectItem value="Junior High School Department">
+                      Junior High School Department
+                    </SelectItem>
+                    <SelectItem value="Senior High School Department">
+                      Senior High School Department
+                    </SelectItem>
+                    <SelectItem value="College of Education">
+                      College of Education
+                    </SelectItem>
+                    <SelectItem value="College of Business and Accountancy">
+                      College of Business and Accountancy
+                    </SelectItem>
+                    <SelectItem value="College of Engineering">
+                      College of Engineering
+                    </SelectItem>
+                    <SelectItem value="College of Computer Studies">
+                      College of Computer Studies
+                    </SelectItem>
+                    <SelectItem value="College of Arts and Sciences">
+                      College of Arts and Sciences
+                    </SelectItem>
+                    <SelectItem value="College of Criminal Justice">
+                      College of Criminal Justice
+                    </SelectItem>
+                    <SelectItem value="College of Hospitality Management">
+                      College of Hospitality Management
+                    </SelectItem>
+                    <SelectItem value="College of Maritime Education">
+                      College of Maritime Education
+                    </SelectItem>
+                    <SelectItem value="Graduate School">
+                      Graduate School
+                    </SelectItem>
+                    <SelectItem value="Administrative Services">
+                      Administrative Services
+                    </SelectItem>
+                    <SelectItem value="Student Affairs">
+                      Student Affairs
+                    </SelectItem>
+                    <SelectItem value="Research and Extension">
+                      Research and Extension
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             )}
 
             {type === "librarian" && (
               <div className="grid gap-2">
-                <Label>Role</Label>
+                <Label htmlFor="librarianRole">Role</Label>
                 <Select
                   value={formData.librarianRole}
                   onValueChange={(value) =>
@@ -1995,16 +2085,15 @@ export function UserManagement({ type }: UserManagementProps) {
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select role" />
+                    <SelectValue placeholder="Select librarian role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Head Librarian">
-                      Head Librarian
+                    <SelectItem value="Main Librarian">
+                      Main Librarian
                     </SelectItem>
                     <SelectItem value="Assistant Librarian">
                       Assistant Librarian
                     </SelectItem>
-                    <SelectItem value="Library Staff">Library Staff</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

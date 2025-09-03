@@ -272,15 +272,6 @@ export function QRCode({
           className="block"
           style={{ width: size, height: size }}
         />
-        <div className="text-xs text-center mt-1">
-          {title && (
-            <div className="font-medium text-gray-800 mb-1">{title}</div>
-          )}
-          {copyNumber && (
-            <div className="text-gray-600 mb-1">Copy #{copyNumber}</div>
-          )}
-          <div className="text-gray-500">{bookCopyId || bookId}</div>
-        </div>
       </div>
 
       {showActions && (

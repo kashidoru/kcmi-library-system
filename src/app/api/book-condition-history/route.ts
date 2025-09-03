@@ -103,6 +103,38 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Guard: prevent duplicate entries (same copy, same condition & reason) in short succession
+    const latestExisting = await prisma.conditionchange.findFirst({
+      where: { bookCopyId },
+      orderBy: { date: 'desc' }
+    })
+
+    if (latestExisting) {
+      const isSameCondition = String(latestExisting.newCondition).toUpperCase() === String(newCondition).toUpperCase()
+      const isSameReason = (latestExisting.reason || '').trim() === String(reason).trim()
+
+      // Consider duplicates if same payload within 2 minutes window
+      const twoMinutesMs = 2 * 60 * 1000
+      const withinWindow = Date.now() - new Date(latestExisting.date).getTime() < twoMinutesMs
+
+      if (isSameCondition && isSameReason && withinWindow) {
+        // Return existing record to avoid double-entry
+        return NextResponse.json({
+          id: latestExisting.id,
+          bookCopyId: latestExisting.bookCopyId,
+          bookTitle: undefined,
+          copyNumber: undefined,
+          previousCondition: latestExisting.previousCondition,
+          newCondition: latestExisting.newCondition,
+          reason: latestExisting.reason,
+          librarianId: latestExisting.librarianId,
+          librarianName: undefined,
+          changeDate: latestExisting.date,
+          severity: getSeverity(latestExisting.previousCondition as any, latestExisting.newCondition as any)
+        }, { status: 200 })
+      }
+    }
+
     // Get the current condition of the book copy using Prisma
     const currentCopy = await prisma.bookcopy.findUnique({
       where: { id: bookCopyId },

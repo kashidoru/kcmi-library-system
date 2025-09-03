@@ -180,6 +180,7 @@ export function BookInventoryEnhanced() {
     location: "",
     pages: "",
     copies: "1",
+    shelfLocationPrefix: "Fi",
   });
 
   const [copyFormData, setCopyFormData] = useState({
@@ -206,9 +207,9 @@ export function BookInventoryEnhanced() {
       return pattern.test(cleanISBN);
     }
 
-    // Check if it's ISBN-13 (13 digits, starts with 978 or 979)
+    // Check if it's ISBN-13 (13 digits)
     if (cleanISBN.length === 13) {
-      const pattern = /^97[89][0-9]{10}$/;
+      const pattern = /^[0-9]{13}$/;
       return pattern.test(cleanISBN);
     }
 
@@ -609,6 +610,7 @@ export function BookInventoryEnhanced() {
       location: "",
       pages: "",
       copies: "1",
+      shelfLocationPrefix: "Fi",
     });
   };
 
@@ -740,6 +742,7 @@ export function BookInventoryEnhanced() {
         isbn: formatISBN(bookFormData.isbn),
         ddc: bookFormData.ddc,
         edition: formatEdition(bookFormData.edition),
+        shelfLocationPrefix: (bookFormData as any).shelfLocationPrefix || "Fi",
       };
 
       const response = await fetch("/api/books", {
@@ -1700,6 +1703,7 @@ export function BookInventoryEnhanced() {
       location: book.shelfLocation,
       pages: book.pages.toString(),
       copies: book.totalCopies.toString(),
+      shelfLocationPrefix: (book as any).shelfLocationPrefix || "Fi",
     });
     setIsEditBookDialogOpen(true);
   };
@@ -2552,23 +2556,16 @@ export function BookInventoryEnhanced() {
                       Publication Year
                     </Label>
                     <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                      <Select
+                      <Input
+                        id="year"
+                        type="number"
+                        placeholder="2024"
                         value={bookFormData.year}
-                        onValueChange={(value: string) =>
-                          handleBookInputChange("year", value)
+                        onChange={(e) =>
+                          handleBookInputChange("year", e.target.value)
                         }
-                      >
-                        <SelectTrigger className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0">
-                          <SelectValue placeholder="Select year" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Array.from({ length: 2024 - 1900 + 1 }, (_, i) => (
-                            <SelectItem key={1900 + i} value={`${1900 + i}`}>
-                              {1900 + i}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+                      />
                     </div>
                   </div>
                   <div className="grid gap-3">
@@ -3515,23 +3512,16 @@ export function BookInventoryEnhanced() {
                   Publication Year
                 </Label>
                 <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                  <Select
+                  <Input
+                    id="year"
+                    type="number"
+                    placeholder="2024"
                     value={bookFormData.year}
-                    onValueChange={(value: string) =>
-                      handleBookInputChange("year", value)
+                    onChange={(e) =>
+                      handleBookInputChange("year", e.target.value)
                     }
-                  >
-                    <SelectTrigger className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0">
-                      <SelectValue placeholder="Select year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Array.from({ length: 2024 - 1900 + 1 }, (_, i) => (
-                        <SelectItem key={1900 + i} value={`${1900 + i}`}>
-                          {1900 + i}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+                  />
                 </div>
               </div>
               <div className="grid gap-3">
@@ -3638,23 +3628,51 @@ export function BookInventoryEnhanced() {
               </div>
             </div>
 
-            <div className="grid gap-3">
-              <Label
-                htmlFor="location"
-                className="text-sm font-semibold text-gray-700"
-              >
-                Shelf Location
-              </Label>
-              <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                <Input
-                  id="location"
-                  placeholder="CS-001-A"
-                  value={bookFormData.location}
-                  onChange={(e) =>
-                    handleBookInputChange("location", e.target.value)
-                  }
-                  className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
-                />
+            <div className="grid grid-cols-2 gap-6">
+              <div className="grid gap-3">
+                <Label
+                  htmlFor="location"
+                  className="text-sm font-semibold text-gray-700"
+                >
+                  Shelf Location
+                </Label>
+                <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                  <Input
+                    id="location"
+                    placeholder="CS-001-A"
+                    value={bookFormData.location}
+                    onChange={(e) =>
+                      handleBookInputChange("location", e.target.value)
+                    }
+                    className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3">
+                <Label
+                  htmlFor="shelfLocationPrefix"
+                  className="text-sm font-semibold text-gray-700"
+                >
+                  Shelf Location Prefix
+                </Label>
+                <div className="border border-gray-200 rounded-lg p-3 bg-white">
+                  <Select
+                    value={(bookFormData as any).shelfLocationPrefix || "Fi"}
+                    onValueChange={(value: string) =>
+                      handleBookInputChange("shelfLocationPrefix" as any, value)
+                    }
+                  >
+                    <SelectTrigger className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0">
+                      <SelectValue placeholder="Select shelf location" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Fi">Fi — College</SelectItem>
+                      <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
+                      <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
+                      <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
           </div>
@@ -4043,14 +4061,22 @@ export function BookInventoryEnhanced() {
 
             <div className="grid gap-2">
               <Label htmlFor="location">Location</Label>
-              <Input
-                id="location"
-                placeholder={selectedBook?.shelfLocation || "Enter location"}
+              <Select
                 value={copyFormData.location}
-                onChange={(e) =>
-                  handleCopyInputChange("location", e.target.value)
+                onValueChange={(value: string) =>
+                  handleCopyInputChange("location", value)
                 }
-              />
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={selectedBook?.shelfLocation || "Select location"} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Fi">Fi — College</SelectItem>
+                  <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
+                  <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
+                  <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* User selection for borrowed/reserved status */}
@@ -4157,14 +4183,22 @@ export function BookInventoryEnhanced() {
 
             <div className="grid gap-2">
               <Label htmlFor="location">Location</Label>
-              <Input
-                id="location"
-                placeholder="Enter location"
+              <Select
                 value={copyFormData.location}
-                onChange={(e) =>
-                  handleCopyInputChange("location", e.target.value)
+                onValueChange={(value: string) =>
+                  handleCopyInputChange("location", value)
                 }
-              />
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select location" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Fi">Fi — College</SelectItem>
+                  <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
+                  <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
+                  <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* User selection for borrowed/reserved status */}

@@ -112,10 +112,17 @@ export function OverdueTracking() {
   const fetchOverdueTransactions = async (showToast = false) => {
     try {
       setLoading(true);
-      const response = await fetch("/api/borrow-transactions");
+      const response = await fetch(
+        "/api/borrow-transactions?status=overdue&limit=500"
+      );
       if (response.ok) {
         const data = await response.json();
-        const overdue = data.filter((txn: any) => {
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data.transactions)
+          ? data.transactions
+          : [];
+        const overdue = list.filter((txn: any) => {
           const dueDate = new Date(txn.dueDate);
           const today = new Date();
           const isOverdue = !txn.returnDate && dueDate < today;
@@ -130,6 +137,8 @@ export function OverdueTracking() {
             description: `Found ${overdue.length} overdue books.`,
           });
         }
+      } else {
+        console.error("Overdue API error:", await response.text());
       }
     } catch (error) {
       console.error("Error fetching overdue transactions:", error);

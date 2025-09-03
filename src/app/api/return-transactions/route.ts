@@ -160,21 +160,27 @@ export async function POST(request: NextRequest) {
     // Create fine record if overdue
     let fineRecord = null;
     if (fineAmount > 0) {
-      fineRecord = await prisma.fine.create({
-        data: {
-          id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          transactionId: borrowTransactionId,
-          userId: borrowTransaction.userId,
-          amount: fineAmount,
-          amountPaid: 0,
-          amountDue: fineAmount,
-          fineType: 'Overdue fine',
-          daysOverdue: daysOverdue,
-          status: 'UNPAID',
-          dateIssued: new Date(),
-          notes: `Overdue book: ${borrowTransaction.book.title} - Returned ${daysOverdue} days late`,
-        },
-      });
+      try {
+        fineRecord = await prisma.fine.create({
+          data: {
+            id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            transactionId: borrowTransactionId,
+            userId: borrowTransaction.userId,
+            amount: fineAmount,
+            amountPaid: 0,
+            amountDue: fineAmount,
+            fineType: 'Overdue fine',
+            daysOverdue: daysOverdue,
+            status: 'UNPAID',
+            dateIssued: new Date(),
+            notes: `Overdue book: ${borrowTransaction.book.title} - Returned ${daysOverdue} days late`,
+          },
+        });
+      } catch (fineError) {
+        console.error('Failed to create fine record for overdue return:', fineError);
+        // Continue the return process even if fine creation fails to avoid blocking returns
+        fineRecord = null;
+      }
     }
 
     // Idempotency guard: if a return for this borrow was just created, return it

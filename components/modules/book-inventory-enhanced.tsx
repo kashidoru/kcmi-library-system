@@ -3005,6 +3005,7 @@ export function BookInventoryEnhanced() {
                             size={30}
                             showActions={false}
                             className="inline-block"
+                            hideLabels
                           />
                           <Button
                             {...({ variant: "ghost", size: "sm" } as any)}

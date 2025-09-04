@@ -51,7 +51,7 @@ import {
 import { Chart } from "@/components/ui/chart";
 import { generateReportsAnalysisPDF } from "@/lib/pdf-utils";
 
-export function ReportsAnalysis() {
+export function ReportsAnalysis({ initialReport }: { initialReport?: string } = {}) {
   const [selectedReport, setSelectedReport] = useState("total-borrowed");
   const [dateRange, setDateRange] = useState("current-semester");
   const [selectedLostDamagedReport, setSelectedLostDamagedReport] =
@@ -77,9 +77,21 @@ export function ReportsAnalysis() {
       }
     } catch {}
     // Fallback: derive from URL hash or initial load via sidebar active key
-    const hash = typeof window !== 'undefined' ? window.location.hash.replace('#','') : '';
+    const hash =
+      typeof window !== "undefined"
+        ? window.location.hash.replace("#", "")
+        : "";
     if (hash) setSelectedReport(hash);
   }, []);
+
+  useEffect(() => {
+    if (initialReport && initialReport !== selectedReport) {
+      setSelectedReport(initialReport);
+      try {
+        sessionStorage.setItem("reports:selected", initialReport);
+      } catch {}
+    }
+  }, [initialReport]);
 
   useEffect(() => {
     try {

@@ -96,13 +96,19 @@ function DashboardContent() {
       case "book-reservations":
         return <BookReservations />;
       case "reports-analysis":
-      case "total-borrowed":
-      case "most-borrowed":
-      case "unreturned":
-      case "lost-damaged":
-      case "overdue-fines":
-      case "book-condition":
         return <ReportsAnalysis />;
+      case "total-borrowed":
+        return <ReportsAnalysis initialReport="total-borrowed" />;
+      case "most-borrowed":
+        return <ReportsAnalysis initialReport="most-borrowed" />;
+      case "unreturned":
+        return <ReportsAnalysis initialReport="unreturned" />;
+      case "lost-damaged":
+        return <ReportsAnalysis initialReport="lost-damaged" />;
+      case "overdue-fines":
+        return <ReportsAnalysis initialReport="overdue-fines" />;
+      case "book-condition":
+        return <ReportsAnalysis initialReport="book-condition" />;
 
       default:
         return (

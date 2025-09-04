@@ -921,7 +921,7 @@ export function ReportsAnalysis() {
         </CardHeader>
         <CardContent>
           <Chart
-            type="line"
+            type="bar"
             className="h-64"
             data={{
               labels,
@@ -930,12 +930,10 @@ export function ReportsAnalysis() {
                   label: "Count",
                   data: values,
                   borderColor: "#111827",
-                  backgroundColor: "rgba(0,0,0,0.08)",
-                  tension: 0.3,
-                  fill: true,
-                  pointRadius: 3,
-                  pointBackgroundColor: "#111827",
-                  pointBorderWidth: 1,
+                  backgroundColor: "rgba(17,24,39,0.75)",
+                  borderWidth: 1,
+                  barThickness: 24,
+                  hoverBackgroundColor: "rgba(17,24,39,0.9)",
                 },
               ],
             }}
@@ -972,15 +970,16 @@ export function ReportsAnalysis() {
     ).map(([key, value]) => [key, Number(value)]) as [string, number][];
     if (categories.length === 0) return null;
 
+    // Muted but distinct palette for category clarity
     const colors = [
-      "bg-gray-900",
-      "bg-gray-700",
-      "bg-gray-600",
-      "bg-gray-500",
-      "bg-gray-400",
-      "bg-gray-300",
-      "bg-gray-200",
-      "bg-gray-100",
+      "bg-blue-600",
+      "bg-emerald-600",
+      "bg-amber-600",
+      "bg-rose-600",
+      "bg-violet-600",
+      "bg-sky-600",
+      "bg-teal-600",
+      "bg-stone-600",
     ];
 
     return (
@@ -1022,14 +1021,14 @@ export function ReportsAnalysis() {
                       const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
 
                       const colorMap: { [key: string]: string } = {
-                        "bg-gray-900": "#111827",
-                        "bg-gray-700": "#374151",
-                        "bg-gray-600": "#4b5563",
-                        "bg-gray-500": "#6b7280",
-                        "bg-gray-400": "#9ca3af",
-                        "bg-gray-300": "#d1d5db",
-                        "bg-gray-200": "#e5e7eb",
-                        "bg-gray-100": "#f3f4f6",
+                        "bg-blue-600": "#2563eb",
+                        "bg-emerald-600": "#059669",
+                        "bg-amber-600": "#d97706",
+                        "bg-rose-600": "#e11d48",
+                        "bg-violet-600": "#7c3aed",
+                        "bg-sky-600": "#0284c7",
+                        "bg-teal-600": "#0d9488",
+                        "bg-stone-600": "#57534e",
                       };
 
                       return (

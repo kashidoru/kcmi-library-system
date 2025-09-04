@@ -912,7 +912,7 @@ export function ReportsAnalysis() {
       <Card className="mb-6 border-0 shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-gray-800">
-            <TrendingUp className="w-5 h-5" />
+            <TrendingUp className="w-5 h-5 text-gray-700" />
             Monthly Trend Analysis
           </CardTitle>
           <CardDescription className="text-gray-600">
@@ -929,12 +929,12 @@ export function ReportsAnalysis() {
                 {
                   label: "Count",
                   data: values,
-                  borderColor: "#2563eb",
-                  backgroundColor: "rgba(37, 99, 235, 0.15)",
+                  borderColor: "#111827",
+                  backgroundColor: "rgba(0,0,0,0.08)",
                   tension: 0.3,
                   fill: true,
                   pointRadius: 3,
-                  pointBackgroundColor: "#2563eb",
+                  pointBackgroundColor: "#111827",
                   pointBorderWidth: 1,
                 },
               ],
@@ -973,21 +973,21 @@ export function ReportsAnalysis() {
     if (categories.length === 0) return null;
 
     const colors = [
-      "bg-blue-500",
-      "bg-green-500",
-      "bg-yellow-500",
-      "bg-red-500",
-      "bg-purple-500",
-      "bg-pink-500",
-      "bg-indigo-500",
-      "bg-orange-500",
+      "bg-gray-900",
+      "bg-gray-700",
+      "bg-gray-600",
+      "bg-gray-500",
+      "bg-gray-400",
+      "bg-gray-300",
+      "bg-gray-200",
+      "bg-gray-100",
     ];
 
     return (
       <Card className="mb-6 border-0 shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-gray-800">
-            <PieChart className="w-5 h-5" />
+            <PieChart className="w-5 h-5 text-gray-700" />
             Category Distribution
           </CardTitle>
           <CardDescription className="text-gray-600">
@@ -1022,14 +1022,14 @@ export function ReportsAnalysis() {
                       const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
 
                       const colorMap: { [key: string]: string } = {
-                        "bg-blue-500": "#3b82f6",
-                        "bg-green-500": "#10b981",
-                        "bg-yellow-500": "#f59e0b",
-                        "bg-red-500": "#ef4444",
-                        "bg-purple-500": "#8b5cf6",
-                        "bg-pink-500": "#ec4899",
-                        "bg-indigo-500": "#6366f1",
-                        "bg-orange-500": "#f97316",
+                        "bg-gray-900": "#111827",
+                        "bg-gray-700": "#374151",
+                        "bg-gray-600": "#4b5563",
+                        "bg-gray-500": "#6b7280",
+                        "bg-gray-400": "#9ca3af",
+                        "bg-gray-300": "#d1d5db",
+                        "bg-gray-200": "#e5e7eb",
+                        "bg-gray-100": "#f3f4f6",
                       };
 
                       return (
@@ -1124,10 +1124,10 @@ export function ReportsAnalysis() {
     if (statusEntries.length === 0) return null;
 
     const colors = [
-      "bg-green-500",
-      "bg-blue-500",
-      "bg-red-500",
-      "bg-yellow-500",
+      "bg-gray-800",
+      "bg-gray-600",
+      "bg-gray-500",
+      "bg-gray-300",
     ];
 
     return (

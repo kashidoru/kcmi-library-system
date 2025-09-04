@@ -73,8 +73,12 @@ export function ReportsAnalysis() {
       const fromSidebar = sessionStorage.getItem("reports:selected");
       if (fromSidebar) {
         setSelectedReport(fromSidebar);
+        return;
       }
     } catch {}
+    // Fallback: derive from URL hash or initial load via sidebar active key
+    const hash = typeof window !== 'undefined' ? window.location.hash.replace('#','') : '';
+    if (hash) setSelectedReport(hash);
   }, []);
 
   useEffect(() => {

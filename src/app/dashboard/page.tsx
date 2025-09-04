@@ -96,6 +96,12 @@ function DashboardContent() {
       case "book-reservations":
         return <BookReservations />;
       case "reports-analysis":
+      case "total-borrowed":
+      case "most-borrowed":
+      case "unreturned":
+      case "lost-damaged":
+      case "overdue-fines":
+      case "book-condition":
         return <ReportsAnalysis />;
 
       default:

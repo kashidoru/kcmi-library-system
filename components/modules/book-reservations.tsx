@@ -200,9 +200,20 @@ export function BookReservations() {
       }
       const data = await response.json();
 
+      // Normalize possible API shapes (paginated object or direct array)
+      let transactionsArray: any[] = [];
+      if (data && Array.isArray(data.transactions)) {
+        transactionsArray = data.transactions;
+      } else if (Array.isArray(data)) {
+        transactionsArray = data;
+      } else {
+        console.warn("Unexpected borrow-transactions response shape:", data);
+        transactionsArray = [];
+      }
+
       // Filter for books that can be renewed (not reserved, not overdue)
       const today = new Date();
-      const renewalRequests = data.filter((borrow: any) => {
+      const renewalRequests = transactionsArray.filter((borrow: any) => {
         const dueDate = new Date(borrow.dueDate);
         const daysUntilDue = Math.ceil(
           (dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)

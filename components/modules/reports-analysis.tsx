@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 
 import { Chart } from "@/components/ui/chart";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { generateReportsAnalysisPDF } from "@/lib/pdf-utils";
 
 export function ReportsAnalysis() {
@@ -1122,12 +1123,7 @@ export function ReportsAnalysis() {
     const statusEntries = Object.entries(statusData);
     if (statusEntries.length === 0) return null;
 
-    const colors = [
-      "bg-gray-800",
-      "bg-gray-600",
-      "bg-gray-500",
-      "bg-gray-300",
-    ];
+    const colors = ["bg-gray-800", "bg-gray-600", "bg-gray-500", "bg-gray-300"];
 
     return (
       <Card className="mb-6 border-0 shadow-sm">
@@ -1672,42 +1668,32 @@ export function ReportsAnalysis() {
           </div>
         </div>
 
-        {/* Report Type Selection */}
+        {/* Report Type Selection (Tabbed sub-modules) */}
         <Card className="mb-6 border-0 shadow-sm">
-          <CardHeader className="pb-4">
+          <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-gray-800">
               <BarChart3 className="w-5 h-5" />
               Select Report Type
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {reportTypes.map((report) => {
-                const IconComponent = report.icon;
-                return (
-                  <Button
-                    key={report.value}
-                    variant={
-                      selectedReport === report.value ? "default" : "outline"
-                    }
-                    className={`h-auto p-4 flex flex-col items-center gap-2 transition-all ${
-                      selectedReport === report.value
-                        ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md"
-                        : "border-gray-200 text-gray-700 hover:bg-gray-50 hover:border-gray-300"
-                    }`}
-                    onClick={() => setSelectedReport(report.value)}
-                  >
-                    <IconComponent className="w-5 h-5" />
-                    <span className="text-sm text-center font-medium">
+            <Tabs value={selectedReport} onValueChange={setSelectedReport}>
+              <TabsList className="w-full flex flex-wrap gap-2 bg-white border border-gray-200 p-1 rounded-md">
+                {reportTypes.map((report) => {
+                  const IconComponent = report.icon;
+                  return (
+                    <TabsTrigger
+                      key={report.value}
+                      value={report.value}
+                      className="data-[state=active]:bg-gray-900 data-[state=active]:text-white text-gray-700"
+                    >
+                      <IconComponent className="w-4 h-4 mr-2" />
                       {report.label}
-                    </span>
-                    <span className="text-xs text-center opacity-80">
-                      {report.description}
-                    </span>
-                  </Button>
-                );
-              })}
-            </div>
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
           </CardContent>
         </Card>
 

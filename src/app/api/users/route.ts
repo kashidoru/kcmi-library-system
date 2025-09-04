@@ -274,6 +274,13 @@ export async function POST(request: NextRequest) {
     // Create user with basic info first
     const passwordHash = password ? await bcrypt.hash(password, 10) : null;
 
+    // Enforce pending status for student/teacher self-registrations. Allow explicit status only for librarian creation.
+    const roleUpper = String(role).toUpperCase();
+    const requestedStatusUpper = status ? String(status).toUpperCase() : null;
+    const effectiveStatus = roleUpper === 'LIBRARIAN'
+      ? (requestedStatusUpper || 'PENDING')
+      : 'PENDING';
+
     let user = await prisma.user.create({
       data: {
         id: generatedId,
@@ -281,8 +288,8 @@ export async function POST(request: NextRequest) {
         middleInitial: middleInitial || undefined,
         lastName: lastName!,
         email: email!,
-        role: String(role).toUpperCase() as any,
-        status: (status ? String(status).toUpperCase() : "PENDING") as any,
+        role: roleUpper as any,
+        status: effectiveStatus as any,
         academicLevelType: academicLevelType || undefined,
         gradeLevel: gradeLevel || undefined,
         course: course || undefined,

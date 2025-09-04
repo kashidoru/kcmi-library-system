@@ -122,7 +122,14 @@ export function Sidebar({
       id: "reports",
       name: "Reports & Analysis",
       icon: BarChart3,
-      submodules: [],
+      submodules: [
+        { id: "total-borrowed", name: "Total Borrowed Books" },
+        { id: "most-borrowed", name: "Most Borrowed Books" },
+        { id: "unreturned", name: "Unreturned Books" },
+        { id: "lost-damaged", name: "Lost & Damaged Books" },
+        { id: "overdue-fines", name: "Overdue & Fine Collection" },
+        { id: "book-condition", name: "Book Condition History" },
+      ],
     },
   ];
 
@@ -220,9 +227,20 @@ export function Sidebar({
                             ? "bg-slate-100 text-slate-900"
                             : "text-slate-600 hover:bg-slate-50"
                         }`}
-                        onClick={() =>
-                          handleSubmoduleClick(module.id, submodule.id)
-                        }
+                        onClick={() => {
+                          if (module.id === "reports") {
+                            try {
+                              sessionStorage.setItem(
+                                "reports:selected",
+                                submodule.id
+                              );
+                            } catch {}
+                            setActiveModule("reports-analysis");
+                            setActiveSubmodule(submodule.id);
+                          } else {
+                            handleSubmoduleClick(module.id, submodule.id);
+                          }
+                        }}
                       >
                         <span className="ml-2 font-medium">
                           {submodule.name}

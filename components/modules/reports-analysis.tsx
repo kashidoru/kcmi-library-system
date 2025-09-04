@@ -49,7 +49,6 @@ import {
 } from "lucide-react";
 
 import { Chart } from "@/components/ui/chart";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { generateReportsAnalysisPDF } from "@/lib/pdf-utils";
 
 export function ReportsAnalysis() {
@@ -67,6 +66,22 @@ export function ReportsAnalysis() {
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState<any>(null);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
+
+  // Sync selected report with sidebar selection via session storage
+  useEffect(() => {
+    try {
+      const fromSidebar = sessionStorage.getItem("reports:selected");
+      if (fromSidebar) {
+        setSelectedReport(fromSidebar);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("reports:selected", selectedReport);
+    } catch {}
+  }, [selectedReport]);
 
   // Ensure reportData is always an array to prevent map/filter errors
   const safeReportData = Array.isArray(reportData) ? reportData : [];
@@ -1668,34 +1683,7 @@ export function ReportsAnalysis() {
           </div>
         </div>
 
-        {/* Report Type Selection (Tabbed sub-modules) */}
-        <Card className="mb-6 border-0 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-gray-800">
-              <BarChart3 className="w-5 h-5" />
-              Select Report Type
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Tabs value={selectedReport} onValueChange={setSelectedReport}>
-              <TabsList className="w-full flex flex-wrap gap-2 bg-white border border-gray-200 p-1 rounded-md">
-                {reportTypes.map((report) => {
-                  const IconComponent = report.icon;
-                  return (
-                    <TabsTrigger
-                      key={report.value}
-                      value={report.value}
-                      className="data-[state=active]:bg-gray-900 data-[state=active]:text-white text-gray-700"
-                    >
-                      <IconComponent className="w-4 h-4 mr-2" />
-                      {report.label}
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
-            </Tabs>
-          </CardContent>
-        </Card>
+        {/* Report type is now selected via sidebar submodules */}
 
         {/* Date Range Selection */}
         <Card className="mb-6 border-0 shadow-sm">

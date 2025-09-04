@@ -485,7 +485,7 @@ export function ReportsAnalysis() {
       case "total-borrowed":
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <Card className="border-l-4 border-l-blue-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Total Borrows
@@ -498,7 +498,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">All time</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-green-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Active Borrows
@@ -511,7 +511,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Currently borrowed</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-gray-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Returned Books
@@ -524,7 +524,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Successfully returned</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-orange-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Overdue Books
@@ -543,7 +543,7 @@ export function ReportsAnalysis() {
       case "most-borrowed":
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <Card className="border-l-4 border-l-blue-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Total Books
@@ -556,7 +556,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">In collection</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-green-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Average Borrows
@@ -569,7 +569,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Per book</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-purple-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Top Book
@@ -584,7 +584,7 @@ export function ReportsAnalysis() {
                 </p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-orange-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Categories
@@ -603,7 +603,7 @@ export function ReportsAnalysis() {
       case "unreturned":
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <Card className="border-l-4 border-l-blue-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Total Unreturned
@@ -616,7 +616,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Currently borrowed</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-red-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Overdue Books
@@ -629,7 +629,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Past due date</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-green-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Recently Borrowed
@@ -642,7 +642,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Not yet due</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-orange-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Total Fine Amount
@@ -661,7 +661,7 @@ export function ReportsAnalysis() {
       case "overdue-fines":
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <Card className="border-l-4 border-l-blue-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Total Fines
@@ -700,7 +700,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Successfully collected</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-orange-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Unpaid Fines
@@ -719,7 +719,7 @@ export function ReportsAnalysis() {
       case "lost-damaged":
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <Card className="border-l-4 border-l-blue-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Total Reports
@@ -792,7 +792,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Condition changes</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-green-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Excellent
@@ -865,7 +865,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Currently active</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-purple-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Students
@@ -878,7 +878,7 @@ export function ReportsAnalysis() {
                 <p className="text-xs text-gray-500">Student accounts</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-indigo-500">
+            <Card className="border-l-4 border-l-gray-400">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-gray-700">
                   Teachers

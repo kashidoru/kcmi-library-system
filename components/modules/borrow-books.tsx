@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -110,6 +111,7 @@ interface BulkBorrowItem {
 }
 
 export function BorrowBooks() {
+  const searchParams = useSearchParams();
   const [selectedBorrower, setSelectedBorrower] = useState<UserType | null>(
     null
   );
@@ -183,7 +185,51 @@ export function BorrowBooks() {
         sessionStorage.removeItem("reservationData");
       }
     }
-  }, []);
+
+    // Handle URL parameters for pre-filling from reservation
+    const reservationId = searchParams.get("reservationId");
+    const userId = searchParams.get("userId");
+    const bookId = searchParams.get("bookId");
+
+    if (reservationId && userId && bookId) {
+      // Find the user
+      const user = allUsers.find((u) => u.id === userId);
+      if (user) {
+        setSelectedBorrower(user);
+        setBorrowerSearch(`${user.firstName} ${user.lastName}`);
+      }
+
+      // Find the book and available copy
+      const availableCopies = getAvailableCopies();
+      const bookCopy = availableCopies.find((copy) => copy.book.id === bookId);
+      if (bookCopy) {
+        // Create a proper BookType object
+        const bookData: BookType = {
+          id: bookCopy.book.id,
+          title: bookCopy.book.title,
+          author: bookCopy.book.author,
+          isbn: bookCopy.book.isbn,
+          condition: bookCopy.condition || "GOOD",
+          availabilityStatus: "AVAILABLE",
+          qrCode: bookCopy.book.qrCode || "",
+          shelfLocation: bookCopy.location || "UNKNOWN",
+        };
+        setScannedBook(bookData);
+        setSelectedBookCopy(bookCopy);
+        setBookSearch(bookCopy.book.title);
+        setConditionAssessment("GOOD"); // Default condition
+      }
+
+      setFromReservation(true);
+
+      // Show a toast notification
+      toast({
+        title: "Reservation Data Loaded",
+        description:
+          "Book and user information has been pre-filled from the reservation.",
+      });
+    }
+  }, [searchParams, allUsers, getAvailableCopies]);
 
   // Calculate due date based on user role
   const calculateDueDate = (userRole: string): Date => {

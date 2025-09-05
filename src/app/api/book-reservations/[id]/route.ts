@@ -17,6 +17,72 @@ export async function PATCH(
       );
     }
 
+    // If approving reservation, check if book is returned first
+    if (status.toUpperCase() === "READY") {
+      // Get the reservation with book details
+      const reservation = await prisma.bookreservation.findUnique({
+        where: { id },
+        include: {
+          book: {
+            include: {
+              bookcopy: {
+                where: { status: "BORROWED" },
+                include: {
+                  borrowtransaction: {
+                    where: { status: "ACTIVE" },
+                    orderBy: { borrowDate: "desc" },
+                    take: 1,
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!reservation) {
+        return NextResponse.json(
+          { error: "Reservation not found" },
+          { status: 404 }
+        );
+      }
+
+      // Check if any copies are still borrowed
+      const borrowedCopies = reservation.book.bookcopy.filter(copy => 
+        copy.status === "BORROWED" && copy.borrowtransaction.length > 0
+      );
+
+      if (borrowedCopies.length > 0) {
+        return NextResponse.json(
+          { 
+            error: "Cannot approve reservation. Book is still borrowed and not returned yet.",
+            details: {
+              bookTitle: reservation.book.title,
+              borrowedCopies: borrowedCopies.length,
+              totalCopies: reservation.book.bookcopy.length
+            }
+          },
+          { status: 400 }
+        );
+      }
+
+      // Check if book has available copies
+      const availableCopies = reservation.book.bookcopy.filter(copy => copy.status === "AVAILABLE");
+      if (availableCopies.length === 0) {
+        return NextResponse.json(
+          { 
+            error: "Cannot approve reservation. No available copies of the book.",
+            details: {
+              bookTitle: reservation.book.title,
+              availableCopies: 0,
+              totalCopies: reservation.book.bookcopy.length
+            }
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Update reservation
     const updatedReservation = await prisma.bookreservation.update({
       where: { id },

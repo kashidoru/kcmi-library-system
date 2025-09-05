@@ -82,7 +82,7 @@ export function BookReservations() {
   const [selectedBookForQueue, setSelectedBookForQueue] = useState<any>(null);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
-    "approve" | "reject" | "fulfill" | "renew" | null
+    "approve" | "reject" | "fulfill" | "renew" | "process" | null
   >(null);
   const [activeTab, setActiveTab] = useState("reservations");
 
@@ -402,7 +402,12 @@ export function BookReservations() {
 
   const handleApproveReservation = async () => {
     if (!reviewNotes.trim()) {
-      alert("Please add review notes before approving the reservation.");
+      toast({
+        title: "Missing Information",
+        description:
+          "Please add review notes before approving the reservation.",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -423,19 +428,56 @@ export function BookReservations() {
       );
 
       if (response.ok) {
-        alert(
-          "Reservation approved successfully! The book is now ready for pickup."
-        );
+        toast({
+          title: "Reservation Approved",
+          description: "The book is now ready for pickup.",
+        });
         setSelectedReservation(null);
         setReviewNotes("");
         fetchReservations(); // Refresh the list
       } else {
-        throw new Error("Failed to approve reservation");
+        const errorData = await response.json();
+        toast({
+          title: "Cannot Approve Reservation",
+          description: errorData.error || "Failed to approve reservation",
+          variant: "destructive",
+        });
+
+        // Show additional details if available
+        if (errorData.details) {
+          toast({
+            title: "Details",
+            description: `Book: ${errorData.details.bookTitle}. Borrowed copies: ${errorData.details.borrowedCopies}/${errorData.details.totalCopies}`,
+            variant: "destructive",
+          });
+        }
       }
     } catch (error) {
       console.error("Error approving reservation:", error);
-      alert("Failed to approve reservation. Please try again.");
+      toast({
+        title: "Error",
+        description: "Failed to approve reservation. Please try again.",
+        variant: "destructive",
+      });
     }
+  };
+
+  const handleProcessReservation = () => {
+    if (!selectedReservation) return;
+
+    // Navigate to borrow books module with pre-filled data
+    const borrowUrl = `/dashboard?module=borrow-books&reservationId=${selectedReservation.id}&userId=${selectedReservation.user.id}&bookId=${selectedReservation.book.id}`;
+    window.open(borrowUrl, "_blank");
+
+    toast({
+      title: "Redirecting to Borrow Module",
+      description:
+        "Book and user information has been pre-filled for easy processing.",
+    });
+
+    setSelectedReservation(null);
+    setShowConfirmDialog(false);
+    setConfirmAction(null);
   };
 
   const handleConfirmAction = () => {
@@ -445,6 +487,8 @@ export function BookReservations() {
       handleRejectReservation();
     } else if (confirmAction === "fulfill") {
       handleFulfillReservation();
+    } else if (confirmAction === "process") {
+      handleProcessReservation();
     }
     setShowConfirmDialog(false);
     setConfirmAction(null);
@@ -942,23 +986,38 @@ export function BookReservations() {
             >
               Cancel
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setConfirmAction("reject");
-                setShowConfirmDialog(true);
-              }}
-            >
-              Reject
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirmAction("approve");
-                setShowConfirmDialog(true);
-              }}
-            >
-              Approve
-            </Button>
+            {selectedReservation?.status === "ACTIVE" && (
+              <>
+                <Button
+                  variant="destructive"
+                  onClick={() => {
+                    setConfirmAction("reject");
+                    setShowConfirmDialog(true);
+                  }}
+                >
+                  Reject
+                </Button>
+                <Button
+                  onClick={() => {
+                    setConfirmAction("approve");
+                    setShowConfirmDialog(true);
+                  }}
+                >
+                  Approve
+                </Button>
+              </>
+            )}
+            {selectedReservation?.status === "READY" && (
+              <Button
+                onClick={() => {
+                  setConfirmAction("process");
+                  setShowConfirmDialog(true);
+                }}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                Process Borrowing
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -974,6 +1033,8 @@ export function BookReservations() {
                 ? "approve"
                 : confirmAction === "reject"
                 ? "reject"
+                : confirmAction === "process"
+                ? "process this reservation for borrowing"
                 : "fulfill"}{" "}
               this reservation?
             </DialogDescription>

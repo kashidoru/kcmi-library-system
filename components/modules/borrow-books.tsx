@@ -192,10 +192,12 @@ export function BorrowBooks() {
     const bookId = searchParams.get("bookId");
 
     if (reservationId && userId && bookId) {
-      // Find the user
+      // Find and select the user once users are loaded
       const user = allUsers.find((u) => u.id === userId);
       if (user) {
-        setSelectedBorrower(user);
+        const borrowingStatus = getUserBorrowingStatus(user.id);
+        const userData: UserType = { ...user, ...borrowingStatus };
+        setSelectedBorrower(userData);
         setBorrowerSearch(`${user.firstName} ${user.lastName}`);
       }
 
@@ -460,11 +462,18 @@ export function BorrowBooks() {
       // If this flow came from a reservation, mark it fulfilled
       if (reservationData?.reservationId) {
         try {
-          await fetch(`/api/book-reservations/${reservationData.reservationId}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "FULFILLED", notes: "Processed via borrow module", librarianId: "current_librarian" }),
-          });
+          await fetch(
+            `/api/book-reservations/${reservationData.reservationId}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                status: "FULFILLED",
+                notes: "Processed via borrow module",
+                librarianId: "current_librarian",
+              }),
+            }
+          );
         } catch {}
       }
 

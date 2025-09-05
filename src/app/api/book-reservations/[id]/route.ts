@@ -25,8 +25,8 @@ export async function PATCH(
         include: {
           book: {
             include: {
+              // Include all copies to accurately assess availability/borrowed state
               bookcopy: {
-                where: { status: "BORROWED" },
                 include: {
                   borrowtransaction: {
                     where: { status: "ACTIVE" },
@@ -44,25 +44,6 @@ export async function PATCH(
         return NextResponse.json(
           { error: "Reservation not found" },
           { status: 404 }
-        );
-      }
-
-      // Check if any copies are still borrowed
-      const borrowedCopies = reservation.book.bookcopy.filter(copy => 
-        copy.status === "BORROWED" && copy.borrowtransaction.length > 0
-      );
-
-      if (borrowedCopies.length > 0) {
-        return NextResponse.json(
-          { 
-            error: "Cannot approve reservation. Book is still borrowed and not returned yet.",
-            details: {
-              bookTitle: reservation.book.title,
-              borrowedCopies: borrowedCopies.length,
-              totalCopies: reservation.book.bookcopy.length
-            }
-          },
-          { status: 400 }
         );
       }
 

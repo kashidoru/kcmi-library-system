@@ -13,6 +13,10 @@ export async function POST(
   try {
     console.log('Rejecting user:', params.id);
     
+    // Get rejection reason from request body
+    const body = await request.json().catch(() => ({}));
+    const { rejectionReason } = body;
+    
     // First check if user exists
     const existingUser = await prisma.user.findUnique({
       where: { id: params.id },
@@ -35,8 +39,27 @@ export async function POST(
       where: { id: params.id },
       data: {
         status: 'INACTIVE',
+        rejectionReason: rejectionReason || 'No reason provided',
+        rejectionDate: new Date().toISOString(),
       },
     })
+    
+    // Send rejection email notification
+    try {
+      const { sendUserApprovalEmail } = await import('@/lib/email-service');
+      await sendUserApprovalEmail(
+        user.email,
+        user.firstName,
+        user.lastName,
+        'account',
+        'rejected',
+        rejectionReason || 'No reason provided'
+      );
+      console.log(`Rejection email sent successfully to ${user.email}`);
+    } catch (emailError) {
+      console.error('Failed to send rejection email:', emailError);
+      // Don't fail the rejection if email fails
+    }
     
     console.log('User rejected successfully:', user.id, 'new status:', user.status);
     return new Response(JSON.stringify(user), { 

@@ -193,6 +193,7 @@ export function UserManagement({ type }: UserManagementProps) {
     "approve" | "reject" | "update" | null
   >(null);
   const [confirmUser, setConfirmUser] = useState<User | null>(null);
+  const [rejectionNote, setRejectionNote] = useState("");
 
   // Add state for user borrowing status
   const [userBorrowingStatus, setUserBorrowingStatus] = useState<{
@@ -762,15 +763,20 @@ export function UserManagement({ type }: UserManagementProps) {
   };
 
   // Handle reject user (for pending registrations)
-  const handleRejectUser = async (user: User) => {
+  const handleRejectUser = async (user: User, note?: string) => {
     try {
-      await safeFetch(`/api/users/${user.id}/reject`, { method: "POST" });
+      await safeFetch(`/api/users/${user.id}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rejectionReason: note || "No reason provided" }),
+      });
       setIsViewDialogOpen(false);
       toast.success(`${user.firstName} ${user.lastName} rejected`, {
-        description: `User moved to inactive`,
+        description: `User moved to inactive. Email notification sent.`,
         duration: 3000,
       });
       refreshUsers();
+      setRejectionNote(""); // Clear the rejection note
     } catch (error) {
       console.error("Error rejecting user:", error);
       toast.error("Failed to reject user");
@@ -2949,7 +2955,10 @@ export function UserManagement({ type }: UserManagementProps) {
       {/* Approve/Reject/Update Confirmation Dialog */}
       <AlertDialog
         open={!!confirmAction}
-        onOpenChange={() => setConfirmAction(null)}
+        onOpenChange={() => {
+          setConfirmAction(null);
+          setRejectionNote(""); // Clear rejection note when dialog closes
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -2968,8 +2977,34 @@ export function UserManagement({ type }: UserManagementProps) {
                 : `This will update ${confirmUser?.firstName} ${confirmUser?.lastName}'s account information.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {/* Rejection note input for reject action */}
+          {confirmAction === "reject" && (
+            <div className="space-y-2">
+              <Label htmlFor="rejection-note" className="text-sm font-medium">
+                Rejection Reason (Optional)
+              </Label>
+              <Input
+                id="rejection-note"
+                placeholder="Enter reason for rejection..."
+                value={rejectionNote}
+                onChange={(e) => setRejectionNote(e.target.value)}
+                className="w-full"
+              />
+              <p className="text-xs text-gray-500">
+                This reason will be included in the email notification sent to
+                the user.
+              </p>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setConfirmAction(null)}>
+            <AlertDialogCancel
+              onClick={() => {
+                setConfirmAction(null);
+                setRejectionNote("");
+              }}
+            >
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
@@ -2978,13 +3013,14 @@ export function UserManagement({ type }: UserManagementProps) {
                 if (confirmAction === "approve") {
                   await handleApproveUser(confirmUser);
                 } else if (confirmAction === "reject") {
-                  await handleRejectUser(confirmUser);
+                  await handleRejectUser(confirmUser, rejectionNote);
                 } else if (confirmAction === "update") {
                   // Handle update confirmation
                   await handleUpdateConfirmed();
                 }
                 setConfirmAction(null);
                 setConfirmUser(null);
+                setRejectionNote("");
               }}
             >
               Confirm

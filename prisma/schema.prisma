@@ -210,6 +210,8 @@ model user {
   idPhoto                     String?
   deactivationReason          String?
   deactivationDate            DateTime?
+  rejectionReason             String?
+  rejectionDate               DateTime?
   passwordHash                String?              @db.VarChar(255)
   resetToken                  String?              @db.VarChar(255)
   resetTokenExpiry            DateTime?            @db.DateTime(0)

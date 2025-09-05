@@ -80,8 +80,13 @@ export async function sendUserApprovalEmail(
                 <p>Welcome to the KCMI Library System!</p>
               ` : `
                 <p>We regret to inform you that your library account has been <strong>rejected</strong>.</p>
-                ${rejectionReason ? `<p><strong>Reason:</strong> ${rejectionReason}</p>` : ''}
-                <p>Please contact the library staff for assistance or to submit a new application.</p>
+                ${rejectionReason && rejectionReason !== 'No reason provided' ? `
+                  <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 15px; margin: 15px 0;">
+                    <h4 style="color: #dc2626; margin: 0 0 10px 0; font-size: 14px;">Reason for rejection:</h4>
+                    <p style="color: #7f1d1d; margin: 0; font-size: 14px;">${rejectionReason}</p>
+                  </div>
+                ` : ''}
+                <p>Please contact the library staff for assistance or to submit a new application with the required documents.</p>
               `}
               
               <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">

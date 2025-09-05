@@ -51,7 +51,9 @@ import {
 import { Chart } from "@/components/ui/chart";
 import { generateReportsAnalysisPDF } from "@/lib/pdf-utils";
 
-export function ReportsAnalysis({ initialReport }: { initialReport?: string } = {}) {
+export function ReportsAnalysis({
+  initialReport,
+}: { initialReport?: string } = {}) {
   const [selectedReport, setSelectedReport] = useState("total-borrowed");
   const [dateRange, setDateRange] = useState("current-semester");
   const [selectedLostDamagedReport, setSelectedLostDamagedReport] =
@@ -177,7 +179,7 @@ export function ReportsAnalysis({ initialReport }: { initialReport?: string } = 
           endpoint = "/api/lost-damaged-reports";
           break;
         case "overdue-fines":
-          endpoint = "/api/fines";
+          endpoint = "/api/overdue-fines";
           break;
         case "book-condition":
           endpoint = "/api/book-condition-history";
@@ -318,32 +320,54 @@ export function ReportsAnalysis({ initialReport }: { initialReport?: string } = 
         break;
 
       case "unreturned":
+        const activeItems = data.filter(
+          (item: any) => item.status === "ACTIVE"
+        );
+        const overdueItems = activeItems.filter((item: any) => {
+          const dueDate = new Date(item.dueDate);
+          const today = new Date();
+          return dueDate < today;
+        });
+        const recentlyBorrowedItems = activeItems.filter((item: any) => {
+          const dueDate = new Date(item.dueDate);
+          const today = new Date();
+          return dueDate >= today;
+        });
+
+        // Calculate total fine amount for overdue items
+        const totalFineAmount = overdueItems.reduce(
+          (acc: number, item: any) => {
+            const dueDate = new Date(item.dueDate);
+            const today = new Date();
+            const daysOverdue = Math.ceil(
+              (today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)
+            );
+
+            // Calculate fine amount according to KCMI rules
+            let fineAmount = 0;
+            if (daysOverdue > 0) {
+              if (daysOverdue <= 25) {
+                // Days 1-25: ₱2 first day, ₱1 each additional day
+                fineAmount = 2 + (daysOverdue - 1);
+              } else {
+                // Day 26 onwards: ₱25 per day (accumulating)
+                const baseFine = 2 + 24; // ₱2 + 24 days × ₱1 = ₱26
+                const additionalDays = daysOverdue - 25;
+                const additionalFine = additionalDays * 25; // ₱25 per additional day
+                fineAmount = baseFine + additionalFine;
+              }
+            }
+
+            return acc + fineAmount;
+          },
+          0
+        );
+
         analytics = {
-          totalUnreturned: data.filter((item: any) => item.status === "ACTIVE")
-            .length,
-          overdueBooks: data.filter((item: any) => {
-            if (item.status !== "ACTIVE") return false;
-            const dueDate = new Date(item.dueDate);
-            const today = new Date();
-            return dueDate < today;
-          }).length,
-          recentlyBorrowed: data.filter((item: any) => {
-            if (item.status !== "ACTIVE") return false;
-            const dueDate = new Date(item.dueDate);
-            const today = new Date();
-            return dueDate >= today;
-          }).length,
-          totalFineAmount: data
-            .filter((item: any) => {
-              if (item.status !== "ACTIVE") return false;
-              const dueDate = new Date(item.dueDate);
-              const today = new Date();
-              return dueDate < today;
-            })
-            .reduce(
-              (acc: number, item: any) => acc + (item.fine?.amount || 0),
-              0
-            ),
+          totalUnreturned: activeItems.length,
+          overdueBooks: overdueItems.length,
+          recentlyBorrowed: recentlyBorrowedItems.length,
+          totalFineAmount: totalFineAmount,
           monthlyTrend: getMonthlyTrend(data, "borrowDate"),
         };
         break;
@@ -377,7 +401,8 @@ export function ReportsAnalysis({ initialReport }: { initialReport?: string } = 
         analytics = {
           totalFines: data.length,
           totalAmount: data.reduce(
-            (acc: number, fine: any) => acc + (Number(fine.amount) || 0),
+            (acc: number, fine: any) =>
+              acc + (Number(fine.amountDue || fine.amount) || 0),
             0
           ),
           paidFines: data.filter((fine: any) => fine.status === "PAID").length,
@@ -1382,6 +1407,31 @@ export function ReportsAnalysis({ initialReport }: { initialReport?: string } = 
                     .slice(0, 10)
                     .map((item: any) => {
                       const isOverdue = new Date(item.dueDate) < new Date();
+
+                      // Calculate fine amount for overdue items
+                      let fineAmount = 0;
+                      if (isOverdue) {
+                        const dueDate = new Date(item.dueDate);
+                        const today = new Date();
+                        const daysOverdue = Math.ceil(
+                          (today.getTime() - dueDate.getTime()) /
+                            (1000 * 60 * 60 * 24)
+                        );
+
+                        if (daysOverdue > 0) {
+                          if (daysOverdue <= 25) {
+                            // Days 1-25: ₱2 first day, ₱1 each additional day
+                            fineAmount = 2 + (daysOverdue - 1);
+                          } else {
+                            // Day 26 onwards: ₱25 per day (accumulating)
+                            const baseFine = 2 + 24; // ₱2 + 24 days × ₱1 = ₱26
+                            const additionalDays = daysOverdue - 25;
+                            const additionalFine = additionalDays * 25; // ₱25 per additional day
+                            fineAmount = baseFine + additionalFine;
+                          }
+                        }
+                      }
+
                       return (
                         <TableRow key={item.id}>
                           <TableCell className="text-gray-900">
@@ -1407,9 +1457,7 @@ export function ReportsAnalysis({ initialReport }: { initialReport?: string } = 
                             </Badge>
                           </TableCell>
                           <TableCell className="text-gray-900 font-medium">
-                            {isOverdue
-                              ? `₱${item.fine?.amount?.toFixed(2) || "0.00"}`
-                              : "-"}
+                            {isOverdue ? `₱${fineAmount.toFixed(2)}` : "-"}
                           </TableCell>
                         </TableRow>
                       );
@@ -1446,7 +1494,7 @@ export function ReportsAnalysis({ initialReport }: { initialReport?: string } = 
                   {safeReportData.slice(0, 10).map((fine: any) => (
                     <TableRow key={fine.id}>
                       <TableCell className="text-gray-900">
-                        {fine.fineType}
+                        {fine.fineType || "Overdue fine"}
                       </TableCell>
                       <TableCell className="text-gray-900">
                         {fine.user
@@ -1454,7 +1502,7 @@ export function ReportsAnalysis({ initialReport }: { initialReport?: string } = 
                           : "Unknown"}
                       </TableCell>
                       <TableCell className="text-gray-900 font-medium">
-                        ₱{Number(fine.amount).toFixed(2)}
+                        ₱{Number(fine.amountDue || fine.amount).toFixed(2)}
                       </TableCell>
                       <TableCell>
                         <Badge

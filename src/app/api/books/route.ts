@@ -19,8 +19,9 @@ export async function GET(request: Request) {
     const sortBy = searchParams.get('sortBy') || 'dateAdded'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
     const format = searchParams.get('format') || 'web' // 'web' or 'mobile'
+    const includeBorrowCount = searchParams.get('includeBorrowCount') === 'true'
 
-    console.log('Books API: Search params:', { search, status, condition, page, limit, filterBy, availability, sortBy, sortOrder })
+    console.log('Books API: Search params:', { search, status, condition, page, limit, filterBy, availability, sortBy, sortOrder, includeBorrowCount })
 
     const whereClause: any = {
       isArchived: false, // Only show active (non-archived) books
@@ -142,12 +143,20 @@ export async function GET(request: Request) {
       }
     })
 
+    // Filter out books with 0 borrow count if includeBorrowCount is true (for most borrowed report)
+    let filteredBooks = transformedBooks
+    if (includeBorrowCount) {
+      filteredBooks = transformedBooks.filter(book => book.borrowCount > 0)
+      // Sort by borrow count in descending order for most borrowed report
+      filteredBooks.sort((a, b) => b.borrowCount - a.borrowCount)
+    }
+
     // Transform books based on requested format
     let responseBooks;
     
     if (format === 'mobile') {
       // Mobile format - simplified data structure
-      responseBooks = transformedBooks.map(book => ({
+      responseBooks = filteredBooks.map(book => ({
         id: book.id,
         title: book.title,
         author: book.author,
@@ -167,7 +176,7 @@ export async function GET(request: Request) {
       }));
     } else {
       // Web format - full data structure with copies
-      responseBooks = transformedBooks.map(book => ({
+      responseBooks = filteredBooks.map(book => ({
         ...book,
         copies: (booksWithCounts.find(b => b.id === book.id)?.bookcopy as any) || [],
         // Ensure all required fields are present
@@ -183,7 +192,8 @@ export async function GET(request: Request) {
     }
 
     // Calculate pagination info
-    const totalPages = Math.ceil(totalBooks / limit)
+    const actualTotalBooks = includeBorrowCount ? filteredBooks.length : totalBooks
+    const totalPages = Math.ceil(actualTotalBooks / limit)
     const hasNext = page < totalPages
     const hasPrev = page > 1
 
@@ -194,7 +204,7 @@ export async function GET(request: Request) {
         pagination: {
           currentPage: page,
           totalPages,
-          totalBooks,
+          totalBooks: actualTotalBooks,
           hasNext,
           hasPrev
         }

@@ -12,6 +12,7 @@ export async function POST(
     const { copyId, expectedReturnDate, initialCondition, conditionNotes } = body
 
     console.log('Mobile Borrow API: User', userId, 'borrowing book', bookId)
+    console.log('Mobile Borrow API: Condition fields are optional - backend will assess conditions')
 
     // Validate user exists and is active
     const user = await prisma.user.findUnique({
@@ -102,6 +103,9 @@ export async function POST(
     const dueDate = expectedReturnDate ? new Date(expectedReturnDate) : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
 
     // Create borrow transaction
+    // Use book copy's current condition as the primary source, fallback to user input if provided
+    const finalCondition = bookCopy.condition || initialCondition || 'GOOD'
+    
     const borrowTransaction = await prisma.borrowtransaction.create({
       data: {
         id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -110,7 +114,7 @@ export async function POST(
         bookCopyId: bookCopy.id,
         borrowDate: new Date(),
         dueDate: dueDate,
-        initialCondition: initialCondition || bookCopy.condition || 'GOOD'
+        initialCondition: finalCondition
       },
       include: {
         book: {
@@ -140,9 +144,9 @@ export async function POST(
     // Update book copy condition and record in history
     const conditionUpdated = await BookConditionService.updateConditionOnBorrow({
       bookCopyId: bookCopy.id,
-      initialCondition: initialCondition || bookCopy.condition || 'GOOD',
+      initialCondition: finalCondition,
       librarianId: userId, // In production, this should be the actual librarian ID
-      notes: conditionNotes || 'Condition assessed during borrowing'
+      notes: conditionNotes || 'Condition assessed during borrowing - backend controlled'
     })
 
     if (!conditionUpdated) {

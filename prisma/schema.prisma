@@ -94,8 +94,8 @@ model bookreservation {
   reservationDate       DateTime               @default(now())
   expectedReturnDate    DateTime               @default(dbgenerated("(CURRENT_DATE + INTERVAL 14 DAY)")) // Default to 14 days from now
   status                bookreservation_status @default(PENDING)
-  initialCondition      book_condition         @default(GOOD) // Default condition to avoid data loss
-  conditionNotes        String?                // Optional: Reservation notes
+  initialCondition      book_condition?        // Optional: Will be set by backend during processing
+  conditionNotes        String?                // Optional: Will be set by backend during processing
   fulfilledDate         DateTime?              // When reservation was fulfilled
   cancelledDate         DateTime?              // When reservation was cancelled
   notes                 String?                // Optional: Reservation notes

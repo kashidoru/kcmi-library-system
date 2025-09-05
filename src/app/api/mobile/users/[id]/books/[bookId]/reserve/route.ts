@@ -26,32 +26,22 @@ export async function POST(
       )
     }
 
-    if (!initialCondition) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'MISSING_REQUIRED_FIELD', 
-            message: 'initialCondition is required for book reservations' 
-          } 
-        },
-        { status: 400 }
-      )
-    }
-
-    // Validate condition value
-    const validConditions = ['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'DAMAGED']
-    if (!validConditions.includes(initialCondition)) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'INVALID_CONDITION_VALUE', 
-            message: 'Invalid condition value. Must be one of: EXCELLENT, GOOD, FAIR, POOR, DAMAGED' 
-          } 
-        },
-        { status: 400 }
-      )
+    // Condition fields are now optional - will be set by backend during processing
+    // Validate condition value only if provided
+    if (initialCondition) {
+      const validConditions = ['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'DAMAGED']
+      if (!validConditions.includes(initialCondition)) {
+        return NextResponse.json(
+          { 
+            success: false, 
+            error: { 
+              code: 'INVALID_CONDITION_VALUE', 
+              message: 'Invalid condition value. Must be one of: EXCELLENT, GOOD, FAIR, POOR, DAMAGED' 
+            } 
+          },
+          { status: 400 }
+        )
+      }
     }
 
     // Validate user exists and is active
@@ -182,8 +172,8 @@ export async function POST(
         userId: userId,
         expectedReturnDate: new Date(expectedReturnDate),
         status: 'ACTIVE',
-        initialCondition: initialCondition,
-        conditionNotes: conditionNotes || null
+        initialCondition: initialCondition || null, // Optional - will be set by backend during processing
+        conditionNotes: conditionNotes || null // Optional - will be set by backend during processing
       },
       include: {
         book: {

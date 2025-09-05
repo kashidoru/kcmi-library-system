@@ -466,7 +466,7 @@ export function BookReservations() {
     if (!selectedReservation) return;
 
     // Navigate to borrow books module with pre-filled data
-    const borrowUrl = `/dashboard?module=borrow-books&reservationId=${selectedReservation.id}&userId=${selectedReservation.user.id}&bookId=${selectedReservation.book.id}`;
+    const borrowUrl = `/dashboard?module=borrow-books&reservationId=${selectedReservation.id}&userId=${selectedReservation.borrowerId}&bookId=${selectedReservation.bookId}`;
     window.open(borrowUrl, "_blank");
 
     toast({

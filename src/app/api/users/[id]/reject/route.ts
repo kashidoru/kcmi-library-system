@@ -35,13 +35,9 @@ export async function POST(
     
     console.log('User found, current status:', existingUser.status);
     
-    const user = await prisma.user.update({
+    // Delete the user instead of archiving
+    const user = await prisma.user.delete({
       where: { id: params.id },
-      data: {
-        status: 'INACTIVE',
-        rejectionReason: rejectionReason || 'No reason provided',
-        rejectionDate: new Date().toISOString(),
-      },
     })
     
     // Send rejection email notification
@@ -61,8 +57,12 @@ export async function POST(
       // Don't fail the rejection if email fails
     }
     
-    console.log('User rejected successfully:', user.id, 'new status:', user.status);
-    return new Response(JSON.stringify(user), { 
+    console.log('User rejected and deleted successfully:', user.id);
+    return new Response(JSON.stringify({ 
+      success: true, 
+      message: 'User rejected and account deleted',
+      deletedUser: user 
+    }), { 
       status: 200, 
       headers: { 
         'Content-Type': 'application/json', 

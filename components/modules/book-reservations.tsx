@@ -465,15 +465,23 @@ export function BookReservations() {
   const handleProcessReservation = () => {
     if (!selectedReservation) return;
 
-    // Navigate to borrow books module with pre-filled data
-    const borrowUrl = `/dashboard?module=borrow-books&reservationId=${selectedReservation.id}&userId=${selectedReservation.borrowerId}&bookId=${selectedReservation.bookId}`;
-    window.open(borrowUrl, "_blank");
+    // Persist minimal data for prefill in borrow-books
+    try {
+      sessionStorage.setItem(
+        "reservationData",
+        JSON.stringify({
+          reservationId: selectedReservation.id,
+          userId: selectedReservation.borrowerId,
+          bookId: selectedReservation.bookId,
+          borrowerName: selectedReservation.borrowerName,
+          bookTitle: selectedReservation.bookTitle,
+        })
+      );
+    } catch {}
 
-    toast({
-      title: "Redirecting to Borrow Module",
-      description:
-        "Book and user information has been pre-filled for easy processing.",
-    });
+    // Navigate in the same tab
+    const borrowUrl = `/dashboard?module=borrow-books&reservationId=${selectedReservation.id}&userId=${selectedReservation.borrowerId}&bookId=${selectedReservation.bookId}`;
+    window.location.href = borrowUrl;
 
     setSelectedReservation(null);
     setShowConfirmDialog(false);
@@ -620,7 +628,7 @@ export function BookReservations() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-6">
+        <TabsList className="grid w-full grid-cols-3 mb-6">
           <TabsTrigger value="reservations" className="flex items-center gap-2">
             <BookOpen className="h-4 w-4" />
             Reservations
@@ -628,6 +636,10 @@ export function BookReservations() {
           <TabsTrigger value="renewals" className="flex items-center gap-2">
             <RefreshCw className="h-4 w-4" />
             Renewal Requests
+          </TabsTrigger>
+          <TabsTrigger value="completed" className="flex items-center gap-2">
+            <CheckCircle className="h-4 w-4" />
+            Completed
           </TabsTrigger>
         </TabsList>
 
@@ -912,6 +924,84 @@ export function BookReservations() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Completed Reservations Tab (fulfilled) */}
+      {activeTab === "completed" && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5" />
+              Completed Reservations
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="bg-white rounded-lg shadow">
+              <div className="p-4 border-b border-gray-200">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold">
+                    Fulfilled Reservations
+                  </h3>
+                </div>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reservation ID</TableHead>
+                    <TableHead>Borrower</TableHead>
+                    <TableHead>Book</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Reservation Date</TableHead>
+                    <TableHead>Expiry Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {reservations.filter((r) => r.status === "FULFILLED")
+                    .length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={7}
+                        className="text-center text-muted-foreground"
+                      >
+                        No completed reservations
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    reservations
+                      .filter((r) => r.status === "FULFILLED")
+                      .slice(0, 50)
+                      .map((reservation) => (
+                        <TableRow key={reservation.id}>
+                          <TableCell className="font-mono text-sm">
+                            {reservation.id}
+                          </TableCell>
+                          <TableCell>{reservation.borrowerName}</TableCell>
+                          <TableCell>{reservation.bookTitle}</TableCell>
+                          <TableCell>
+                            {getPriorityBadge(reservation.priority)}
+                          </TableCell>
+                          <TableCell>
+                            {getStatusBadge(reservation.status)}
+                          </TableCell>
+                          <TableCell>
+                            {new Date(
+                              reservation.reservationDate
+                            ).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell>
+                            {new Date(
+                              reservation.expiryDate
+                            ).toLocaleDateString()}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Review Reservation Dialog */}
       <Dialog

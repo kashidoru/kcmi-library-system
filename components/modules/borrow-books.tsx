@@ -457,6 +457,17 @@ export function BorrowBooks() {
       // Update copy status
       await updateCopyStatus(selectedBookCopy.id, "BORROWED");
 
+      // If this flow came from a reservation, mark it fulfilled
+      if (reservationData?.reservationId) {
+        try {
+          await fetch(`/api/book-reservations/${reservationData.reservationId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "FULFILLED", notes: "Processed via borrow module", librarianId: "current_librarian" }),
+          });
+        } catch {}
+      }
+
       setIsProcessing(false);
       setSelectedBorrower(null);
       setScannedBook(null);

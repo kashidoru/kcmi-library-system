@@ -8,7 +8,7 @@ export async function PATCH(
   try {
     const { id } = params;
     const body = await request.json();
-    const { deactivationReason } = body;
+    const { deactivationReason, deactivationNotes } = body;
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
@@ -28,6 +28,7 @@ export async function PATCH(
       data: {
         status: "INACTIVE",
         deactivationReason: deactivationReason || "Deactivated by librarian",
+        deactivationNotes: deactivationNotes || null,
         deactivationDate: new Date().toISOString(),
       },
     });

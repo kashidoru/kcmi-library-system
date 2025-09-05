@@ -209,6 +209,7 @@ model user {
   studentPhoto                String?
   idPhoto                     String?
   deactivationReason          String?
+  deactivationNotes           String?
   deactivationDate            DateTime?
   rejectionReason             String?
   rejectionDate               DateTime?

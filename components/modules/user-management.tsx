@@ -137,6 +137,7 @@ interface User {
   idPhotoApprovedAt?: string;
   qrCode?: string;
   deactivationReason?: string;
+  deactivationNotes?: string;
   deactivationDate?: string;
   currentBorrows?: number;
   maxBorrows?: number;
@@ -194,6 +195,8 @@ export function UserManagement({ type }: UserManagementProps) {
   >(null);
   const [confirmUser, setConfirmUser] = useState<User | null>(null);
   const [rejectionNote, setRejectionNote] = useState("");
+  const [deactivationReason, setDeactivationReason] = useState("");
+  const [deactivationNotes, setDeactivationNotes] = useState("");
 
   // Add state for user borrowing status
   const [userBorrowingStatus, setUserBorrowingStatus] = useState<{
@@ -251,33 +254,57 @@ export function UserManagement({ type }: UserManagementProps) {
   // Function to fetch user borrowing status
   const fetchUserBorrowingStatus = useCallback(async (userId: string) => {
     try {
+      // Use the borrow transactions API to get accurate data
       const response = await fetch(
-        `/api/mobile/users/${userId}/books?status=borrowed`
+        `/api/borrow-transactions?userId=${userId}&status=ACTIVE`
       );
       if (!response.ok) {
         throw new Error("Failed to fetch borrowing status");
       }
 
-      const data = await response.json();
-      if (data.success) {
-        const borrowedBooks = data.data.borrowedBooks || [];
-        const overdueBooks = data.data.overdueBooks || [];
+      const transactions = await response.json();
+      const activeBorrows = transactions.filter((t: any) => !t.returnDate);
+      const overdueBorrows = activeBorrows.filter(
+        (t: any) => new Date(t.dueDate) < new Date()
+      );
 
-        const currentBorrows = borrowedBooks.length + overdueBooks.length;
-        const hasOverdue = overdueBooks.length > 0;
-        const fineAmount = overdueBooks.reduce(
-          (sum: number, book: any) => sum + book.fineAmount,
-          0
-        );
-        const hasFines = fineAmount > 0;
+      // Calculate fine amount using KCMI rules
+      const fineAmount = overdueBorrows.reduce(
+        (total: number, transaction: any) => {
+          const dueDate = new Date(transaction.dueDate);
+          const today = new Date();
+          const daysOverdue = Math.max(
+            0,
+            Math.ceil(
+              (today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)
+            )
+          );
 
-        setUserBorrowingStatus({
-          currentBorrows,
-          hasOverdue,
-          hasFines,
-          fineAmount,
-        });
-      }
+          let fine = 0;
+          if (daysOverdue > 0) {
+            if (daysOverdue === 1) {
+              fine = 2; // Day 1: ₱2
+            } else if (daysOverdue <= 25) {
+              fine = 2 + (daysOverdue - 1); // ₱2 for first day + ₱1 for each additional day
+            } else {
+              const baseAmount = 25;
+              const doubledAmount = baseAmount * 2;
+              const additionalDays = daysOverdue - 25;
+              const additionalAmount = additionalDays * 25;
+              fine = doubledAmount + additionalAmount;
+            }
+          }
+          return total + fine;
+        },
+        0
+      );
+
+      setUserBorrowingStatus({
+        currentBorrows: activeBorrows.length,
+        hasOverdue: overdueBorrows.length > 0,
+        hasFines: fineAmount > 0,
+        fineAmount: fineAmount,
+      });
     } catch (error) {
       console.error("Error fetching borrowing status:", error);
       setUserBorrowingStatus(null);
@@ -818,7 +845,11 @@ export function UserManagement({ type }: UserManagementProps) {
   };
 
   // Handle deactivate user
-  const handleDeactivateUser = async (user: User) => {
+  const handleDeactivateUser = async (
+    user: User,
+    reason: string,
+    notes: string
+  ) => {
     try {
       await safeFetch(`/api/users/${user.id}/deactivate`, {
         method: "PATCH",
@@ -826,7 +857,8 @@ export function UserManagement({ type }: UserManagementProps) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          deactivationReason: "Deactivated by librarian",
+          deactivationReason: reason,
+          deactivationNotes: notes,
         }),
       });
       setIsViewDialogOpen(false);
@@ -1787,8 +1819,35 @@ export function UserManagement({ type }: UserManagementProps) {
                               variant="outline"
                               size="sm"
                               onClick={() => openViewDialogWithFreshData(user)}
+                              title="View Details"
                             >
                               <Eye className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setReactivateDialogUser(user)}
+                              className="text-green-600 border-green-300 hover:bg-green-50"
+                              title="Reactivate Account"
+                            >
+                              <UserPlus className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    `Are you sure you want to permanently delete ${user.firstName} ${user.lastName}? This action cannot be undone.`
+                                  )
+                                ) {
+                                  handlePermanentDelete(user);
+                                }
+                              }}
+                              className="text-red-600 border-red-300 hover:bg-red-50"
+                              title="Permanently Delete"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </Button>
                           </div>
                         </TableCell>
@@ -2972,7 +3031,11 @@ export function UserManagement({ type }: UserManagementProps) {
       {/* Reactivate Confirmation Dialog */}
       <AlertDialog
         open={!!reactivateDialogUser}
-        onOpenChange={() => setReactivateDialogUser(null)}
+        onOpenChange={() => {
+          setReactivateDialogUser(null);
+          setDeactivationReason("");
+          setDeactivationNotes("");
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -2987,8 +3050,59 @@ export function UserManagement({ type }: UserManagementProps) {
                 : "This will set the user status to Inactive and move them to the archive tab."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {reactivateDialogUser?.status === "ACTIVE" && (
+            <div className="space-y-4 py-4">
+              <div>
+                <Label
+                  htmlFor="deactivation-reason"
+                  className="text-sm font-medium"
+                >
+                  Deactivation Reason *
+                </Label>
+                <Select
+                  value={deactivationReason}
+                  onValueChange={setDeactivationReason}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a reason" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="violation">Policy Violation</SelectItem>
+                    <SelectItem value="inactive">Account Inactivity</SelectItem>
+                    <SelectItem value="request">User Request</SelectItem>
+                    <SelectItem value="disciplinary">
+                      Disciplinary Action
+                    </SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label
+                  htmlFor="deactivation-notes"
+                  className="text-sm font-medium"
+                >
+                  Additional Notes
+                </Label>
+                <Input
+                  id="deactivation-notes"
+                  placeholder="Enter additional details..."
+                  value={deactivationNotes}
+                  onChange={(e) => setDeactivationNotes(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setReactivateDialogUser(null)}>
+            <AlertDialogCancel
+              onClick={() => {
+                setReactivateDialogUser(null);
+                setDeactivationReason("");
+                setDeactivationNotes("");
+              }}
+            >
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
@@ -2997,10 +3111,23 @@ export function UserManagement({ type }: UserManagementProps) {
                 if (reactivateDialogUser.status === "INACTIVE") {
                   await handleActivateUser(reactivateDialogUser);
                 } else {
-                  await handleDeactivateUser(reactivateDialogUser);
+                  if (!deactivationReason) {
+                    toast.error("Please select a deactivation reason");
+                    return;
+                  }
+                  await handleDeactivateUser(
+                    reactivateDialogUser,
+                    deactivationReason,
+                    deactivationNotes
+                  );
                 }
                 setReactivateDialogUser(null);
+                setDeactivationReason("");
+                setDeactivationNotes("");
               }}
+              disabled={
+                reactivateDialogUser?.status === "ACTIVE" && !deactivationReason
+              }
             >
               Confirm
             </AlertDialogAction>

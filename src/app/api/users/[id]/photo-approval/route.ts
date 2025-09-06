@@ -24,12 +24,23 @@ export async function POST(
       librarianId 
     } = body;
 
-    if (!photoType || !action || !librarianId) {
+    console.log('📸 Photo approval request:', {
+      userId,
+      photoType,
+      action,
+      rejectionReason,
+      librarianId
+    });
+
+    if (!photoType || !action) {
       return NextResponse.json(
-        { error: "Missing required fields" },
+        { error: "Missing required fields: photoType and action" },
         { status: 400, headers: corsHeaders(request) as HeadersInit }
       );
     }
+
+    // Make librarianId optional for now
+    const actualLibrarianId = librarianId || 'system';
 
     // Validate photo type
     if (!['studentPhoto', 'idPhoto'].includes(photoType)) {
@@ -65,7 +76,7 @@ export async function POST(
     if (action === 'approve') {
       updateData[`${photoType}Approved`] = true;
       updateData[`${photoType}Rejected`] = false;
-      updateData[`${photoType}ApprovedBy`] = librarianId;
+      updateData[`${photoType}ApprovedBy`] = actualLibrarianId;
       updateData[`${photoType}ApprovedAt`] = new Date();
       updateData[`${photoType}RejectionReason`] = null;
     } else {

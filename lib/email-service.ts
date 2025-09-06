@@ -50,8 +50,8 @@ export async function sendUserApprovalEmail(
     let emailSent = false;
 
     // Try Gmail method 1 (standard)
+    const gmailTransporter = createGmailTransporter();
     try {
-      const gmailTransporter = createGmailTransporter();
       
       let subject = '';
       let content = '';
@@ -246,11 +246,11 @@ export async function sendUserApprovalEmail(
           html: content
         };
 
-        await gmailTransporterAlt.sendMail(mailOptions);
+        await gmailTransporter.sendMail(mailOptions);
         emailSent = true;
-        console.log(`Approval email sent successfully to ${userEmail} (method 2)`);
+        console.log(`Approval email sent successfully to ${userEmail} (method 1)`);
       } catch (error) {
-        console.error('Gmail method 2 failed:', error);
+        console.error('Gmail method 1 failed:', error);
       }
     }
 

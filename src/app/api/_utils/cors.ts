@@ -4,6 +4,7 @@ export const allowedOrigins = [
   'http://localhost:8081',
   'http://localhost:8082',
   'http://localhost:19006',
+  'http://localhost:3000',
   'https://kcmi-library-system.vercel.app',
 ]
 
@@ -19,7 +20,7 @@ export function corsHeaders(req: NextRequest): HeadersInit {
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
     'Access-Control-Allow-Credentials': 'true',
     'Vary': 'Origin',
   }

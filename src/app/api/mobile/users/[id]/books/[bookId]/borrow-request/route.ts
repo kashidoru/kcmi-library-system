@@ -117,7 +117,7 @@ export async function POST(
       )
     }
 
-    // Check borrowing limit (assuming max 3 books)
+    // Check borrowing limit based on user role
     const activeBorrows = await prisma.borrowtransaction.count({
       where: {
         userId: userId,
@@ -125,13 +125,26 @@ export async function POST(
       }
     })
 
-    if (activeBorrows >= 3) {
+    let maxBorrows = 3; // Default for students
+    switch (user.role) {
+      case 'STUDENT':
+        maxBorrows = 3; // Students can borrow 3 books
+        break;
+      case 'TEACHER':
+        maxBorrows = -1; // Teachers have unlimited books
+        break;
+      case 'LIBRARIAN':
+        maxBorrows = 20; // Librarians can borrow up to 20 books
+        break;
+    }
+
+    if (maxBorrows > 0 && activeBorrows >= maxBorrows) {
       return NextResponse.json(
         { 
           success: false, 
           error: { 
             code: 'BORROW_LIMIT', 
-            message: 'Cannot request to borrow: Maximum borrowing limit reached' 
+            message: `Cannot request to borrow: Maximum borrowing limit reached (${activeBorrows}/${maxBorrows} books)` 
           } 
         },
         { status: 400 }

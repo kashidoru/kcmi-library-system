@@ -53,7 +53,7 @@ export async function POST(
       )
     }
 
-    // Check borrowing limit (assuming max 3 books)
+    // Check borrowing limit based on user role
     const activeBorrows = await prisma.borrowtransaction.count({
       where: {
         userId: userId,
@@ -61,9 +61,22 @@ export async function POST(
       }
     })
 
-    if (activeBorrows >= 3) {
+    let maxBorrows = 3; // Default for students
+    switch (user.role) {
+      case 'STUDENT':
+        maxBorrows = 3; // Students can borrow 3 books
+        break;
+      case 'TEACHER':
+        maxBorrows = -1; // Teachers have unlimited books
+        break;
+      case 'LIBRARIAN':
+        maxBorrows = 20; // Librarians can borrow up to 20 books
+        break;
+    }
+
+    if (maxBorrows > 0 && activeBorrows >= maxBorrows) {
       return NextResponse.json(
-        { success: false, error: { code: 'BORROW_LIMIT', message: 'Cannot borrow: Maximum borrowing limit reached' } },
+        { success: false, error: { code: 'BORROW_LIMIT', message: `Cannot borrow: Maximum borrowing limit reached (${activeBorrows}/${maxBorrows} books)` } },
         { status: 400 }
       )
     }
@@ -99,8 +112,26 @@ export async function POST(
       )
     }
 
-    // Calculate due date (14 days from now)
-    const dueDate = expectedReturnDate ? new Date(expectedReturnDate) : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+    // Calculate due date based on user role
+    let dueDate: Date;
+    if (expectedReturnDate) {
+      dueDate = new Date(expectedReturnDate);
+    } else {
+      const now = new Date();
+      switch (user.role) {
+        case 'STUDENT':
+          dueDate = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000); // 3 days
+          break;
+        case 'TEACHER':
+          dueDate = new Date(now.getTime() + 120 * 24 * 60 * 60 * 1000); // 120 days (end of semester)
+          break;
+        case 'LIBRARIAN':
+          dueDate = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000); // 90 days
+          break;
+        default:
+          dueDate = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000); // 14 days default
+      }
+    }
 
     // Create borrow transaction
     // Use book copy's current condition as the primary source, fallback to user input if provided

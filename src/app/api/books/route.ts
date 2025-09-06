@@ -20,6 +20,10 @@ export async function GET(request: Request) {
     const sortOrder = searchParams.get('sortOrder') || 'desc'
     const format = searchParams.get('format') || 'web' // 'web' or 'mobile'
     const includeBorrowCount = searchParams.get('includeBorrowCount') === 'true'
+    const shelfLocation = searchParams.get('shelfLocation') || ''
+    const courseProgram = searchParams.get('courseProgram') || ''
+    const subject = searchParams.get('subject') || ''
+    const ddc = searchParams.get('ddc') || ''
 
     console.log('Books API: Search params:', { search, status, condition, page, limit, filterBy, availability, sortBy, sortOrder, includeBorrowCount })
 
@@ -45,6 +49,26 @@ export async function GET(request: Request) {
       } else if (availability === 'unavailable') {
         whereClause.availableCopies = 0
       }
+    }
+
+    // Add shelf location filter
+    if (shelfLocation && shelfLocation !== 'all') {
+      whereClause.shelfLocationPrefix = shelfLocation
+    }
+
+    // Add course program filter
+    if (courseProgram && courseProgram !== 'all') {
+      whereClause.courseProgram = courseProgram
+    }
+
+    // Add subject filter
+    if (subject && subject !== 'all') {
+      whereClause.category = { contains: subject, mode: 'insensitive' }
+    }
+
+    // Add DDC filter
+    if (ddc && ddc !== 'all') {
+      whereClause.ddcClassification = { contains: ddc, mode: 'insensitive' }
     }
 
     // Add status filter if not 'all'
@@ -76,6 +100,9 @@ export async function GET(request: Request) {
         ddcClassification: true,
         callNumber: true,
         shelfLocation: true,
+        shelfLocationPrefix: true,
+        courseProgram: true,
+        isBorrowable: true,
         pages: true,
         condition: true,
         availabilityStatus: true,

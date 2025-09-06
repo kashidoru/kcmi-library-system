@@ -5,6 +5,7 @@ const allowed = [
   'http://localhost:8081',
   'http://localhost:8082',
   'http://localhost:19006',
+  'http://localhost:3000',
   'https://kcmi-library-system.vercel.app',
 ];
 
@@ -19,7 +20,7 @@ export function middleware(req: NextRequest) {
       headers: {
         'Access-Control-Allow-Origin': allowOrigin,
         'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
         'Access-Control-Allow-Credentials': 'true',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
@@ -31,7 +32,7 @@ export function middleware(req: NextRequest) {
   const res = NextResponse.next();
   res.headers.set('Access-Control-Allow-Origin', allowOrigin);
   res.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
   res.headers.set('Access-Control-Allow-Credentials', 'true');
   res.headers.set('Access-Control-Max-Age', '86400');
   res.headers.set('Vary', 'Origin');

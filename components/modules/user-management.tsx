@@ -2151,18 +2151,26 @@ export function UserManagement({ type }: UserManagementProps) {
                           selectedUser.studentPhoto.trim() !== "" ? (
                             <>
                               <img
-                                src={buildProfilePhotoUrl(
-                                  selectedUser.studentPhoto,
-                                  128
-                                )}
+                                src={
+                                  selectedUser.studentPhoto.startsWith("http")
+                                    ? selectedUser.studentPhoto
+                                    : buildProfilePhotoUrl(
+                                        selectedUser.studentPhoto!,
+                                        128
+                                      )
+                                }
                                 alt="Profile Photo"
                                 className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
                                 onClick={() => {
                                   setZoomedPhoto({
-                                    url: buildProfilePhotoUrl(
-                                      selectedUser.studentPhoto!,
-                                      400
-                                    ),
+                                    url: selectedUser.studentPhoto!.startsWith(
+                                      "http"
+                                    )
+                                      ? selectedUser.studentPhoto!
+                                      : buildProfilePhotoUrl(
+                                          selectedUser.studentPhoto!,
+                                          400
+                                        ),
                                     type: "Profile Photo",
                                   });
                                   setIsPhotoZoomOpen(true);
@@ -2483,10 +2491,14 @@ export function UserManagement({ type }: UserManagementProps) {
                             selectedUser.studentPhoto.trim() !== "" ? (
                               <>
                                 <img
-                                  src={buildThumbnailUrl(
-                                    selectedUser.studentPhoto,
-                                    128
-                                  )}
+                                  src={
+                                    selectedUser.studentPhoto.startsWith("http")
+                                      ? selectedUser.studentPhoto
+                                      : buildThumbnailUrl(
+                                          selectedUser.studentPhoto!,
+                                          128
+                                        )
+                                  }
                                   alt={
                                     type === "student"
                                       ? "Student Photo"
@@ -2500,15 +2512,28 @@ export function UserManagement({ type }: UserManagementProps) {
                                           ? "Student"
                                           : "Teacher"
                                       } photo loaded successfully:`,
-                                      selectedUser.studentPhoto
+                                      selectedUser.studentPhoto!,
+                                      "Image URL used:",
+                                      selectedUser.studentPhoto!.startsWith(
+                                        "http"
+                                      )
+                                        ? selectedUser.studentPhoto!
+                                        : buildThumbnailUrl(
+                                            selectedUser.studentPhoto!,
+                                            128
+                                          )
                                     );
                                   }}
                                   onClick={() => {
                                     setZoomedPhoto({
-                                      url: buildProfilePhotoUrl(
-                                        selectedUser.studentPhoto!,
-                                        400
-                                      ),
+                                      url: selectedUser.studentPhoto!.startsWith(
+                                        "http"
+                                      )
+                                        ? selectedUser.studentPhoto!!
+                                        : buildProfilePhotoUrl(
+                                            selectedUser.studentPhoto!,
+                                            400
+                                          ),
                                       type:
                                         type === "student"
                                           ? "Student Photo"
@@ -2523,7 +2548,16 @@ export function UserManagement({ type }: UserManagementProps) {
                                           ? "Student"
                                           : "Teacher"
                                       } photo failed to load:`,
-                                      selectedUser.studentPhoto
+                                      selectedUser.studentPhoto!,
+                                      "Attempted URL:",
+                                      selectedUser.studentPhoto!.startsWith(
+                                        "http"
+                                      )
+                                        ? selectedUser.studentPhoto!
+                                        : buildThumbnailUrl(
+                                            selectedUser.studentPhoto!,
+                                            128
+                                          )
                                     );
                                     const target = e.target as HTMLImageElement;
                                     target.style.display = "none";
@@ -2631,29 +2665,55 @@ export function UserManagement({ type }: UserManagementProps) {
                             selectedUser.idPhoto.trim() !== "" ? (
                               <>
                                 <img
-                                  src={buildThumbnailUrl(
-                                    selectedUser.idPhoto,
-                                    128
-                                  )}
+                                  src={
+                                    selectedUser.idPhoto.startsWith("http")
+                                      ? selectedUser.idPhoto
+                                      : buildThumbnailUrl(
+                                          selectedUser.idPhoto!,
+                                          128
+                                        )
+                                  }
                                   alt="School ID Photo"
                                   className="w-full h-full object-cover rounded cursor-pointer hover:opacity-90 transition-opacity"
                                   onLoad={() => {
                                     console.log(
                                       "✅ ID photo loaded successfully:",
-                                      selectedUser.idPhoto
+                                      selectedUser.idPhoto!,
+                                      "Image URL used:",
+                                      selectedUser.idPhoto!.startsWith("http")
+                                        ? selectedUser.idPhoto!
+                                        : buildThumbnailUrl(
+                                            selectedUser.idPhoto!,
+                                            128
+                                          )
                                     );
                                   }}
                                   onClick={() => {
                                     setZoomedPhoto({
-                                      url: buildProfilePhotoUrl(
-                                        selectedUser.idPhoto!,
-                                        400
-                                      ),
+                                      url: selectedUser.idPhoto!.startsWith(
+                                        "http"
+                                      )
+                                        ? selectedUser.idPhoto!!
+                                        : buildProfilePhotoUrl(
+                                            selectedUser.idPhoto!,
+                                            400
+                                          ),
                                       type: "School ID Photo",
                                     });
                                     setIsPhotoZoomOpen(true);
                                   }}
                                   onError={(e) => {
+                                    console.error(
+                                      "❌ ID photo failed to load:",
+                                      selectedUser.idPhoto!,
+                                      "Attempted URL:",
+                                      selectedUser.idPhoto!.startsWith("http")
+                                        ? selectedUser.idPhoto!
+                                        : buildThumbnailUrl(
+                                            selectedUser.idPhoto!,
+                                            128
+                                          )
+                                    );
                                     const target = e.target as HTMLImageElement;
                                     target.style.display = "none";
                                     const fallback =

@@ -1677,7 +1677,7 @@ export function BorrowBooksEnhanced() {
                           <div className="flex-1">
                             <div className="flex items-center gap-4 mb-2">
                               <h3 className="font-medium text-gray-900">
-                                {request.user.firstName} {request.user.lastName}
+                                {request.userFirstName} {request.userLastName}
                               </h3>
                               <Badge
                                 variant={
@@ -1952,20 +1952,20 @@ export function BorrowBooksEnhanced() {
                   <div>
                     <span className="text-gray-700">Name:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.user.firstName}{" "}
-                      {selectedRequest.user.lastName}
+                      {selectedRequest.userFirstName}{" "}
+                      {selectedRequest.userLastName}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Email:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.user.email}
+                      {selectedRequest.userEmail}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Role:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.user.role}
+                      {selectedRequest.userRole}
                     </span>
                   </div>
                 </div>

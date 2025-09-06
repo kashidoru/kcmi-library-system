@@ -1,12 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { randomUUID } from 'crypto'
-import { 
-  createUserError, 
-  createSuccessResponse, 
-  handleApiError,
-  ErrorCodes
-} from '@/app/api/_utils/error-handler'
+// Removed error handler import to fix build issue
 
 // No more mock data - using real database only
 
@@ -252,8 +247,14 @@ export async function GET(request: Request) {
 
     return NextResponse.json(response)
   } catch (error) {
-    const errorResponse = handleApiError(error, 'Books Fetch')
-    return NextResponse.json(errorResponse, { status: 500 })
+    console.error('Books API Error:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'Failed to fetch books. Please try again later.' 
+      }, 
+      { status: 500 }
+    )
   }
 }
 
@@ -360,7 +361,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json(result.book, { status: 201 })
   } catch (error) {
-    const errorResponse = handleApiError(error, 'Book Creation')
-    return NextResponse.json(errorResponse, { status: 500 })
+    console.error('Books API Error:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'Failed to create book. Please try again later.' 
+      }, 
+      { status: 500 }
+    )
   }
 }

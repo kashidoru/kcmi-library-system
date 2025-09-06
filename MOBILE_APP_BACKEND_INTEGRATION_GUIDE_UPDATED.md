@@ -49,6 +49,14 @@ This document provides comprehensive instructions for the mobile team to success
 - ✅ Automatic notification system when books become available
 - ✅ Queue management with priority system
 
+### 7. **Error Handling System** ✅ **FULLY IMPLEMENTED**
+
+- ✅ Comprehensive error handling system with user-friendly messages
+- ✅ Error categorization (USER_ERROR, SYSTEM_ERROR, CODE_ERROR)
+- ✅ Standardized error response format across all APIs
+- ✅ Technical errors hidden from users, user-friendly messages shown
+- ✅ Complete error code reference for mobile integration
+
 ---
 
 ## 🔧 **API ENDPOINTS FOR MOBILE APP**
@@ -233,7 +241,7 @@ GET /api/books?search=english&limit=1000&filterBy=title&shelfLocation=Fi-college
 
 ```javascript
 {
-  status: "string"  // Filter by status (all, ACTIVE, READY, FULFILLED, CANCELLED)
+  status: "string"; // Filter by status (all, ACTIVE, READY, FULFILLED, CANCELLED)
 }
 ```
 
@@ -334,6 +342,76 @@ GET /api/books?search=english&limit=1000&filterBy=title&shelfLocation=Fi-college
 
 ---
 
+## 🚨 **ERROR HANDLING SYSTEM**
+
+### **Error Response Format:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "BORROW_LIMIT",
+    "message": "You have reached your maximum borrowing limit. Please return some books before requesting new ones.",
+    "type": "USER_ERROR"
+  }
+}
+```
+
+### **Error Categories:**
+
+- **USER_ERROR**: User-friendly messages shown to users
+- **SYSTEM_ERROR**: System-level errors with user-friendly messages
+- **CODE_ERROR**: Technical errors hidden from users (development only)
+
+### **Common Error Codes:**
+
+```javascript
+const ERROR_CODES = {
+  BORROW_LIMIT: "You have reached your maximum borrowing limit...",
+  BOOK_UNAVAILABLE: "This book is no longer available for borrowing.",
+  USER_NOT_FOUND: "User account not found. Please log in again.",
+  INVALID_COPY: "The selected copy is no longer available.",
+  ALREADY_BORROWED: "You have already borrowed this book.",
+  ALREADY_RESERVED: "You have already reserved this book.",
+  OVERDUE_BOOKS:
+    "You have overdue books. Please return them before borrowing new ones.",
+  NETWORK_ERROR:
+    "Network connection issue. Please check your internet connection and try again.",
+  AUTHENTICATION_ERROR: "Authentication failed. Please log in again.",
+  MISSING_REQUIRED_FIELD: "Please fill in all required fields.",
+  INVALID_DATE: "Invalid date format. Please use the correct date format.",
+};
+```
+
+### **Mobile Error Handling Implementation:**
+
+```javascript
+function handleApiError(error) {
+  const errorType = error.type || "UNKNOWN";
+
+  if (errorType === "USER_ERROR" || errorType === "SYSTEM_ERROR") {
+    // Show user-friendly message
+    return {
+      showToUser: true,
+      message: error.message,
+      title: "Request Failed",
+    };
+  } else {
+    // Hide code errors from users
+    console.error("Code error (not showing to user):", error);
+    return {
+      showToUser: false,
+      message: "Something went wrong. Please try again later.",
+      title: "Error",
+    };
+  }
+}
+```
+
+**For detailed error handling implementation, see: `MOBILE_ERROR_HANDLING_GUIDE.md`**
+
+---
+
 ## 🧪 **TESTING INSTRUCTIONS**
 
 ### **Test CORS Fix:**
@@ -350,7 +428,9 @@ fetch("https://kcmi-library-system.vercel.app/api/books?limit=1")
 
 ```javascript
 // Test books search with borrowed filter
-fetch("https://kcmi-library-system.vercel.app/api/books?availability=borrowed&limit=5")
+fetch(
+  "https://kcmi-library-system.vercel.app/api/books?availability=borrowed&limit=5"
+)
   .then((response) => response.json())
   .then((data) => console.log("Borrowed Books API Test:", data))
   .catch((error) => console.error("Books API Error:", error));
@@ -403,10 +483,77 @@ fetch(
   .catch((error) => console.error("Reservation Error:", error));
 
 // Test get user reservations
-fetch("https://kcmi-library-system.vercel.app/api/mobile/users/USER_ID/reservations?status=ACTIVE")
+fetch(
+  "https://kcmi-library-system.vercel.app/api/mobile/users/USER_ID/reservations?status=ACTIVE"
+)
   .then((response) => response.json())
   .then((data) => console.log("User Reservations Test:", data))
   .catch((error) => console.error("Reservations Error:", error));
+```
+
+### **Test Error Handling System:**
+
+```javascript
+// Test borrowing limit error
+fetch(
+  "https://kcmi-library-system.vercel.app/api/mobile/users/USER_ID/books/BOOK_ID/borrow-request",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      copyId: "COPY_ID",
+      expectedReturnDate: "2024-01-15T00:00:00.000Z",
+      initialCondition: "GOOD",
+    }),
+  }
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (!data.success) {
+      console.log("Error Response:", data.error);
+      console.log("Error Type:", data.error.type);
+      console.log("User Message:", data.error.message);
+    }
+  });
+
+// Test missing field error
+fetch(
+  "https://kcmi-library-system.vercel.app/api/mobile/users/USER_ID/books/BOOK_ID/borrow-request",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      expectedReturnDate: "2024-01-15T00:00:00.000Z",
+      // Missing copyId
+    }),
+  }
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (!data.success) {
+      console.log("Validation Error:", data.error.message);
+    }
+  });
+
+// Test invalid date error
+fetch(
+  "https://kcmi-library-system.vercel.app/api/mobile/users/USER_ID/books/BOOK_ID/borrow-request",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      copyId: "COPY_ID",
+      expectedReturnDate: "invalid-date",
+      initialCondition: "GOOD",
+    }),
+  }
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (!data.success) {
+      console.log("Date Validation Error:", data.error.message);
+    }
+  });
 ```
 
 ---

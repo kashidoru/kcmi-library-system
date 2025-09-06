@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { randomUUID } from 'crypto'
+import { 
+  createUserError, 
+  createSuccessResponse, 
+  handleApiError,
+  ErrorCodes
+} from '@/app/api/_utils/error-handler'
 
 // No more mock data - using real database only
 
@@ -246,16 +252,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('Books API: Failed to fetch books:', error)
-    console.error('Books API: Error details:', {
-      message: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-      name: error instanceof Error ? error.name : 'Unknown'
-    })
-    return NextResponse.json(
-      { error: 'Failed to fetch books', details: error instanceof Error ? error.message : 'Unknown error' }, 
-      { status: 500 }
-    )
+    const errorResponse = handleApiError(error, 'Books Fetch')
+    return NextResponse.json(errorResponse, { status: 500 })
   }
 }
 
@@ -362,27 +360,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(result.book, { status: 201 })
   } catch (error) {
-    console.error('Books API: Failed to create book:', error)
-    
-    // Handle specific Prisma errors
-    if (error instanceof Error && error.message.includes('Unique constraint failed')) {
-      if (error.message.includes('Book_isbn_key')) {
-        return NextResponse.json(
-          { error: 'A book with this ISBN already exists. Please use a different ISBN.' }, 
-          { status: 409 }
-        )
-      }
-      if (error.message.includes('Book_qrCode_key')) {
-        return NextResponse.json(
-          { error: 'QR code already exists. Please try again.' }, 
-          { status: 409 }
-        )
-      }
-    }
-    
-    return NextResponse.json(
-      { error: 'Failed to create book', details: error instanceof Error ? error.message : 'Unknown error' }, 
-      { status: 500 }
-    )
+    const errorResponse = handleApiError(error, 'Book Creation')
+    return NextResponse.json(errorResponse, { status: 500 })
   }
 }

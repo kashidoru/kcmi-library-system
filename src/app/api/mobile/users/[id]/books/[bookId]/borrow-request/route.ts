@@ -1,5 +1,17 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { 
+  createUserError, 
+  createSuccessResponse, 
+  handleMobileError,
+  validateRequiredFields,
+  validateDate,
+  validateCondition,
+  createValidationError,
+  createDateValidationError,
+  createConditionValidationError,
+  ErrorCodes
+} from '@/src/app/api/_utils/error-handler'
 
 export async function POST(
   request: Request,
@@ -13,47 +25,26 @@ export async function POST(
     console.log('Mobile Borrow Request API: User', userId, 'requesting to borrow book', bookId)
 
     // Validate required fields
-    if (!copyId) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'MISSING_REQUIRED_FIELD', 
-            message: 'copyId is required for borrowing requests' 
-          } 
-        },
-        { status: 400 }
-      )
+    const missingField = validateRequiredFields(
+      { copyId, expectedReturnDate }, 
+      ['copyId', 'expectedReturnDate']
+    )
+    
+    if (missingField) {
+      const errorResponse = createValidationError(missingField)
+      return NextResponse.json(errorResponse, { status: 400 })
     }
 
-    if (!expectedReturnDate) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'MISSING_REQUIRED_FIELD', 
-            message: 'expectedReturnDate is required for borrowing requests' 
-          } 
-        },
-        { status: 400 }
-      )
+    // Validate date format and future date
+    if (!validateDate(expectedReturnDate)) {
+      const errorResponse = createDateValidationError()
+      return NextResponse.json(errorResponse, { status: 400 })
     }
 
     // Validate condition value only if provided
-    if (initialCondition) {
-      const validConditions = ['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'DAMAGED']
-      if (!validConditions.includes(initialCondition)) {
-        return NextResponse.json(
-          { 
-            success: false, 
-            error: { 
-              code: 'INVALID_CONDITION_VALUE', 
-              message: 'Invalid condition value. Must be one of: EXCELLENT, GOOD, FAIR, POOR, DAMAGED' 
-            } 
-          },
-          { status: 400 }
-        )
-      }
+    if (initialCondition && !validateCondition(initialCondition)) {
+      const errorResponse = createConditionValidationError()
+      return NextResponse.json(errorResponse, { status: 400 })
     }
 
     // Validate user exists and is active
@@ -62,17 +53,13 @@ export async function POST(
     })
 
     if (!user) {
-      return NextResponse.json(
-        { success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } },
-        { status: 404 }
-      )
+      const errorResponse = createUserError(ErrorCodes.USER_NOT_FOUND)
+      return NextResponse.json(errorResponse, { status: 404 })
     }
 
     if (user.status !== 'ACTIVE') {
-      return NextResponse.json(
-        { success: false, error: { code: 'USER_INACTIVE', message: 'User account is not active' } },
-        { status: 403 }
-      )
+      const errorResponse = createUserError(ErrorCodes.USER_INACTIVE)
+      return NextResponse.json(errorResponse, { status: 403 })
     }
 
     // Validate book exists
@@ -81,10 +68,8 @@ export async function POST(
     })
 
     if (!book) {
-      return NextResponse.json(
-        { success: false, error: { code: 'BOOK_NOT_FOUND', message: 'Book not found' } },
-        { status: 404 }
-      )
+      const errorResponse = createUserError(ErrorCodes.BOOK_NOT_FOUND)
+      return NextResponse.json(errorResponse, { status: 404 })
     }
 
     // Validate copy exists and belongs to the book
@@ -96,10 +81,8 @@ export async function POST(
     })
 
     if (!bookCopy) {
-      return NextResponse.json(
-        { success: false, error: { code: 'COPY_NOT_FOUND', message: 'Book copy not found or does not belong to this book' } },
-        { status: 404 }
-      )
+      const errorResponse = createUserError(ErrorCodes.COPY_NOT_FOUND)
+      return NextResponse.json(errorResponse, { status: 404 })
     }
 
     // Check if book has available copies
@@ -111,16 +94,8 @@ export async function POST(
     })
 
     if (availableCopies.length === 0) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'NO_AVAILABLE_COPIES', 
-            message: 'No available copies of this book. Please use the reservation system instead.' 
-          } 
-        },
-        { status: 400 }
-      )
+      const errorResponse = createUserError(ErrorCodes.BOOK_UNAVAILABLE)
+      return NextResponse.json(errorResponse, { status: 400 })
     }
 
     // Check if user has overdue books
@@ -133,16 +108,8 @@ export async function POST(
     })
 
     if (overdueBooks.length > 0) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'OVERDUE_BOOKS', 
-            message: 'Cannot request to borrow: You have overdue books' 
-          } 
-        },
-        { status: 400 }
-      )
+      const errorResponse = createUserError(ErrorCodes.OVERDUE_BOOKS)
+      return NextResponse.json(errorResponse, { status: 400 })
     }
 
     // Check borrowing limit based on user role
@@ -167,16 +134,8 @@ export async function POST(
     }
 
     if (maxBorrows > 0 && activeBorrows >= maxBorrows) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'BORROW_LIMIT', 
-            message: `Cannot request to borrow: Maximum borrowing limit reached (${activeBorrows}/${maxBorrows} books)` 
-          } 
-        },
-        { status: 400 }
-      )
+      const errorResponse = createUserError(ErrorCodes.BORROW_LIMIT)
+      return NextResponse.json(errorResponse, { status: 400 })
     }
 
     // Check if user already has this book borrowed
@@ -189,16 +148,8 @@ export async function POST(
     })
 
     if (activeBorrow) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'ALREADY_BORROWED', 
-            message: 'Cannot request to borrow: You already have this book borrowed' 
-          } 
-        },
-        { status: 400 }
-      )
+      const errorResponse = createUserError(ErrorCodes.ALREADY_BORROWED)
+      return NextResponse.json(errorResponse, { status: 400 })
     }
 
     // Check if user already has a pending borrow request for this book
@@ -259,36 +210,25 @@ export async function POST(
 
     console.log('Mobile Borrow Request API: Successfully created borrow request', borrowRequest.id, 'for user', userId)
 
-    return NextResponse.json({
-      success: true,
-      message: 'Borrow request submitted successfully',
-      data: {
-        requestId: borrowRequest.id,
-        bookId: borrowRequest.bookId,
-        userId: borrowRequest.userId,
-        requestDate: borrowRequest.requestDate,
-        expectedReturnDate: borrowRequest.expectedReturnDate,
-        status: borrowRequest.status,
-        initialCondition: borrowRequest.initialCondition,
-        conditionNotes: borrowRequest.conditionNotes,
-        requestNotes: borrowRequest.requestNotes,
-        book: borrowRequest.book,
-        user: borrowRequest.user
-      }
+    const successResponse = createSuccessResponse({
+      requestId: borrowRequest.id,
+      bookId: borrowRequest.bookId,
+      userId: borrowRequest.userId,
+      requestDate: borrowRequest.requestDate,
+      expectedReturnDate: borrowRequest.expectedReturnDate,
+      status: borrowRequest.status,
+      initialCondition: borrowRequest.initialCondition,
+      conditionNotes: borrowRequest.conditionNotes,
+      requestNotes: borrowRequest.requestNotes,
+      book: borrowRequest.book,
+      user: borrowRequest.user
     })
 
+    return NextResponse.json(successResponse)
+
   } catch (error) {
-    console.error('Mobile Borrow Request API Error:', error)
-    return NextResponse.json(
-      { 
-        success: false, 
-        error: { 
-          code: 'INTERNAL_ERROR', 
-          message: 'An error occurred while processing the borrow request' 
-        } 
-      },
-      { status: 500 }
-    )
+    const errorResponse = handleMobileError(error, 'Borrow Request Creation')
+    return NextResponse.json(errorResponse, { status: 500 })
   }
 }
 

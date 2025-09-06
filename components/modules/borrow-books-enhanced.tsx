@@ -843,372 +843,47 @@ export function BorrowBooksEnhanced() {
         </TabsList>
 
         <TabsContent value="borrow" className="mt-6">
-      {fromReservation && (
-        <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
-          <div className="flex items-center justify-center text-slate-800">
-            <CheckCircle className="w-5 h-5 mr-2" />
-            <span className="font-medium">
-              Reservation Successfully Loaded! Book and borrower information has
-              been pre-filled.
-            </span>
-          </div>
-        </div>
-      )}
-
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-slate-900 mb-2">Borrow Books</h1>
-        <p className="text-slate-600 text-lg">
-          Process book borrowing transactions with QR scanning or manual search
-        </p>
-      </div>
-
-      {/* Manual Book Search - Moved to Top */}
-      <Card className="mb-6 border border-slate-200 bg-white shadow-sm">
-        <CardHeader className="pb-4">
-          <CardTitle className="flex items-center text-slate-900">
-            <Search className="w-5 h-5 mr-2" />
-            Manual Book Search
-            {fromReservation && (
-              <Badge
-                variant="secondary"
-                className="ml-2 bg-slate-100 text-slate-800"
-              >
-                From Reservation
-              </Badge>
-            )}
-          </CardTitle>
-          <CardDescription className="text-slate-600">
-            {fromReservation
-              ? "Pre-filled from reservation - book information is ready"
-              : "Search for books if QR scanning is not available"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500 w-4 h-4" />
-              <Input
-                placeholder="Search books by title, author, or copy ID..."
-                value={bookSearch}
-                onChange={(e) => setBookSearch(e.target.value)}
-                className="pl-10 border-slate-200 focus:border-slate-400 focus:ring-slate-400 bg-white"
-              />
+          {fromReservation && (
+            <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="flex items-center justify-center text-slate-800">
+                <CheckCircle className="w-5 h-5 mr-2" />
+                <span className="font-medium">
+                  Reservation Successfully Loaded! Book and borrower information
+                  has been pre-filled.
+                </span>
+              </div>
             </div>
+          )}
 
-            {bookSearch && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-60 overflow-y-auto">
-                {filteredBooks.map((copy) => (
-                  <div
-                    key={copy.id}
-                    className={`p-4 border rounded-lg cursor-pointer hover:border-slate-400 hover:bg-slate-50 transition-all duration-200 bg-white shadow-sm ${
-                      selectedBooks.has(copy.id)
-                        ? "border-blue-500 bg-blue-50"
-                        : "border-slate-200"
-                    }`}
-                    onClick={() => toggleBookSelection(copy.id)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
-                          selectedBooks.has(copy.id)
-                            ? "border-blue-500 bg-blue-500 text-white"
-                            : "border-slate-300"
-                        }`}
-                      >
-                        {selectedBooks.has(copy.id) && (
-                          <div className="w-2 h-2 bg-white rounded-full"></div>
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <div className="font-medium text-slate-900">
-                          {copy.book.title}
-                        </div>
-                        <div className="text-sm text-slate-600 mb-2">
-                          {copy.book.author}
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
-                            Copy #{copy.copyNumber}
-                          </span>
-                          <div className="flex space-x-2">
-                            <Badge variant="outline" className="text-xs">
-                              {copy.condition}
-                            </Badge>
-                            <Badge
-                              variant="default"
-                              className="text-xs bg-slate-100 text-slate-800"
-                            >
-                              Available
-                            </Badge>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {selectedBooks.size > 0 && selectedBorrower && (
-              <div className="pt-4 border-t">
-                <Button
-                  onClick={addSelectedBooksToBorrowList}
-                  className="w-full bg-blue-600 hover:bg-blue-700"
-                  disabled={bulkBorrowProcessing}
-                >
-                  <BookOpen className="h-4 w-4 mr-2" />
-                  Add {selectedBooks.size} Selected Book
-                  {selectedBooks.size > 1 ? "s" : ""} to Borrow List
-                </Button>
-              </div>
-            )}
+          <div className="mb-6">
+            <h1 className="text-3xl font-bold text-slate-900 mb-2">
+              Borrow Books
+            </h1>
+            <p className="text-slate-600 text-lg">
+              Process book borrowing transactions with QR scanning or manual
+              search
+            </p>
           </div>
-        </CardContent>
-      </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Side - Camera and Condition Assessment */}
-        <div className="space-y-6">
-          {/* QR Scanner */}
-          <Card className="border border-slate-200 bg-white shadow-sm">
-            <CardHeader>
+          {/* Manual Book Search - Moved to Top */}
+          <Card className="mb-6 border border-slate-200 bg-white shadow-sm">
+            <CardHeader className="pb-4">
               <CardTitle className="flex items-center text-slate-900">
-                <Camera className="w-5 h-5 mr-2" />
-                QR Code Scanner
-              </CardTitle>
-              <CardDescription className="text-slate-600">
-                Scan book or borrower QR codes
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <QRScanner
-                onScan={handleQRScan}
-                onError={handleQRScanError}
-                isActive={true}
-                className="w-full"
-              />
-
-              {/* Clear Selection */}
-              <div className="border-t pt-4 mt-4">
-                <p className="text-sm text-slate-600 mb-2">Quick Actions:</p>
-                <div className="space-y-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      setScannedCopy(null);
-                      setConditionAssessment("");
-                      setSelectedBorrower(null);
-                      setBorrowerSearch("");
-                      setBookSearch("");
-                    }}
+                <Search className="w-5 h-5 mr-2" />
+                Manual Book Search
+                {fromReservation && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-2 bg-slate-100 text-slate-800"
                   >
-                    Clear All Selections
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Condition Assessment */}
-          <Card className="border border-slate-200 bg-white shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-slate-900">
-                Condition Assessment
-                {scannedCopy && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setScannedCopy(null);
-                      setConditionAssessment("");
-                    }}
-                  >
-                    Clear Book
-                  </Button>
-                )}
-              </CardTitle>
-              <CardDescription className="text-slate-600">
-                Assess the current condition of the book
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {scannedCopy ? (
-                <div className="space-y-4">
-                  <div className="p-3 bg-slate-50 rounded-lg">
-                    <div className="font-medium">{scannedCopy.book.title}</div>
-                    <div className="text-sm text-slate-600">
-                      Copy #{scannedCopy.copyNumber}
-                    </div>
-                    <div className="text-sm text-slate-600">
-                      Previous condition: {scannedCopy.condition}
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label
-                      htmlFor="condition"
-                      className="text-slate-800 font-medium"
-                    >
-                      Current Condition
-                    </Label>
-                    <Select
-                      value={conditionAssessment}
-                      onValueChange={(value) =>
-                        setConditionAssessment(
-                          value as BookCopy["condition"] | ""
-                        )
-                      }
-                    >
-                      <SelectTrigger className="border-slate-200 focus:border-slate-400 focus:ring-slate-400 bg-white">
-                        <SelectValue placeholder="Assess current condition" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="EXCELLENT">Excellent</SelectItem>
-                        <SelectItem value="GOOD">Good</SelectItem>
-                        <SelectItem value="FAIR">Fair</SelectItem>
-                        <SelectItem value="POOR">Poor</SelectItem>
-                        <SelectItem value="DAMAGED">Damaged</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <Label
-                      htmlFor="condition-notes"
-                      className="text-slate-800 font-medium"
-                    >
-                      Condition Notes (Optional)
-                    </Label>
-                    <Input
-                      id="condition-notes"
-                      placeholder="Add specific details about the book's condition..."
-                      value={conditionNotes}
-                      onChange={(e) => setConditionNotes(e.target.value)}
-                      className="border-slate-200 focus:border-slate-400 focus:ring-slate-400 bg-white"
-                    />
-                    <p className="text-xs text-slate-500 mt-1">
-                      Describe any specific damage, wear, or condition details
-                    </p>
-                  </div>
-
-                  {conditionAssessment &&
-                    conditionAssessment !== scannedCopy.condition && (
-                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                        <div className="flex items-center text-amber-800">
-                          <AlertCircle className="w-4 h-4 mr-2" />
-                          <span className="text-sm font-medium">
-                            Condition Changed
-                          </span>
-                        </div>
-                        <div className="text-sm text-amber-700 mt-1">
-                          Condition changed from {scannedCopy.condition} to{" "}
-                          {conditionAssessment}
-                        </div>
-                      </div>
-                    )}
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <BookOpen className="w-12 h-12 mx-auto text-slate-400 mb-2" />
-                  <p className="text-slate-600">
-                    Scan a book to assess its condition
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right Side - Scanned Items and Borrower Info */}
-        <div className="space-y-6">
-          {/* Scanned Book Display */}
-          <Card className="border border-slate-200 bg-white shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-slate-900">Scanned Book</CardTitle>
-              <CardDescription className="text-slate-600">
-                Book information from QR scan
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {scannedCopy ? (
-                <div className="space-y-3">
-                  <div className="p-4 border border-slate-200 rounded-lg bg-white shadow-sm">
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <div className="font-medium text-lg">
-                          {scannedCopy.book.title}
-                        </div>
-                        <div className="text-slate-600">
-                          {scannedCopy.book.author}
-                        </div>
-                        <div className="text-sm text-slate-500 mt-1">
-                          Copy #{scannedCopy.copyNumber} • {scannedCopy.id}
-                        </div>
-                        <div className="text-sm text-slate-500">
-                          Location: {scannedCopy.location}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <Badge
-                          variant="default"
-                          className="bg-slate-100 text-slate-800"
-                        >
-                          Available
-                        </Badge>
-                        <div className="text-sm text-slate-500 mt-1">
-                          Condition: {scannedCopy.condition}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <QrCode className="w-12 h-12 mx-auto text-slate-400 mb-2" />
-                  <p className="text-slate-600">No book scanned yet</p>
-                  <p className="text-sm text-slate-500">
-                    Scan a book QR code to see details
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Borrower Selection/Info */}
-          <Card className="border border-slate-200 bg-white shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-slate-900">
-                <div className="flex items-center">
-                  <User className="w-5 h-5 mr-2" />
-                  Borrower Information
-                  {fromReservation && (
-                    <Badge
-                      variant="secondary"
-                      className="ml-2 bg-slate-100 text-slate-800"
-                    >
-                      From Reservation
-                    </Badge>
-                  )}
-                </div>
-                {selectedBorrower && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedBorrower(null);
-                      setBorrowerSearch("");
-                    }}
-                  >
-                    Clear User
-                  </Button>
+                    From Reservation
+                  </Badge>
                 )}
               </CardTitle>
               <CardDescription className="text-slate-600">
                 {fromReservation
-                  ? "Pre-filled from reservation - borrower information is ready"
-                  : "Scan or search for the borrower"}
+                  ? "Pre-filled from reservation - book information is ready"
+                  : "Search for books if QR scanning is not available"}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1216,260 +891,69 @@ export function BorrowBooksEnhanced() {
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500 w-4 h-4" />
                   <Input
-                    placeholder="Search by name or ID..."
-                    value={borrowerSearch}
-                    onChange={(e) => setBorrowerSearch(e.target.value)}
+                    placeholder="Search books by title, author, or copy ID..."
+                    value={bookSearch}
+                    onChange={(e) => setBookSearch(e.target.value)}
                     className="pl-10 border-slate-200 focus:border-slate-400 focus:ring-slate-400 bg-white"
                   />
                 </div>
 
-                {borrowerSearch && !selectedBorrower && (
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
-                    {filteredUsers.map((user) => (
+                {bookSearch && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-60 overflow-y-auto">
+                    {filteredBooks.map((copy) => (
                       <div
-                        key={user.id}
-                        className="p-4 border border-slate-200 rounded-lg cursor-pointer hover:border-slate-400 hover:bg-slate-50 transition-all duration-200 bg-white shadow-sm"
-                        onClick={() => {
-                          setSelectedBorrower(user);
-                          setBorrowerSearch(
-                            `${user.firstName} ${user.lastName}`
-                          );
-                        }}
+                        key={copy.id}
+                        className={`p-4 border rounded-lg cursor-pointer hover:border-slate-400 hover:bg-slate-50 transition-all duration-200 bg-white shadow-sm ${
+                          selectedBooks.has(copy.id)
+                            ? "border-blue-500 bg-blue-50"
+                            : "border-slate-200"
+                        }`}
+                        onClick={() => toggleBookSelection(copy.id)}
                       >
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <div className="font-medium">
-                              {user.firstName} {user.middleInitial}{" "}
-                              {user.lastName}
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
+                              selectedBooks.has(copy.id)
+                                ? "border-blue-500 bg-blue-500 text-white"
+                                : "border-slate-300"
+                            }`}
+                          >
+                            {selectedBooks.has(copy.id) && (
+                              <div className="w-2 h-2 bg-white rounded-full"></div>
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <div className="font-medium text-slate-900">
+                              {copy.book.title}
                             </div>
-                            <div className="text-sm text-slate-600">
-                              {user.id} - {user.role}
+                            <div className="text-sm text-slate-600 mb-2">
+                              {copy.book.author}
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
+                                Copy #{copy.copyNumber}
+                              </span>
+                              <div className="flex space-x-2">
+                                <Badge variant="outline" className="text-xs">
+                                  {copy.condition}
+                                </Badge>
+                                <Badge
+                                  variant="default"
+                                  className="text-xs bg-slate-100 text-slate-800"
+                                >
+                                  Available
+                                </Badge>
+                              </div>
                             </div>
                           </div>
-                          <Badge
-                            variant={
-                              user.status === "ACTIVE" ? "default" : "secondary"
-                            }
-                            className={
-                              user.status === "ACTIVE"
-                                ? "bg-slate-100 text-slate-800"
-                                : ""
-                            }
-                          >
-                            {user.status}
-                          </Badge>
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
 
-                {selectedBorrower && (
-                  <div className="space-y-3">
-                    <div className="p-4 border border-slate-200 rounded-lg bg-white shadow-sm">
-                      <div className="flex justify-between items-start mb-3">
-                        <div>
-                          <div className="font-medium text-lg">
-                            {selectedBorrower.firstName}{" "}
-                            {selectedBorrower.middleInitial}{" "}
-                            {selectedBorrower.lastName}
-                          </div>
-                          <div className="text-slate-600">
-                            {selectedBorrower.id}
-                          </div>
-                          <div className="text-sm text-slate-500">
-                            {selectedBorrower.email}
-                          </div>
-                        </div>
-                        <Badge
-                          variant={
-                            selectedBorrower.status === "ACTIVE"
-                              ? "default"
-                              : "secondary"
-                          }
-                          className={
-                            selectedBorrower.status === "ACTIVE"
-                              ? "bg-slate-100 text-slate-800"
-                              : ""
-                          }
-                        >
-                          {selectedBorrower.status}
-                        </Badge>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <span className="text-slate-500">Current Books:</span>
-                          <span className="ml-2 font-medium">
-                            {selectedBorrower.currentBorrows || 0}/
-                            {selectedBorrower.role === "STUDENT"
-                              ? 3
-                              : selectedBorrower.role === "TEACHER"
-                              ? 10
-                              : 20}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500">Role:</span>
-                          <span className="ml-2 font-medium capitalize">
-                            {selectedBorrower.role.toLowerCase()}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Borrowing Status */}
-                      <div className="mt-3 pt-3 border-t">
-                        {(() => {
-                          const borrowCheck = canBorrow(selectedBorrower);
-                          return borrowCheck.canBorrow ? (
-                            <div className="flex items-center text-green-700">
-                              <CheckCircle className="w-4 h-4 mr-2" />
-                              <span className="text-sm font-medium">
-                                Can borrow books
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="space-y-2">
-                              <div className="flex items-center text-red-700">
-                                <XCircle className="w-4 h-4 mr-2" />
-                                <span className="text-sm font-medium">
-                                  Cannot borrow books
-                                </span>
-                              </div>
-                              {borrowCheck.details &&
-                                borrowCheck.details.length > 0 && (
-                                  <div className="pl-6 space-y-1">
-                                    {borrowCheck.details.map((issue, index) => (
-                                      <div
-                                        key={index}
-                                        className="flex items-start text-sm text-red-600"
-                                      >
-                                        <Info className="w-3 h-3 mr-1 mt-0.5 flex-shrink-0" />
-                                        <span>{issue}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedBorrower(null);
-                        setBorrowerSearch("");
-                      }}
-                    >
-                      Clear Selection
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Process Borrowing */}
-          {selectedBorrower && scannedCopy && conditionAssessment && (
-            <Card className="border border-slate-200 bg-white shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-slate-900">
-                  Process Borrowing
-                </CardTitle>
-                <CardDescription className="text-slate-600">
-                  Review and confirm the borrowing transaction
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
-                    <div className="text-sm space-y-2">
-                      <div>
-                        <strong>Borrower:</strong> {selectedBorrower.firstName}{" "}
-                        {selectedBorrower.lastName}
-                      </div>
-                      <div>
-                        <strong>Book:</strong> {scannedCopy.book.title}
-                      </div>
-                      <div>
-                        <strong>Copy:</strong> #{scannedCopy.copyNumber}
-                      </div>
-                      <div>
-                        <strong>Condition:</strong> {conditionAssessment}
-                      </div>
-                      <div>
-                        <strong>Due Date:</strong>{" "}
-                        {calculateDueDate(
-                          selectedBorrower.role
-                        ).toLocaleDateString()}
-                      </div>
-                      <div className="flex items-center text-slate-600">
-                        <Clock className="w-4 h-4 mr-1" />
-                        <span className="text-xs">
-                          {selectedBorrower.role === "STUDENT"
-                            ? "3 days"
-                            : selectedBorrower.role === "TEACHER"
-                            ? "2 weeks"
-                            : "End of semester"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Button
-                    onClick={handleProcessBorrow}
-                    disabled={
-                      isProcessing || !canBorrow(selectedBorrower).canBorrow
-                    }
-                    className="w-full"
-                  >
-                    {isProcessing ? "Processing..." : "Process Borrowing"}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Multiple Book Borrowing */}
-          <Card className="border border-slate-200 bg-white shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BookOpen className="h-5 w-5" />
-                Multiple Book Borrowing
-              </CardTitle>
-              <CardDescription className="text-slate-600">
-                Borrow multiple books at once while respecting borrowing limits
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <div className="text-sm text-slate-600">
-                  <span className="font-medium">Selected Books:</span>{" "}
-                  {selectedBooks.size}
-                </div>
-                <div className="text-sm text-slate-600">
-                  <span className="font-medium">In Borrow List:</span>{" "}
-                  {bulkBorrowItems.length}
-                </div>
-                {selectedBorrower && (
-                  <div className="text-sm text-slate-600">
-                    <span className="font-medium">Current Borrows:</span>{" "}
-                    {
-                      safeTransactions.filter(
-                        (transaction) =>
-                          transaction.userId === selectedBorrower.id &&
-                          !transaction.returnDate
-                      ).length
-                    }
-                    /3
-                  </div>
-                )}
-
                 {selectedBooks.size > 0 && selectedBorrower && (
-                  <div className="pt-3 border-t">
+                  <div className="pt-4 border-t">
                     <Button
                       onClick={addSelectedBooksToBorrowList}
                       className="w-full bg-blue-600 hover:bg-blue-700"
@@ -1485,90 +969,624 @@ export function BorrowBooksEnhanced() {
             </CardContent>
           </Card>
 
-          {/* Bulk Borrow List */}
-          {bulkBorrowItems.length > 0 && (
-            <Card className="border border-slate-200 bg-white shadow-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <BookOpen className="h-5 w-5" />
-                  Borrow List ({bulkBorrowItems.length} books)
-                </CardTitle>
-                <CardDescription className="text-slate-600">
-                  Books to be borrowed in this session
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {bulkBorrowItems.map((item, index) => (
-                    <div
-                      key={`${item.book.id}-${item.borrower.id}`}
-                      className="p-4 border rounded-lg bg-slate-50"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="font-semibold text-slate-900 mb-1">
-                            {item.book.title}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left Side - Camera and Condition Assessment */}
+            <div className="space-y-6">
+              {/* QR Scanner */}
+              <Card className="border border-slate-200 bg-white shadow-sm">
+                <CardHeader>
+                  <CardTitle className="flex items-center text-slate-900">
+                    <Camera className="w-5 h-5 mr-2" />
+                    QR Code Scanner
+                  </CardTitle>
+                  <CardDescription className="text-slate-600">
+                    Scan book or borrower QR codes
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <QRScanner
+                    onScan={handleQRScan}
+                    onError={handleQRScanError}
+                    isActive={true}
+                    className="w-full"
+                  />
+
+                  {/* Clear Selection */}
+                  <div className="border-t pt-4 mt-4">
+                    <p className="text-sm text-slate-600 mb-2">
+                      Quick Actions:
+                    </p>
+                    <div className="space-y-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => {
+                          setScannedCopy(null);
+                          setConditionAssessment("");
+                          setSelectedBorrower(null);
+                          setBorrowerSearch("");
+                          setBookSearch("");
+                        }}
+                      >
+                        Clear All Selections
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Condition Assessment */}
+              <Card className="border border-slate-200 bg-white shadow-sm">
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between text-slate-900">
+                    Condition Assessment
+                    {scannedCopy && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setScannedCopy(null);
+                          setConditionAssessment("");
+                        }}
+                      >
+                        Clear Book
+                      </Button>
+                    )}
+                  </CardTitle>
+                  <CardDescription className="text-slate-600">
+                    Assess the current condition of the book
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {scannedCopy ? (
+                    <div className="space-y-4">
+                      <div className="p-3 bg-slate-50 rounded-lg">
+                        <div className="font-medium">
+                          {scannedCopy.book.title}
+                        </div>
+                        <div className="text-sm text-slate-600">
+                          Copy #{scannedCopy.copyNumber}
+                        </div>
+                        <div className="text-sm text-slate-600">
+                          Previous condition: {scannedCopy.condition}
+                        </div>
+                      </div>
+
+                      <div>
+                        <Label
+                          htmlFor="condition"
+                          className="text-slate-800 font-medium"
+                        >
+                          Current Condition
+                        </Label>
+                        <Select
+                          value={conditionAssessment}
+                          onValueChange={(value) =>
+                            setConditionAssessment(
+                              value as BookCopy["condition"] | ""
+                            )
+                          }
+                        >
+                          <SelectTrigger className="border-slate-200 focus:border-slate-400 focus:ring-slate-400 bg-white">
+                            <SelectValue placeholder="Assess current condition" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="EXCELLENT">Excellent</SelectItem>
+                            <SelectItem value="GOOD">Good</SelectItem>
+                            <SelectItem value="FAIR">Fair</SelectItem>
+                            <SelectItem value="POOR">Poor</SelectItem>
+                            <SelectItem value="DAMAGED">Damaged</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <Label
+                          htmlFor="condition-notes"
+                          className="text-slate-800 font-medium"
+                        >
+                          Condition Notes (Optional)
+                        </Label>
+                        <Input
+                          id="condition-notes"
+                          placeholder="Add specific details about the book's condition..."
+                          value={conditionNotes}
+                          onChange={(e) => setConditionNotes(e.target.value)}
+                          className="border-slate-200 focus:border-slate-400 focus:ring-slate-400 bg-white"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">
+                          Describe any specific damage, wear, or condition
+                          details
+                        </p>
+                      </div>
+
+                      {conditionAssessment &&
+                        conditionAssessment !== scannedCopy.condition && (
+                          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                            <div className="flex items-center text-amber-800">
+                              <AlertCircle className="w-4 h-4 mr-2" />
+                              <span className="text-sm font-medium">
+                                Condition Changed
+                              </span>
+                            </div>
+                            <div className="text-sm text-amber-700 mt-1">
+                              Condition changed from {scannedCopy.condition} to{" "}
+                              {conditionAssessment}
+                            </div>
                           </div>
-                          <div className="text-sm text-slate-600 mb-2">
-                            <span className="font-medium">Author:</span>{" "}
-                            {item.book.author}
+                        )}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <BookOpen className="w-12 h-12 mx-auto text-slate-400 mb-2" />
+                      <p className="text-slate-600">
+                        Scan a book to assess its condition
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right Side - Scanned Items and Borrower Info */}
+            <div className="space-y-6">
+              {/* Scanned Book Display */}
+              <Card className="border border-slate-200 bg-white shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-slate-900">Scanned Book</CardTitle>
+                  <CardDescription className="text-slate-600">
+                    Book information from QR scan
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {scannedCopy ? (
+                    <div className="space-y-3">
+                      <div className="p-4 border border-slate-200 rounded-lg bg-white shadow-sm">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <div className="font-medium text-lg">
+                              {scannedCopy.book.title}
+                            </div>
+                            <div className="text-slate-600">
+                              {scannedCopy.book.author}
+                            </div>
+                            <div className="text-sm text-slate-500 mt-1">
+                              Copy #{scannedCopy.copyNumber} • {scannedCopy.id}
+                            </div>
+                            <div className="text-sm text-slate-500">
+                              Location: {scannedCopy.location}
+                            </div>
                           </div>
-                          <div className="text-sm text-slate-600 mb-2">
-                            <span className="font-medium">Borrower:</span>{" "}
-                            {item.borrower.firstName} {item.borrower.lastName}
-                          </div>
-                          <div className="text-sm text-slate-600">
-                            <span className="font-medium">Due Date:</span>{" "}
-                            {new Date(
-                              item.expectedReturnDate || ""
-                            ).toLocaleDateString()}
+                          <div className="text-right">
+                            <Badge
+                              variant="default"
+                              className="bg-slate-100 text-slate-800"
+                            >
+                              Available
+                            </Badge>
+                            <div className="text-sm text-slate-500 mt-1">
+                              Condition: {scannedCopy.condition}
+                            </div>
                           </div>
                         </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <QrCode className="w-12 h-12 mx-auto text-slate-400 mb-2" />
+                      <p className="text-slate-600">No book scanned yet</p>
+                      <p className="text-sm text-slate-500">
+                        Scan a book QR code to see details
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Borrower Selection/Info */}
+              <Card className="border border-slate-200 bg-white shadow-sm">
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between text-slate-900">
+                    <div className="flex items-center">
+                      <User className="w-5 h-5 mr-2" />
+                      Borrower Information
+                      {fromReservation && (
+                        <Badge
+                          variant="secondary"
+                          className="ml-2 bg-slate-100 text-slate-800"
+                        >
+                          From Reservation
+                        </Badge>
+                      )}
+                    </div>
+                    {selectedBorrower && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedBorrower(null);
+                          setBorrowerSearch("");
+                        }}
+                      >
+                        Clear User
+                      </Button>
+                    )}
+                  </CardTitle>
+                  <CardDescription className="text-slate-600">
+                    {fromReservation
+                      ? "Pre-filled from reservation - borrower information is ready"
+                      : "Scan or search for the borrower"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500 w-4 h-4" />
+                      <Input
+                        placeholder="Search by name or ID..."
+                        value={borrowerSearch}
+                        onChange={(e) => setBorrowerSearch(e.target.value)}
+                        className="pl-10 border-slate-200 focus:border-slate-400 focus:ring-slate-400 bg-white"
+                      />
+                    </div>
+
+                    {borrowerSearch && !selectedBorrower && (
+                      <div className="space-y-2 max-h-40 overflow-y-auto">
+                        {filteredUsers.map((user) => (
+                          <div
+                            key={user.id}
+                            className="p-4 border border-slate-200 rounded-lg cursor-pointer hover:border-slate-400 hover:bg-slate-50 transition-all duration-200 bg-white shadow-sm"
+                            onClick={() => {
+                              setSelectedBorrower(user);
+                              setBorrowerSearch(
+                                `${user.firstName} ${user.lastName}`
+                              );
+                            }}
+                          >
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <div className="font-medium">
+                                  {user.firstName} {user.middleInitial}{" "}
+                                  {user.lastName}
+                                </div>
+                                <div className="text-sm text-slate-600">
+                                  {user.id} - {user.role}
+                                </div>
+                              </div>
+                              <Badge
+                                variant={
+                                  user.status === "ACTIVE"
+                                    ? "default"
+                                    : "secondary"
+                                }
+                                className={
+                                  user.status === "ACTIVE"
+                                    ? "bg-slate-100 text-slate-800"
+                                    : ""
+                                }
+                              >
+                                {user.status}
+                              </Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {selectedBorrower && (
+                      <div className="space-y-3">
+                        <div className="p-4 border border-slate-200 rounded-lg bg-white shadow-sm">
+                          <div className="flex justify-between items-start mb-3">
+                            <div>
+                              <div className="font-medium text-lg">
+                                {selectedBorrower.firstName}{" "}
+                                {selectedBorrower.middleInitial}{" "}
+                                {selectedBorrower.lastName}
+                              </div>
+                              <div className="text-slate-600">
+                                {selectedBorrower.id}
+                              </div>
+                              <div className="text-sm text-slate-500">
+                                {selectedBorrower.email}
+                              </div>
+                            </div>
+                            <Badge
+                              variant={
+                                selectedBorrower.status === "ACTIVE"
+                                  ? "default"
+                                  : "secondary"
+                              }
+                              className={
+                                selectedBorrower.status === "ACTIVE"
+                                  ? "bg-slate-100 text-slate-800"
+                                  : ""
+                              }
+                            >
+                              {selectedBorrower.status}
+                            </Badge>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                              <span className="text-slate-500">
+                                Current Books:
+                              </span>
+                              <span className="ml-2 font-medium">
+                                {selectedBorrower.currentBorrows || 0}/
+                                {selectedBorrower.role === "STUDENT"
+                                  ? 3
+                                  : selectedBorrower.role === "TEACHER"
+                                  ? 10
+                                  : 20}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Role:</span>
+                              <span className="ml-2 font-medium capitalize">
+                                {selectedBorrower.role.toLowerCase()}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Borrowing Status */}
+                          <div className="mt-3 pt-3 border-t">
+                            {(() => {
+                              const borrowCheck = canBorrow(selectedBorrower);
+                              return borrowCheck.canBorrow ? (
+                                <div className="flex items-center text-green-700">
+                                  <CheckCircle className="w-4 h-4 mr-2" />
+                                  <span className="text-sm font-medium">
+                                    Can borrow books
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="space-y-2">
+                                  <div className="flex items-center text-red-700">
+                                    <XCircle className="w-4 h-4 mr-2" />
+                                    <span className="text-sm font-medium">
+                                      Cannot borrow books
+                                    </span>
+                                  </div>
+                                  {borrowCheck.details &&
+                                    borrowCheck.details.length > 0 && (
+                                      <div className="pl-6 space-y-1">
+                                        {borrowCheck.details.map(
+                                          (issue, index) => (
+                                            <div
+                                              key={index}
+                                              className="flex items-start text-sm text-red-600"
+                                            >
+                                              <Info className="w-3 h-3 mr-1 mt-0.5 flex-shrink-0" />
+                                              <span>{issue}</span>
+                                            </div>
+                                          )
+                                        )}
+                                      </div>
+                                    )}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        </div>
+
                         <Button
-                          onClick={() => removeFromBulkBorrow(index)}
                           variant="outline"
                           size="sm"
-                          className="ml-4"
+                          onClick={() => {
+                            setSelectedBorrower(null);
+                            setBorrowerSearch("");
+                          }}
                         >
-                          <XCircle className="h-4 w-4" />
+                          Clear Selection
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Process Borrowing */}
+              {selectedBorrower && scannedCopy && conditionAssessment && (
+                <Card className="border border-slate-200 bg-white shadow-sm">
+                  <CardHeader>
+                    <CardTitle className="text-slate-900">
+                      Process Borrowing
+                    </CardTitle>
+                    <CardDescription className="text-slate-600">
+                      Review and confirm the borrowing transaction
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                        <div className="text-sm space-y-2">
+                          <div>
+                            <strong>Borrower:</strong>{" "}
+                            {selectedBorrower.firstName}{" "}
+                            {selectedBorrower.lastName}
+                          </div>
+                          <div>
+                            <strong>Book:</strong> {scannedCopy.book.title}
+                          </div>
+                          <div>
+                            <strong>Copy:</strong> #{scannedCopy.copyNumber}
+                          </div>
+                          <div>
+                            <strong>Condition:</strong> {conditionAssessment}
+                          </div>
+                          <div>
+                            <strong>Due Date:</strong>{" "}
+                            {calculateDueDate(
+                              selectedBorrower.role
+                            ).toLocaleDateString()}
+                          </div>
+                          <div className="flex items-center text-slate-600">
+                            <Clock className="w-4 h-4 mr-1" />
+                            <span className="text-xs">
+                              {selectedBorrower.role === "STUDENT"
+                                ? "3 days"
+                                : selectedBorrower.role === "TEACHER"
+                                ? "2 weeks"
+                                : "End of semester"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <Button
+                        onClick={handleProcessBorrow}
+                        disabled={
+                          isProcessing || !canBorrow(selectedBorrower).canBorrow
+                        }
+                        className="w-full"
+                      >
+                        {isProcessing ? "Processing..." : "Process Borrowing"}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Multiple Book Borrowing */}
+              <Card className="border border-slate-200 bg-white shadow-sm">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <BookOpen className="h-5 w-5" />
+                    Multiple Book Borrowing
+                  </CardTitle>
+                  <CardDescription className="text-slate-600">
+                    Borrow multiple books at once while respecting borrowing
+                    limits
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="text-sm text-slate-600">
+                      <span className="font-medium">Selected Books:</span>{" "}
+                      {selectedBooks.size}
+                    </div>
+                    <div className="text-sm text-slate-600">
+                      <span className="font-medium">In Borrow List:</span>{" "}
+                      {bulkBorrowItems.length}
+                    </div>
+                    {selectedBorrower && (
+                      <div className="text-sm text-slate-600">
+                        <span className="font-medium">Current Borrows:</span>{" "}
+                        {
+                          safeTransactions.filter(
+                            (transaction) =>
+                              transaction.userId === selectedBorrower.id &&
+                              !transaction.returnDate
+                          ).length
+                        }
+                        /3
+                      </div>
+                    )}
+
+                    {selectedBooks.size > 0 && selectedBorrower && (
+                      <div className="pt-3 border-t">
+                        <Button
+                          onClick={addSelectedBooksToBorrowList}
+                          className="w-full bg-blue-600 hover:bg-blue-700"
+                          disabled={bulkBorrowProcessing}
+                        >
+                          <BookOpen className="h-4 w-4 mr-2" />
+                          Add {selectedBooks.size} Selected Book
+                          {selectedBooks.size > 1 ? "s" : ""} to Borrow List
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Bulk Borrow List */}
+              {bulkBorrowItems.length > 0 && (
+                <Card className="border border-slate-200 bg-white shadow-sm">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <BookOpen className="h-5 w-5" />
+                      Borrow List ({bulkBorrowItems.length} books)
+                    </CardTitle>
+                    <CardDescription className="text-slate-600">
+                      Books to be borrowed in this session
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {bulkBorrowItems.map((item, index) => (
+                        <div
+                          key={`${item.book.id}-${item.borrower.id}`}
+                          className="p-4 border rounded-lg bg-slate-50"
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="font-semibold text-slate-900 mb-1">
+                                {item.book.title}
+                              </div>
+                              <div className="text-sm text-slate-600 mb-2">
+                                <span className="font-medium">Author:</span>{" "}
+                                {item.book.author}
+                              </div>
+                              <div className="text-sm text-slate-600 mb-2">
+                                <span className="font-medium">Borrower:</span>{" "}
+                                {item.borrower.firstName}{" "}
+                                {item.borrower.lastName}
+                              </div>
+                              <div className="text-sm text-slate-600">
+                                <span className="font-medium">Due Date:</span>{" "}
+                                {new Date(
+                                  item.expectedReturnDate || ""
+                                ).toLocaleDateString()}
+                              </div>
+                            </div>
+                            <Button
+                              onClick={() => removeFromBulkBorrow(index)}
+                              variant="outline"
+                              size="sm"
+                              className="ml-4"
+                            >
+                              <XCircle className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+
+                      <div className="flex gap-3 pt-4 border-t">
+                        <Button
+                          onClick={processBulkBorrow}
+                          disabled={bulkBorrowProcessing}
+                          className="flex-1 bg-green-600 hover:bg-green-700"
+                        >
+                          {bulkBorrowProcessing ? (
+                            <>
+                              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                              Processing...
+                            </>
+                          ) : (
+                            <>
+                              <BookOpen className="h-4 w-4 mr-2" />
+                              Process Bulk Borrow ({bulkBorrowItems.length}{" "}
+                              books)
+                            </>
+                          )}
+                        </Button>
+
+                        <Button
+                          onClick={clearBulkBorrow}
+                          variant="outline"
+                          disabled={bulkBorrowProcessing}
+                        >
+                          Clear All
                         </Button>
                       </div>
                     </div>
-                  ))}
-
-                  <div className="flex gap-3 pt-4 border-t">
-                    <Button
-                      onClick={processBulkBorrow}
-                      disabled={bulkBorrowProcessing}
-                      className="flex-1 bg-green-600 hover:bg-green-700"
-                    >
-                      {bulkBorrowProcessing ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                          Processing...
-                        </>
-                      ) : (
-                        <>
-                          <BookOpen className="h-4 w-4 mr-2" />
-                          Process Bulk Borrow ({bulkBorrowItems.length} books)
-                        </>
-                      )}
-                    </Button>
-
-                    <Button
-                      onClick={clearBulkBorrow}
-                      variant="outline"
-                      disabled={bulkBorrowProcessing}
-                    >
-                      Clear All
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="requests" className="mt-6">
@@ -1625,19 +1643,25 @@ export function BorrowBooksEnhanced() {
                 <CardDescription>
                   {borrowRequestsLoading
                     ? "Loading requests..."
-                    : `${borrowRequests.length} request${borrowRequests.length !== 1 ? 's' : ''} found`}
+                    : `${borrowRequests.length} request${
+                        borrowRequests.length !== 1 ? "s" : ""
+                      } found`}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {borrowRequestsLoading ? (
                   <div className="flex items-center justify-center py-8">
                     <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
-                    <span className="ml-2 text-gray-600">Loading requests...</span>
+                    <span className="ml-2 text-gray-600">
+                      Loading requests...
+                    </span>
                   </div>
                 ) : borrowRequests.length === 0 ? (
                   <div className="text-center py-8">
                     <BookOpen className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">No Borrow Requests</h3>
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">
+                      No Borrow Requests
+                    </h3>
                     <p className="text-gray-600">
                       No borrow requests found matching your criteria.
                     </p>
@@ -1670,10 +1694,14 @@ export function BorrowBooksEnhanced() {
                               </Badge>
                             </div>
                             <p className="text-sm text-gray-600 mb-1">
-                              <strong>Book:</strong> {request.book.title} by {request.book.author}
+                              <strong>Book:</strong> {request.book.title} by{" "}
+                              {request.book.author}
                             </p>
                             <p className="text-sm text-gray-600 mb-1">
-                              <strong>Requested:</strong> {new Date(request.requestDate).toLocaleDateString()}
+                              <strong>Requested:</strong>{" "}
+                              {new Date(
+                                request.requestDate
+                              ).toLocaleDateString()}
                             </p>
                             {request.requestNotes && (
                               <p className="text-sm text-gray-600">
@@ -1869,11 +1897,15 @@ export function BorrowBooksEnhanced() {
             <div className="space-y-6">
               {/* Request Information */}
               <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">Request Information</h4>
+                <h4 className="font-medium text-gray-900 mb-2">
+                  Request Information
+                </h4>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <span className="text-gray-700">Request ID:</span>
-                    <span className="ml-2 font-medium">{selectedRequest.id}</span>
+                    <span className="ml-2 font-medium">
+                      {selectedRequest.id}
+                    </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Status:</span>
@@ -1895,13 +1927,17 @@ export function BorrowBooksEnhanced() {
                   <div>
                     <span className="text-gray-700">Request Date:</span>
                     <span className="ml-2 font-medium">
-                      {new Date(selectedRequest.requestDate).toLocaleDateString()}
+                      {new Date(
+                        selectedRequest.requestDate
+                      ).toLocaleDateString()}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Expected Return:</span>
                     <span className="ml-2 font-medium">
-                      {new Date(selectedRequest.expectedReturnDate).toLocaleDateString()}
+                      {new Date(
+                        selectedRequest.expectedReturnDate
+                      ).toLocaleDateString()}
                     </span>
                   </div>
                 </div>
@@ -1909,40 +1945,55 @@ export function BorrowBooksEnhanced() {
 
               {/* User Information */}
               <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">User Information</h4>
+                <h4 className="font-medium text-gray-900 mb-2">
+                  User Information
+                </h4>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <span className="text-gray-700">Name:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.user.firstName} {selectedRequest.user.lastName}
+                      {selectedRequest.user.firstName}{" "}
+                      {selectedRequest.user.lastName}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Email:</span>
-                    <span className="ml-2 font-medium">{selectedRequest.user.email}</span>
+                    <span className="ml-2 font-medium">
+                      {selectedRequest.user.email}
+                    </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Role:</span>
-                    <span className="ml-2 font-medium">{selectedRequest.user.role}</span>
+                    <span className="ml-2 font-medium">
+                      {selectedRequest.user.role}
+                    </span>
                   </div>
                 </div>
               </div>
 
               {/* Book Information */}
               <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">Book Information</h4>
+                <h4 className="font-medium text-gray-900 mb-2">
+                  Book Information
+                </h4>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <span className="text-gray-700">Title:</span>
-                    <span className="ml-2 font-medium">{selectedRequest.book.title}</span>
+                    <span className="ml-2 font-medium">
+                      {selectedRequest.book.title}
+                    </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Author:</span>
-                    <span className="ml-2 font-medium">{selectedRequest.book.author}</span>
+                    <span className="ml-2 font-medium">
+                      {selectedRequest.book.author}
+                    </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Available Copies:</span>
-                    <span className="ml-2 font-medium">{selectedRequest.book.availableCopies}</span>
+                    <span className="ml-2 font-medium">
+                      {selectedRequest.book.availableCopies}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1950,8 +2001,12 @@ export function BorrowBooksEnhanced() {
               {/* Request Notes */}
               {selectedRequest.requestNotes && (
                 <div className="p-4 bg-gray-50 rounded-lg">
-                  <h4 className="font-medium text-gray-900 mb-2">Request Notes</h4>
-                  <p className="text-sm text-gray-700">{selectedRequest.requestNotes}</p>
+                  <h4 className="font-medium text-gray-900 mb-2">
+                    Request Notes
+                  </h4>
+                  <p className="text-sm text-gray-700">
+                    {selectedRequest.requestNotes}
+                  </p>
                 </div>
               )}
 
@@ -1960,7 +2015,14 @@ export function BorrowBooksEnhanced() {
                 <div className="flex gap-4 pt-4 border-t">
                   <Button
                     className="flex-1 bg-green-600 hover:bg-green-700"
-                    onClick={() => processBorrowRequest(selectedRequest.id, "APPROVE", undefined, "system")}
+                    onClick={() =>
+                      processBorrowRequest(
+                        selectedRequest.id,
+                        "APPROVE",
+                        undefined,
+                        "system"
+                      )
+                    }
                   >
                     <CheckCircle className="h-4 w-4 mr-2" />
                     Approve Request
@@ -1968,7 +2030,14 @@ export function BorrowBooksEnhanced() {
                   <Button
                     variant="outline"
                     className="flex-1 border-red-200 text-red-600 hover:bg-red-50"
-                    onClick={() => processBorrowRequest(selectedRequest.id, "REJECT", undefined, "system")}
+                    onClick={() =>
+                      processBorrowRequest(
+                        selectedRequest.id,
+                        "REJECT",
+                        undefined,
+                        "system"
+                      )
+                    }
                   >
                     <XCircle className="h-4 w-4 mr-2" />
                     Reject Request
@@ -1979,7 +2048,10 @@ export function BorrowBooksEnhanced() {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowRequestDialog(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setShowRequestDialog(false)}
+            >
               Close
             </Button>
           </DialogFooter>

@@ -342,15 +342,19 @@ export function UserManagement({ type }: UserManagementProps) {
     action: "approve" | "reject"
   ) => {
     if (!userId || !photoType || !action) {
-      console.error('❌ Missing required parameters for photo approval:', { userId, photoType, action });
+      console.error("❌ Missing required parameters for photo approval:", {
+        userId,
+        photoType,
+        action,
+      });
       return;
     }
 
-    console.log('📸 Starting photo approval:', {
+    console.log("📸 Starting photo approval:", {
       userId,
       photoType,
       action,
-      librarianId: currentUser?.id
+      librarianId: currentUser?.id,
     });
 
     setIsProcessingApproval(true);
@@ -359,13 +363,11 @@ export function UserManagement({ type }: UserManagementProps) {
         photoType: photoType,
         action: action,
         rejectionReason:
-          action === "reject"
-            ? "Photo does not meet requirements"
-            : undefined,
+          action === "reject" ? "Photo does not meet requirements" : undefined,
         librarianId: currentUser?.id,
       };
 
-      console.log('📤 Sending photo approval request:', requestBody);
+      console.log("📤 Sending photo approval request:", requestBody);
 
       const response = await fetch(`/api/users/${userId}/photo-approval`, {
         method: "POST",
@@ -375,16 +377,16 @@ export function UserManagement({ type }: UserManagementProps) {
         body: JSON.stringify(requestBody),
       });
 
-      console.log('📥 Photo approval response status:', response.status);
+      console.log("📥 Photo approval response status:", response.status);
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('❌ Photo approval failed:', errorText);
+        console.error("❌ Photo approval failed:", errorText);
         throw new Error(`Failed to process photo approval: ${errorText}`);
       }
 
       const data = await response.json();
-      console.log('📥 Photo approval response data:', data);
+      console.log("📥 Photo approval response data:", data);
 
       if (data.success) {
         toast.success(data.message);

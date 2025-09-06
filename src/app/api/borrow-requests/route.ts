@@ -1,0 +1,145 @@
+import { NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+
+// Get all borrow requests (for librarians)
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const status = searchParams.get('status') || 'all'
+    const page = parseInt(searchParams.get('page') || '1')
+    const limit = parseInt(searchParams.get('limit') || '20')
+    const search = searchParams.get('search') || ''
+
+    console.log('Borrow Requests API: Fetching requests with filters:', { status, page, limit, search })
+
+    // Build where clause
+    const whereClause: any = {}
+
+    // Filter by status
+    if (status !== 'all') {
+      whereClause.status = status.toUpperCase()
+    }
+
+    // Add search functionality
+    if (search) {
+      whereClause.OR = [
+        {
+          user: {
+            OR: [
+              { firstName: { contains: search, mode: 'insensitive' } },
+              { lastName: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } }
+            ]
+          }
+        },
+        {
+          book: {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { author: { contains: search, mode: 'insensitive' } },
+              { isbn: { contains: search, mode: 'insensitive' } }
+            ]
+          }
+        }
+      ]
+    }
+
+    // Get total count for pagination
+    const totalCount = await prisma.borrowrequest.count({
+      where: whereClause
+    })
+
+    // Get borrow requests with pagination
+    const borrowRequests = await prisma.borrowrequest.findMany({
+      where: whereClause,
+      include: {
+        book: {
+          select: {
+            id: true,
+            title: true,
+            author: true,
+            isbn: true,
+            qrCode: true
+          }
+        },
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            role: true,
+            studentPhoto: true
+          }
+        },
+        processedByUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true
+          }
+        }
+      },
+      orderBy: { requestDate: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit
+    })
+
+    console.log('Borrow Requests API: Found requests:', borrowRequests.length, 'out of', totalCount)
+
+    // Transform to API format
+    const transformRequest = (request: any) => ({
+      id: request.id,
+      bookId: request.bookId,
+      userId: request.userId,
+      bookTitle: request.book.title,
+      bookAuthor: request.book.author,
+      bookIsbn: request.book.isbn,
+      userFirstName: request.user.firstName,
+      userLastName: request.user.lastName,
+      userEmail: request.user.email,
+      userRole: request.user.role,
+      userPhoto: request.user.studentPhoto,
+      status: request.status,
+      requestDate: request.requestDate,
+      expectedReturnDate: request.expectedReturnDate,
+      processedDate: request.processedDate,
+      initialCondition: request.initialCondition,
+      conditionNotes: request.conditionNotes,
+      requestNotes: request.requestNotes,
+      processedBy: request.processedBy,
+      processedByName: request.processedByUser ? 
+        `${request.processedByUser.firstName} ${request.processedByUser.lastName}` : null,
+      rejectionReason: request.rejectionReason,
+      daysSinceRequest: Math.floor((new Date().getTime() - new Date(request.requestDate).getTime()) / (1000 * 60 * 60 * 24))
+    })
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        requests: borrowRequests.map(transformRequest),
+        pagination: {
+          page,
+          limit,
+          totalCount,
+          totalPages: Math.ceil(totalCount / limit),
+          hasNext: page * limit < totalCount,
+          hasPrev: page > 1
+        }
+      }
+    })
+
+  } catch (error) {
+    console.error('Borrow Requests API Error:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: { 
+          code: 'INTERNAL_ERROR', 
+          message: 'An error occurred while fetching borrow requests' 
+        } 
+      },
+      { status: 500 }
+    )
+  }
+}

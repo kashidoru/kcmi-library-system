@@ -39,6 +39,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
   QrCode,
   Search,
   Camera,
@@ -138,6 +144,86 @@ export function BorrowBooks() {
   const [bulkBorrowProcessing, setBulkBorrowProcessing] = useState(false);
   const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
 
+  // Borrow requests state
+  const [borrowRequests, setBorrowRequests] = useState<any[]>([]);
+  const [borrowRequestsLoading, setBorrowRequestsLoading] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const [showRequestDialog, setShowRequestDialog] = useState(false);
+  const [requestStatusFilter, setRequestStatusFilter] = useState('all');
+  const [requestSearch, setRequestSearch] = useState('');
+
+  // Fetch borrow requests
+  const fetchBorrowRequests = async () => {
+    setBorrowRequestsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (requestStatusFilter !== 'all') {
+        params.append('status', requestStatusFilter);
+      }
+      if (requestSearch) {
+        params.append('search', requestSearch);
+      }
+      
+      const response = await fetch(`/api/borrow-requests?${params.toString()}`);
+      const data = await response.json();
+      
+      if (data.success) {
+        setBorrowRequests(data.data.requests);
+      } else {
+        console.error('Failed to fetch borrow requests:', data.error);
+      }
+    } catch (error) {
+      console.error('Error fetching borrow requests:', error);
+    } finally {
+      setBorrowRequestsLoading(false);
+    }
+  };
+
+  // Process borrow request (approve/reject)
+  const processBorrowRequest = async (requestId: string, action: 'APPROVE' | 'REJECT', copyId?: string, rejectionReason?: string) => {
+    try {
+      const response = await fetch(`/api/borrow-requests/${requestId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action,
+          copyId,
+          librarianId: 'current_librarian', // In production, use actual librarian ID
+          rejectionReason
+        }),
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        toast({
+          title: action === 'APPROVE' ? 'Request Approved' : 'Request Rejected',
+          description: data.message,
+        });
+        
+        // Refresh the requests list
+        await fetchBorrowRequests();
+        setShowRequestDialog(false);
+        setSelectedRequest(null);
+      } else {
+        toast({
+          title: 'Error',
+          description: data.error?.message || 'Failed to process request',
+          variant: 'destructive',
+        });
+      }
+    } catch (error) {
+      console.error('Error processing borrow request:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to process request',
+        variant: 'destructive',
+      });
+    }
+  };
+
   // Use hooks for real data
   const {
     users: allUsers,
@@ -232,6 +318,11 @@ export function BorrowBooks() {
       });
     }
   }, [searchParams, allUsers, getAvailableCopies]);
+
+  // Fetch borrow requests on component mount and when filters change
+  useEffect(() => {
+    fetchBorrowRequests();
+  }, [requestStatusFilter, requestSearch]);
 
   // Calculate due date based on user role
   const calculateDueDate = (userRole: string): Date => {
@@ -995,7 +1086,14 @@ export function BorrowBooks() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <Tabs defaultValue="borrow" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="borrow">Borrow Books</TabsTrigger>
+          <TabsTrigger value="requests">Borrow Requests</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="borrow" className="mt-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Side - QR Scanner and Book Selection */}
         <div className="space-y-6">
           {/* QR Scanner */}
@@ -1714,6 +1812,223 @@ export function BorrowBooks() {
           )}
         </div>
       </div>
+        </TabsContent>
+
+        <TabsContent value="requests" className="mt-6">
+          <div className="space-y-6">
+            {/* Filters and Search */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Borrow Requests Management</CardTitle>
+                <CardDescription>
+                  Review and process borrowing requests from mobile users
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col sm:flex-row gap-4">
+                  <div className="flex-1">
+                    <Label htmlFor="request-search">Search Requests</Label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                      <Input
+                        id="request-search"
+                        placeholder="Search by user name, book title, or email..."
+                        value={requestSearch}
+                        onChange={(e) => setRequestSearch(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                  </div>
+                  <div className="sm:w-48">
+                    <Label htmlFor="status-filter">Status Filter</Label>
+                    <Select value={requestStatusFilter} onValueChange={setRequestStatusFilter}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Filter by status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Requests</SelectItem>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="approved">Approved</SelectItem>
+                        <SelectItem value="rejected">Rejected</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Requests List */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Borrow Requests</CardTitle>
+                <CardDescription>
+                  {borrowRequests.length} request(s) found
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {borrowRequestsLoading ? (
+                  <div className="flex items-center justify-center h-32">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+                  </div>
+                ) : borrowRequests.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    <BookOpen className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                    <p>No borrow requests found</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {borrowRequests.map((request) => (
+                      <div
+                        key={request.id}
+                        className="p-4 border rounded-lg hover:border-gray-300 transition-colors cursor-pointer"
+                        onClick={() => {
+                          setSelectedRequest(request);
+                          setShowRequestDialog(true);
+                        }}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                              <h3 className="font-medium text-lg">{request.bookTitle}</h3>
+                              <Badge
+                                variant={
+                                  request.status === 'PENDING' ? 'default' :
+                                  request.status === 'APPROVED' ? 'default' :
+                                  request.status === 'REJECTED' ? 'destructive' : 'secondary'
+                                }
+                              >
+                                {request.status}
+                              </Badge>
+                            </div>
+                            <div className="text-sm text-gray-600 space-y-1">
+                              <div>
+                                <strong>User:</strong> {request.userFirstName} {request.userLastName} ({request.userEmail})
+                              </div>
+                              <div>
+                                <strong>Requested:</strong> {new Date(request.requestDate).toLocaleDateString()}
+                              </div>
+                              <div>
+                                <strong>Expected Return:</strong> {new Date(request.expectedReturnDate).toLocaleDateString()}
+                              </div>
+                              {request.requestNotes && (
+                                <div>
+                                  <strong>Notes:</strong> {request.requestNotes}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-right text-sm text-gray-500">
+                            <div>{request.daysSinceRequest} days ago</div>
+                            {request.processedByName && (
+                              <div>Processed by {request.processedByName}</div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Borrow Request Details Dialog */}
+      <Dialog open={showRequestDialog} onOpenChange={setShowRequestDialog}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Borrow Request Details</DialogTitle>
+            <DialogDescription>
+              Review and process this borrowing request
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedRequest && (
+            <div className="space-y-6">
+              {/* Book Information */}
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <h4 className="font-medium text-blue-900 mb-2">Book Information</h4>
+                <div className="space-y-1 text-sm">
+                  <div><strong>Title:</strong> {selectedRequest.bookTitle}</div>
+                  <div><strong>Author:</strong> {selectedRequest.bookAuthor}</div>
+                  <div><strong>ISBN:</strong> {selectedRequest.bookIsbn}</div>
+                </div>
+              </div>
+
+              {/* User Information */}
+              <div className="p-4 bg-green-50 rounded-lg">
+                <h4 className="font-medium text-green-900 mb-2">User Information</h4>
+                <div className="space-y-1 text-sm">
+                  <div><strong>Name:</strong> {selectedRequest.userFirstName} {selectedRequest.userLastName}</div>
+                  <div><strong>Email:</strong> {selectedRequest.userEmail}</div>
+                  <div><strong>Role:</strong> {selectedRequest.userRole}</div>
+                </div>
+              </div>
+
+              {/* Request Details */}
+              <div className="p-4 bg-purple-50 rounded-lg">
+                <h4 className="font-medium text-purple-900 mb-2">Request Details</h4>
+                <div className="space-y-1 text-sm">
+                  <div><strong>Request Date:</strong> {new Date(selectedRequest.requestDate).toLocaleString()}</div>
+                  <div><strong>Expected Return:</strong> {new Date(selectedRequest.expectedReturnDate).toLocaleDateString()}</div>
+                  <div><strong>Status:</strong> {selectedRequest.status}</div>
+                  {selectedRequest.initialCondition && (
+                    <div><strong>Initial Condition:</strong> {selectedRequest.initialCondition}</div>
+                  )}
+                  {selectedRequest.requestNotes && (
+                    <div><strong>Notes:</strong> {selectedRequest.requestNotes}</div>
+                  )}
+                </div>
+              </div>
+
+              {/* Available Copies */}
+              {selectedRequest.status === 'PENDING' && selectedRequest.availableCopies && selectedRequest.availableCopies.length > 0 && (
+                <div className="p-4 bg-yellow-50 rounded-lg">
+                  <h4 className="font-medium text-yellow-900 mb-2">Available Copies</h4>
+                  <div className="space-y-2">
+                    {selectedRequest.availableCopies.map((copy: any) => (
+                      <div key={copy.id} className="flex items-center justify-between p-2 bg-white rounded border">
+                        <div>
+                          <div className="font-medium">Copy #{copy.copyNumber}</div>
+                          <div className="text-sm text-gray-600">Condition: {copy.condition}</div>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => processBorrowRequest(selectedRequest.id, 'APPROVE', copy.id)}
+                        >
+                          Approve with this copy
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowRequestDialog(false)}
+            >
+              Close
+            </Button>
+            {selectedRequest && selectedRequest.status === 'PENDING' && (
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  const reason = prompt('Rejection reason (optional):');
+                  processBorrowRequest(selectedRequest.id, 'REJECT', undefined, reason || 'Request rejected by librarian');
+                }}
+              >
+                Reject Request
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Warning/Error Dialog */}
       <AlertDialog open={showWarningDialog} onOpenChange={setShowWarningDialog}>

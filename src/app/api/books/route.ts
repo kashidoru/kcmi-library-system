@@ -48,6 +48,10 @@ export async function GET(request: Request) {
         whereClause.availableCopies = { gt: 0 }
       } else if (availability === 'unavailable') {
         whereClause.availableCopies = 0
+      } else if (availability === 'borrowed') {
+        // For borrowed books, we want books where all copies are borrowed
+        whereClause.availableCopies = 0
+        whereClause.totalCopies = { gt: 0 }
       }
     }
 
@@ -163,6 +167,7 @@ export async function GET(request: Request) {
         ...book,
         totalCopies,
         availableCopies,
+        borrowedCopies,
         availabilityStatus,
         borrowCount,
         // Remove the bookcopy field to avoid confusion
@@ -193,6 +198,7 @@ export async function GET(request: Request) {
         availability: book.availabilityStatus?.toLowerCase() || 'available',
         totalCopies: book.totalCopies,
         availableCopies: book.availableCopies,
+        borrowedCopies: book.borrowedCopies,
         isbn: book.isbn,
         publicationYear: parseInt(book.year) || 2024,
         publisher: book.publisher,

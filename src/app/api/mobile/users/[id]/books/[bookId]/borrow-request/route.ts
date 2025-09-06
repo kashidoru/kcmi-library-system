@@ -8,11 +8,24 @@ export async function POST(
   try {
     const { id: userId, bookId } = await params
     const body = await request.json()
-    const { expectedReturnDate, initialCondition, conditionNotes, requestNotes } = body
+    const { copyId, expectedReturnDate, initialCondition, conditionNotes, requestNotes } = body
 
     console.log('Mobile Borrow Request API: User', userId, 'requesting to borrow book', bookId)
 
     // Validate required fields
+    if (!copyId) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: { 
+            code: 'MISSING_REQUIRED_FIELD', 
+            message: 'copyId is required for borrowing requests' 
+          } 
+        },
+        { status: 400 }
+      )
+    }
+
     if (!expectedReturnDate) {
       return NextResponse.json(
         { 
@@ -70,6 +83,21 @@ export async function POST(
     if (!book) {
       return NextResponse.json(
         { success: false, error: { code: 'BOOK_NOT_FOUND', message: 'Book not found' } },
+        { status: 404 }
+      )
+    }
+
+    // Validate copy exists and belongs to the book
+    const bookCopy = await prisma.bookcopy.findFirst({
+      where: {
+        id: copyId,
+        bookId: bookId
+      }
+    })
+
+    if (!bookCopy) {
+      return NextResponse.json(
+        { success: false, error: { code: 'COPY_NOT_FOUND', message: 'Book copy not found or does not belong to this book' } },
         { status: 404 }
       )
     }

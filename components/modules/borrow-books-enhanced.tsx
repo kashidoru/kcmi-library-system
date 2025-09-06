@@ -264,12 +264,18 @@ export function BorrowBooksEnhanced() {
       const data = await response.json();
 
       if (data.success) {
-        setBorrowRequests(data.data.requests);
+        // Ensure we have a valid array and filter out any null/undefined requests
+        const requests = Array.isArray(data.data?.requests)
+          ? data.data.requests.filter((request: unknown) => request != null)
+          : [];
+        setBorrowRequests(requests);
       } else {
         console.error("Failed to fetch borrow requests:", data.error);
+        setBorrowRequests([]); // Set empty array on error
       }
     } catch (error) {
       console.error("Error fetching borrow requests:", error);
+      setBorrowRequests([]); // Set empty array on error
     } finally {
       setBorrowRequestsLoading(false);
     }
@@ -1668,63 +1674,82 @@ export function BorrowBooksEnhanced() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {borrowRequests.map((request) => (
-                      <div
-                        key={request.id}
-                        className="p-4 border border-gray-200 rounded-lg hover:border-gray-300 transition-colors"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-4 mb-2">
-                              <h3 className="font-medium text-gray-900">
-                                {request.userFirstName} {request.userLastName}
-                              </h3>
-                              <Badge
-                                variant={
-                                  request.status === "PENDING"
-                                    ? "secondary"
-                                    : request.status === "APPROVED"
-                                    ? "default"
-                                    : request.status === "REJECTED"
-                                    ? "destructive"
-                                    : "outline"
-                                }
-                              >
-                                {request.status}
-                              </Badge>
+                    {Array.isArray(borrowRequests) &&
+                      borrowRequests.map((request) => {
+                        // Add null checks to prevent undefined access errors
+                        if (!request) {
+                          console.warn(
+                            "Found null/undefined request in borrowRequests array"
+                          );
+                          return null;
+                        }
+
+                        const userFirstName =
+                          request.userFirstName || "Unknown";
+                        const userLastName = request.userLastName || "User";
+                        const bookTitle = request.book?.title || "Unknown Book";
+                        const bookAuthor =
+                          request.book?.author || "Unknown Author";
+                        const requestDate = request.requestDate
+                          ? new Date(request.requestDate).toLocaleDateString()
+                          : "Unknown Date";
+
+                        return (
+                          <div
+                            key={request.id || Math.random().toString()}
+                            className="p-4 border border-gray-200 rounded-lg hover:border-gray-300 transition-colors"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-4 mb-2">
+                                  <h3 className="font-medium text-gray-900">
+                                    {userFirstName} {userLastName}
+                                  </h3>
+                                  <Badge
+                                    variant={
+                                      request.status === "PENDING"
+                                        ? "secondary"
+                                        : request.status === "APPROVED"
+                                        ? "default"
+                                        : request.status === "REJECTED"
+                                        ? "destructive"
+                                        : "outline"
+                                    }
+                                  >
+                                    {request.status || "UNKNOWN"}
+                                  </Badge>
+                                </div>
+                                <p className="text-sm text-gray-600 mb-1">
+                                  <strong>Book:</strong> {bookTitle} by{" "}
+                                  {bookAuthor}
+                                </p>
+                                <p className="text-sm text-gray-600 mb-1">
+                                  <strong>Requested:</strong> {requestDate}
+                                </p>
+                                {request.requestNotes && (
+                                  <p className="text-sm text-gray-600">
+                                    <strong>Notes:</strong>{" "}
+                                    {request.requestNotes}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedRequest(request);
+                                    setShowRequestDialog(true);
+                                  }}
+                                >
+                                  <Info className="h-4 w-4 mr-1" />
+                                  View Details
+                                </Button>
+                              </div>
                             </div>
-                            <p className="text-sm text-gray-600 mb-1">
-                              <strong>Book:</strong> {request.book.title} by{" "}
-                              {request.book.author}
-                            </p>
-                            <p className="text-sm text-gray-600 mb-1">
-                              <strong>Requested:</strong>{" "}
-                              {new Date(
-                                request.requestDate
-                              ).toLocaleDateString()}
-                            </p>
-                            {request.requestNotes && (
-                              <p className="text-sm text-gray-600">
-                                <strong>Notes:</strong> {request.requestNotes}
-                              </p>
-                            )}
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedRequest(request);
-                                setShowRequestDialog(true);
-                              }}
-                            >
-                              <Info className="h-4 w-4 mr-1" />
-                              View Details
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                        );
+                      })}
                   </div>
                 )}
               </CardContent>
@@ -1952,20 +1977,20 @@ export function BorrowBooksEnhanced() {
                   <div>
                     <span className="text-gray-700">Name:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.userFirstName}{" "}
-                      {selectedRequest.userLastName}
+                      {selectedRequest.userFirstName || "Unknown"}{" "}
+                      {selectedRequest.userLastName || "User"}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Email:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.userEmail}
+                      {selectedRequest.userEmail || "Not provided"}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Role:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.userRole}
+                      {selectedRequest.userRole || "Unknown"}
                     </span>
                   </div>
                 </div>
@@ -1980,19 +2005,19 @@ export function BorrowBooksEnhanced() {
                   <div>
                     <span className="text-gray-700">Title:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.book.title}
+                      {selectedRequest.book?.title || "Unknown Book"}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Author:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.book.author}
+                      {selectedRequest.book?.author || "Unknown Author"}
                     </span>
                   </div>
                   <div>
                     <span className="text-gray-700">Available Copies:</span>
                     <span className="ml-2 font-medium">
-                      {selectedRequest.book.availableCopies}
+                      {selectedRequest.book?.availableCopies || "Unknown"}
                     </span>
                   </div>
                 </div>

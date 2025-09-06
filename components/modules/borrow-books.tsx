@@ -1086,15 +1086,10 @@ export function BorrowBooks() {
         </div>
       )}
 
-      {/* Debug: Tabs should be visible here */}
-      <div className="mb-4 p-2 bg-yellow-100 border border-yellow-300 rounded">
-        <p className="text-sm text-yellow-800">Debug: Tabs should appear below this message</p>
-      </div>
-      
       <Tabs defaultValue="borrow" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-4 bg-blue-100">
-          <TabsTrigger value="borrow" className="bg-white">Borrow Books</TabsTrigger>
-          <TabsTrigger value="requests" className="bg-white">Borrow Requests</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="borrow">Borrow Books</TabsTrigger>
+          <TabsTrigger value="requests">Borrow Requests</TabsTrigger>
         </TabsList>
 
         <TabsContent value="borrow" className="mt-6">

@@ -15,6 +15,7 @@ This document outlines the **corrected API structure** for the mobile borrowing 
 3. **`borrowrequest`** - Users request to borrow books that ARE available (for pickup)
 
 ### **What We Implemented:**
+
 - ✅ **`borrowrequest`** model added to Prisma schema
 - ✅ **Mobile APIs** for creating, listing, and cancelling borrow requests
 - ✅ **Librarian APIs** for managing and processing borrow requests
@@ -25,9 +26,11 @@ This document outlines the **corrected API structure** for the mobile borrowing 
 ## 🔧 **Corrected API Endpoints**
 
 ### **1. Create Borrow Request**
+
 **Endpoint:** `POST /api/mobile/users/{userId}/books/{bookId}/borrow-request`
 
 **Request Body:**
+
 ```json
 {
   "expectedReturnDate": "2025-02-15T00:00:00.000Z",
@@ -38,6 +41,7 @@ This document outlines the **corrected API structure** for the mobile borrowing 
 ```
 
 **Success Response:**
+
 ```json
 {
   "success": true,
@@ -70,9 +74,11 @@ This document outlines the **corrected API structure** for the mobile borrowing 
 ```
 
 ### **2. Get User's Borrow Requests**
+
 **Endpoint:** `GET /api/mobile/users/{userId}/borrow-requests?status={all|PENDING|APPROVED|REJECTED|CANCELLED}`
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -101,9 +107,11 @@ This document outlines the **corrected API structure** for the mobile borrowing 
 ```
 
 ### **3. Cancel Borrow Request**
+
 **Endpoint:** `DELETE /api/mobile/users/{userId}/borrow-requests`
 
 **Request Body:**
+
 ```json
 {
   "requestId": "borrow_req_1234567890_abc123",
@@ -116,6 +124,7 @@ This document outlines the **corrected API structure** for the mobile borrowing 
 ## 🗄️ **Database Schema Changes**
 
 ### **New `borrowrequest` Model:**
+
 ```prisma
 model borrowrequest {
   id                    String                 @id
@@ -153,15 +162,19 @@ enum borrowrequest_status {
 ## 🔄 **Librarian Management APIs**
 
 ### **1. List All Borrow Requests**
+
 **Endpoint:** `GET /api/borrow-requests?status={all|PENDING|APPROVED|REJECTED|CANCELLED}&search={query}&page={page}&limit={limit}`
 
 ### **2. Get Specific Borrow Request**
+
 **Endpoint:** `GET /api/borrow-requests/{requestId}`
 
 ### **3. Process Borrow Request**
+
 **Endpoint:** `PATCH /api/borrow-requests/{requestId}`
 
 **Request Body (Approve):**
+
 ```json
 {
   "action": "APPROVE",
@@ -172,6 +185,7 @@ enum borrowrequest_status {
 ```
 
 **Request Body (Reject):**
+
 ```json
 {
   "action": "REJECT",
@@ -185,6 +199,7 @@ enum borrowrequest_status {
 ## 🎯 **Key Differences from Previous Implementation**
 
 ### **What Was Fixed:**
+
 1. ✅ **Correct Model Name**: `borrowrequest` (not `bookrequest`)
 2. ✅ **Proper Schema**: Added to Prisma schema with correct relations
 3. ✅ **Status Enum**: `borrowrequest_status` with PENDING, APPROVED, REJECTED, CANCELLED
@@ -192,6 +207,7 @@ enum borrowrequest_status {
 5. ✅ **Build Success**: TypeScript errors resolved
 
 ### **System Flow:**
+
 1. **User** finds available book in mobile app
 2. **User** clicks "Request to Borrow" → creates `borrowrequest` with status `PENDING`
 3. **Librarian** sees request in borrow books module
@@ -203,12 +219,14 @@ enum borrowrequest_status {
 ## 📱 **Mobile Implementation Status**
 
 ### **✅ Ready for Implementation:**
+
 - All API endpoints are functional
 - Database schema is properly defined
 - TypeScript compilation successful
 - Frontend integration complete
 
 ### **📋 Mobile Team Next Steps:**
+
 1. **Use the corrected API endpoints** listed above
 2. **Follow the original implementation guide** but use the corrected endpoint URLs
 3. **Test the complete flow** from request creation to librarian approval
@@ -219,16 +237,19 @@ enum borrowrequest_status {
 ## 🚨 **Important Notes**
 
 ### **Database Migration:**
+
 - The `borrowrequest` model has been added to the Prisma schema
 - **Migration is needed** to create the actual database table
 - Run `npx prisma migrate dev` when database permissions allow
 
 ### **API Testing:**
+
 - All endpoints are now properly typed and should work correctly
 - Test with the corrected model names and status values
 - Ensure proper authentication headers are included
 
 ### **Status Values:**
+
 - `PENDING` - Request submitted, awaiting librarian review
 - `APPROVED` - Request approved, borrow transaction created
 - `REJECTED` - Request rejected by librarian

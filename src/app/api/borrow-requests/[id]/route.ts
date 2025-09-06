@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { BookConditionService } from '@/lib/services/book-condition-service'
+import { BookConditionService } from '../../../../lib/services/book-condition-service'
 
 // Get specific borrow request
 export async function GET(

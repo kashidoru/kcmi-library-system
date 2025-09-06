@@ -35,6 +35,7 @@ model book {
   isArchived         Boolean                 @default(false)
   bookcopy           bookcopy[]
   bookreservation    bookreservation[]
+  borrowrequest      borrowrequest[]
   borrowtransaction  borrowtransaction[]
   return_transaction return_transaction[]
 }
@@ -84,6 +85,29 @@ model bookrequest {
 
   @@index([userId], map: "BookRequest_userId_fkey")
   @@index([userId], map: "idx_book_request_user")
+}
+
+model borrowrequest {
+  id                    String                 @id
+  bookId                String
+  userId                String
+  requestDate           DateTime               @default(now())
+  expectedReturnDate    DateTime
+  status                borrowrequest_status   @default(PENDING)
+  initialCondition      book_condition?        // Optional: User's assessment of book condition
+  conditionNotes        String?                // Optional: Additional condition notes
+  requestNotes          String?                // Optional: User's reason for borrowing
+  processedDate         DateTime?              // When request was processed
+  processedBy           String?                // ID of librarian who processed this request
+  rejectionReason       String?                // Reason for rejection if applicable
+  book                  book                   @relation(fields: [bookId], references: [id])
+  user                  user                   @relation(fields: [userId], references: [id])
+  processedByUser       user?                  @relation("ProcessedBorrowRequests", fields: [processedBy], references: [id])
+
+  @@index([bookId], map: "BorrowRequest_bookId_fkey")
+  @@index([userId], map: "BorrowRequest_userId_fkey")
+  @@index([status], map: "idx_borrow_request_status")
+  @@index([requestDate], map: "idx_borrow_request_date")
 }
 
 model bookreservation {
@@ -229,8 +253,10 @@ model user {
   studentPhotoRejectionReason String?
   bookrequest                 bookrequest[]
   bookreservation             bookreservation[]
+  borrowrequest               borrowrequest[]
   borrowtransaction           borrowtransaction[]
   librarianBorrows            borrowtransaction[]  @relation("LibrarianBorrows")
+  processedBorrowRequests     borrowrequest[]      @relation("ProcessedBorrowRequests")
   fine                        fine[]
   librarianReturns            return_transaction[] @relation("LibrarianReturns")
   returnTransaction           return_transaction[]
@@ -507,5 +533,12 @@ enum bookreservation_status {
   READY
   EXPIRED
   FULFILLED
+  CANCELLED
+}
+
+enum borrowrequest_status {
+  PENDING
+  APPROVED
+  REJECTED
   CANCELLED
 }

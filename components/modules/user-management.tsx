@@ -199,6 +199,20 @@ export function UserManagement({ type }: UserManagementProps) {
   const [deactivationNotes, setDeactivationNotes] = useState("");
 
   // Add state for user borrowing status
+  // Action loading guards to prevent double submissions across CRUD operations
+  const [loadingAction, setLoadingAction] = useState<Record<string, boolean>>(
+    {}
+  );
+  const isActionLoading = useCallback(
+    (key: string) => !!loadingAction[key],
+    [loadingAction]
+  );
+  const startAction = useCallback((key: string) => {
+    setLoadingAction((prev) => ({ ...prev, [key]: true }));
+  }, []);
+  const endAction = useCallback((key: string) => {
+    setLoadingAction((prev) => ({ ...prev, [key]: false }));
+  }, []);
   const [userBorrowingStatus, setUserBorrowingStatus] = useState<{
     currentBorrows: number;
     hasOverdue: boolean;
@@ -577,6 +591,8 @@ export function UserManagement({ type }: UserManagementProps) {
   };
 
   const handleAdd = async () => {
+    if (isActionLoading("add")) return;
+    startAction("add");
     // Basic validation
     const errors: Record<string, string> = {};
     if (!formData.firstName.trim()) errors.firstName = "First name is required";
@@ -687,6 +703,8 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (error) {
       console.error("Error creating user:", error);
       toast.error("Failed to create account");
+    } finally {
+      endAction("add");
     }
   };
 
@@ -756,6 +774,8 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle update user after confirmation
   const handleUpdateConfirmed = async () => {
     if (!selectedUser) return;
+    if (isActionLoading("update")) return;
+    startAction("update");
 
     try {
       const updateData = {
@@ -789,11 +809,15 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (error) {
       console.error("Error updating user:", error);
       toast.error("Failed to update user");
+    } finally {
+      endAction("update");
     }
   };
 
   // Handle approve user (for pending registrations)
   const handleApproveUser = async (user: User) => {
+    if (isActionLoading(`approve_${user.id}`)) return;
+    startAction(`approve_${user.id}`);
     try {
       await safeFetch(`/api/users/${user.id}/approve`, { method: "POST" });
       setIsViewDialogOpen(false);
@@ -805,11 +829,15 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (error) {
       console.error("Error approving user:", error);
       toast.error("Failed to approve user");
+    } finally {
+      endAction(`approve_${user.id}`);
     }
   };
 
   // Handle reject user (for pending registrations)
   const handleRejectUser = async (user: User, note?: string) => {
+    if (isActionLoading(`reject_${user.id}`)) return;
+    startAction(`reject_${user.id}`);
     try {
       await safeFetch(`/api/users/${user.id}/reject`, {
         method: "POST",
@@ -826,11 +854,15 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (error) {
       console.error("Error rejecting user:", error);
       toast.error("Failed to reject user");
+    } finally {
+      endAction(`reject_${user.id}`);
     }
   };
 
   // Handle activate user (for archived users)
   const handleActivateUser = async (user: User) => {
+    if (isActionLoading(`activate_${user.id}`)) return;
+    startAction(`activate_${user.id}`);
     try {
       await safeFetch(`/api/users/${user.id}`, {
         method: "PATCH",
@@ -843,11 +875,15 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (error) {
       console.error("Error activating user:", error);
       toast.error("Failed to activate user");
+    } finally {
+      endAction(`activate_${user.id}`);
     }
   };
 
   // Handle permanent delete user
   const handlePermanentDelete = async (user: User) => {
+    if (isActionLoading(`permadelete_${user.id}`)) return;
+    startAction(`permadelete_${user.id}`);
     try {
       await safeFetch(`/api/users/${user.id}/permanent-delete`, {
         method: "DELETE",
@@ -860,6 +896,8 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (error) {
       console.error("Error deleting user:", error);
       toast.error("Failed to delete user");
+    } finally {
+      endAction(`permadelete_${user.id}`);
     }
   };
 
@@ -869,6 +907,8 @@ export function UserManagement({ type }: UserManagementProps) {
     reason: string,
     notes: string
   ) => {
+    if (isActionLoading(`deactivate_${user.id}`)) return;
+    startAction(`deactivate_${user.id}`);
     try {
       await safeFetch(`/api/users/${user.id}/deactivate`, {
         method: "PATCH",
@@ -888,6 +928,8 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (error) {
       console.error("Error deactivating user:", error);
       toast.error("Failed to deactivate user");
+    } finally {
+      endAction(`deactivate_${user.id}`);
     }
   };
 

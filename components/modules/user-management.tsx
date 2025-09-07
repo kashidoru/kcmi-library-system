@@ -67,6 +67,7 @@ import {
   Check,
   X,
   BookOpen,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { StudentQRCode } from "@/components/ui/student-qr-code";
@@ -1372,7 +1373,16 @@ export function UserManagement({ type }: UserManagementProps) {
                 )}
               </div>
               <DialogFooter>
-                <Button onClick={handleAdd}>Create Account</Button>
+                <Button onClick={handleAdd} disabled={isActionLoading("add")}>
+                  {isActionLoading("add") ? (
+                    <span className="inline-flex items-center">
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Creating...
+                    </span>
+                  ) : (
+                    "Create Account"
+                  )}
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>

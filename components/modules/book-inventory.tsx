@@ -55,6 +55,7 @@ import {
   MapPin,
   Calendar,
   History,
+  Loader2,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { QRCode } from "@/components/ui/qr-code";
@@ -140,6 +141,7 @@ export function BookInventory() {
   const [showArchive, setShowArchive] = useState(false);
   const [archiveDateFilter, setArchiveDateFilter] = useState("");
   const [activeTab, setActiveTab] = useState("active");
+  const [isConditionUpdating, setIsConditionUpdating] = useState(false);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -387,6 +389,9 @@ export function BookInventory() {
       return;
     }
 
+    if (isConditionUpdating) return;
+
+    setIsConditionUpdating(true);
     try {
       const response = await fetch(`/api/books/${selectedBook.id}/condition`, {
         method: "PATCH",
@@ -423,6 +428,8 @@ export function BookInventory() {
           error instanceof Error ? error.message : "Failed to update condition",
         variant: "destructive",
       });
+    } finally {
+      setIsConditionUpdating(false);
     }
   };
 
@@ -889,7 +896,9 @@ export function BookInventory() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="shelfLocationPrefix">Shelf Location (Base)</Label>
+                    <Label htmlFor="shelfLocationPrefix">
+                      Shelf Location (Base)
+                    </Label>
                     <Select
                       value={formData.shelfLocationPrefix}
                       onValueChange={(value: string) =>
@@ -901,14 +910,20 @@ export function BookInventory() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="Fi">Fi — College</SelectItem>
-                        <SelectItem value="Fi/senH">Fi/senH — Senior High School</SelectItem>
-                        <SelectItem value="Fi/HS">Fi/HS — Highschool</SelectItem>
+                        <SelectItem value="Fi/senH">
+                          Fi/senH — Senior High School
+                        </SelectItem>
+                        <SelectItem value="Fi/HS">
+                          Fi/HS — Highschool
+                        </SelectItem>
                         <SelectItem value="Fi/E">Fi/E — Elementary</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="shelfLocation">Specification (optional)</Label>
+                    <Label htmlFor="shelfLocation">
+                      Specification (optional)
+                    </Label>
                     <Input
                       id="shelfLocation"
                       placeholder="e.g., A-1-01"
@@ -2122,7 +2137,19 @@ export function BookInventory() {
               >
                 Cancel
               </Button>
-              <Button onClick={handleConditionChange}>Update Condition</Button>
+              <Button
+                onClick={handleConditionChange}
+                disabled={isConditionUpdating}
+              >
+                {isConditionUpdating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Updating Condition...
+                  </>
+                ) : (
+                  "Update Condition"
+                )}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

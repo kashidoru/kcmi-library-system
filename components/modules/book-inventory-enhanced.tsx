@@ -58,6 +58,7 @@ import {
   Filter,
   History,
   AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { QRCode } from "@/components/ui/qr-code";
@@ -165,6 +166,7 @@ export function BookInventoryEnhanced() {
   const [activeTab, setActiveTab] = useState("books");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isCopyUpdating, setIsCopyUpdating] = useState(false);
 
   // Form states
   const [bookFormData, setBookFormData] = useState({
@@ -1109,6 +1111,8 @@ export function BookInventoryEnhanced() {
   const handleEditCopy = async () => {
     if (!selectedCopy) return;
 
+    if (isCopyUpdating) return;
+
     // Validate required fields for borrowed/reserved status
     if (
       (copyFormData.status === "BORROWED" ||
@@ -1132,6 +1136,7 @@ export function BookInventoryEnhanced() {
       return;
     }
 
+    setIsCopyUpdating(true);
     try {
       // Check if we're changing from BORROWED to AVAILABLE (return process)
       const isReturning =
@@ -1200,6 +1205,8 @@ export function BookInventoryEnhanced() {
           error instanceof Error ? error.message : "Failed to update copy",
         variant: "destructive",
       });
+    } finally {
+      setIsCopyUpdating(false);
     }
   };
 
@@ -4331,7 +4338,19 @@ export function BookInventoryEnhanced() {
               )}
           </div>
           <DialogFooter>
-            <Button onClick={handleEditCopy}>Update Copy</Button>
+            <Button 
+              onClick={handleEditCopy}
+              disabled={isCopyUpdating}
+            >
+              {isCopyUpdating ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Updating Copy...
+                </>
+              ) : (
+                "Update Copy"
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

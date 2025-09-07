@@ -39,6 +39,7 @@ import {
   History,
   TrendingUp,
   TrendingDown,
+  Loader2,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
@@ -91,6 +92,7 @@ export function BookConditionHistory() {
   );
   const [error, setError] = useState<string | null>(null);
   const [bookCopySearchTerm, setBookCopySearchTerm] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -164,6 +166,9 @@ export function BookConditionHistory() {
       return;
     }
 
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
     try {
       const response = await fetch("/api/book-condition-history", {
         method: "POST",
@@ -197,6 +202,8 @@ export function BookConditionHistory() {
         description: "Failed to record condition change.",
         variant: "destructive",
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -337,9 +344,14 @@ export function BookConditionHistory() {
               onClick={() =>
                 setFormData({ bookCopyId: "", newCondition: "", reason: "" })
               }
+              disabled={isSubmitting}
             >
-              <Plus className="w-4 h-4 mr-2" />
-              Record Condition Change
+              {isSubmitting ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="w-4 h-4 mr-2" />
+              )}
+              {isSubmitting ? "Processing..." : "Record Condition Change"}
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-[500px]">
@@ -417,7 +429,19 @@ export function BookConditionHistory() {
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={handleAddConditionChange}>Record Change</Button>
+              <Button 
+                onClick={handleAddConditionChange}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Recording Change...
+                  </>
+                ) : (
+                  "Record Change"
+                )}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

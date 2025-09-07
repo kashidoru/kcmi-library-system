@@ -281,7 +281,12 @@ export function UserManagement({ type }: UserManagementProps) {
         throw new Error("Failed to fetch borrowing status");
       }
 
-      const transactions = await response.json();
+      const payload = await response.json();
+      const transactions = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload.transactions)
+        ? payload.transactions
+        : [];
       const activeBorrows = transactions.filter((t: any) => !t.returnDate);
       const overdueBorrows = activeBorrows.filter(
         (t: any) => new Date(t.dueDate) < new Date()
@@ -656,7 +661,7 @@ export function UserManagement({ type }: UserManagementProps) {
           uploads.push(
             safeFetch("/api/upload", { method: "POST", body: fd })
               .then(async (r) => {
-                const { url } = r;
+                const url = (r && (r.url || r.data?.url)) || "";
                 await safeFetch(`/api/users/${createdUser.id}`, {
                   method: "PATCH",
                   headers: { "Content-Type": "application/json" },
@@ -678,7 +683,7 @@ export function UserManagement({ type }: UserManagementProps) {
           uploads.push(
             safeFetch("/api/upload", { method: "POST", body: fd })
               .then(async (r) => {
-                const { url } = r;
+                const url = (r && (r.url || r.data?.url)) || "";
                 await safeFetch(`/api/users/${createdUser.id}`, {
                   method: "PATCH",
                   headers: { "Content-Type": "application/json" },

@@ -218,6 +218,8 @@ export function UserManagement({ type }: UserManagementProps) {
     () => Object.values(loadingAction).some(Boolean),
     [loadingAction]
   );
+  // Feature flag to disable individual photo approval controls
+  const enableIndividualPhotoApproval = false;
   const [userBorrowingStatus, setUserBorrowingStatus] = useState<{
     currentBorrows: number;
     hasOverdue: boolean;
@@ -2684,8 +2686,9 @@ export function UserManagement({ type }: UserManagementProps) {
                             )}
                           </div>
 
-                          {/* Photo Approval Buttons - Below Student Photo */}
-                          {selectedUser.status === "PENDING" &&
+                          {/* Photo Approval Buttons - disabled per request */}
+                          {enableIndividualPhotoApproval &&
+                            selectedUser.status === "PENDING" &&
                             selectedUser.studentPhoto && (
                               <div className="mt-2 flex gap-2">
                                 {!selectedUser.studentPhotoApproved &&
@@ -2722,24 +2725,26 @@ export function UserManagement({ type }: UserManagementProps) {
                                       </Button>
                                     </>
                                   )}
-                                {selectedUser.studentPhotoApproved && (
-                                  <Badge
-                                    variant="secondary"
-                                    className="bg-green-100 text-green-800 text-xs"
-                                  >
-                                    <Check className="w-3 h-3 mr-1" />
-                                    Approved
-                                  </Badge>
-                                )}
-                                {selectedUser.studentPhotoRejected && (
-                                  <Badge
-                                    variant="secondary"
-                                    className="bg-red-100 text-red-800 text-xs"
-                                  >
-                                    <X className="w-3 h-3 mr-1" />
-                                    Rejected
-                                  </Badge>
-                                )}
+                                {enableIndividualPhotoApproval &&
+                                  selectedUser.studentPhotoApproved && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-green-100 text-green-800 text-xs"
+                                    >
+                                      <Check className="w-3 h-3 mr-1" />
+                                      Approved
+                                    </Badge>
+                                  )}
+                                {enableIndividualPhotoApproval &&
+                                  selectedUser.studentPhotoRejected && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-red-100 text-red-800 text-xs"
+                                    >
+                                      <X className="w-3 h-3 mr-1" />
+                                      Rejected
+                                    </Badge>
+                                  )}
                               </div>
                             )}
                         </div>
@@ -2839,8 +2844,9 @@ export function UserManagement({ type }: UserManagementProps) {
                             )}
                           </div>
 
-                          {/* Photo Approval Buttons - Below ID Photo */}
-                          {selectedUser.status === "PENDING" &&
+                          {/* Photo Approval Buttons - disabled per request */}
+                          {enableIndividualPhotoApproval &&
+                            selectedUser.status === "PENDING" &&
                             selectedUser.idPhoto && (
                               <div className="mt-2 flex gap-2">
                                 {!selectedUser.idPhotoApproved &&
@@ -2877,24 +2883,26 @@ export function UserManagement({ type }: UserManagementProps) {
                                       </Button>
                                     </>
                                   )}
-                                {selectedUser.idPhotoApproved && (
-                                  <Badge
-                                    variant="secondary"
-                                    className="bg-green-100 text-green-800 text-xs"
-                                  >
-                                    <Check className="w-3 h-3 mr-1" />
-                                    Approved
-                                  </Badge>
-                                )}
-                                {selectedUser.idPhotoRejected && (
-                                  <Badge
-                                    variant="secondary"
-                                    className="bg-red-100 text-red-800 text-xs"
-                                  >
-                                    <X className="w-3 h-3 mr-1" />
-                                    Rejected
-                                  </Badge>
-                                )}
+                                {enableIndividualPhotoApproval &&
+                                  selectedUser.idPhotoApproved && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-green-100 text-green-800 text-xs"
+                                    >
+                                      <Check className="w-3 h-3 mr-1" />
+                                      Approved
+                                    </Badge>
+                                  )}
+                                {enableIndividualPhotoApproval &&
+                                  selectedUser.idPhotoRejected && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-red-100 text-red-800 text-xs"
+                                    >
+                                      <X className="w-3 h-3 mr-1" />
+                                      Rejected
+                                    </Badge>
+                                  )}
                               </div>
                             )}
                         </div>
@@ -3126,11 +3134,11 @@ export function UserManagement({ type }: UserManagementProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          {/* Rejection note input for reject action */}
+          {/* Rejection note input for reject action (required) */}
           {confirmAction === "reject" && (
             <div className="space-y-2">
               <Label htmlFor="rejection-note" className="text-sm font-medium">
-                Rejection Reason (Optional)
+                Rejection Reason
               </Label>
               <Input
                 id="rejection-note"
@@ -3140,8 +3148,7 @@ export function UserManagement({ type }: UserManagementProps) {
                 className="w-full"
               />
               <p className="text-xs text-gray-500">
-                This reason will be included in the email notification sent to
-                the user.
+                A brief reason helps the user understand what to fix.
               </p>
             </div>
           )}
@@ -3161,14 +3168,15 @@ export function UserManagement({ type }: UserManagementProps) {
                   isActionLoading(`approve_${confirmUser?.id || ""}`)) ||
                 (confirmAction === "reject" &&
                   isActionLoading(`reject_${confirmUser?.id || ""}`)) ||
-                (confirmAction === "update" && isActionLoading("update"))
+                (confirmAction === "update" && isActionLoading("update")) ||
+                (confirmAction === "reject" && !rejectionNote.trim())
               }
               onClick={async () => {
                 if (!confirmUser) return;
                 if (confirmAction === "approve") {
                   await handleApproveUser(confirmUser);
                 } else if (confirmAction === "reject") {
-                  await handleRejectUser(confirmUser, rejectionNote);
+                  await handleRejectUser(confirmUser, rejectionNote.trim());
                 } else if (confirmAction === "update") {
                   // Handle update confirmation
                   await handleUpdateConfirmed();

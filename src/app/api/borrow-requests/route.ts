@@ -59,7 +59,15 @@ export async function GET(request: Request) {
             title: true,
             author: true,
             isbn: true,
-            qrCode: true
+            qrCode: true,
+            bookcopy: {
+              where: {
+                status: 'AVAILABLE'
+              },
+              select: {
+                id: true
+              }
+            }
           }
         },
         user: {
@@ -97,7 +105,7 @@ export async function GET(request: Request) {
         title: request.book.title,
         author: request.book.author,
         isbn: request.book.isbn,
-        availableCopies: 0 // Will be calculated if needed
+        availableCopies: request.book.bookcopy ? request.book.bookcopy.length : 0
       },
       userFirstName: request.user.firstName,
       userLastName: request.user.lastName,

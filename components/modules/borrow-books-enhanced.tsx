@@ -1910,172 +1910,217 @@ export function BorrowBooksEnhanced() {
 
       {/* Borrow Request Details Dialog */}
       <Dialog open={showRequestDialog} onOpenChange={setShowRequestDialog}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle>Borrow Request Details</DialogTitle>
-            <DialogDescription>
-              Review and process this borrowing request
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b pb-4">
+            <DialogTitle className="text-xl font-semibold text-slate-900 flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-blue-600" />
+              Borrow Request Review
+            </DialogTitle>
+            <DialogDescription className="text-slate-600">
+              Review borrower details and book information before processing this request
             </DialogDescription>
           </DialogHeader>
 
           {selectedRequest && (
-            <div className="space-y-6">
-              {/* Request Information */}
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">
-                  Request Information
-                </h4>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-gray-700">Request ID:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedRequest.id}
-                    </span>
+            <div className="space-y-6 py-4">
+              {/* Status Banner */}
+              <div className={`p-4 rounded-lg border-l-4 ${
+                selectedRequest.status === "PENDING" 
+                  ? "bg-amber-50 border-amber-400" 
+                  : selectedRequest.status === "APPROVED"
+                  ? "bg-green-50 border-green-400"
+                  : "bg-red-50 border-red-400"
+              }`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {selectedRequest.status === "PENDING" ? (
+                      <Clock className="h-5 w-5 text-amber-600" />
+                    ) : selectedRequest.status === "APPROVED" ? (
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                    ) : (
+                      <XCircle className="h-5 w-5 text-red-600" />
+                    )}
+                    <div>
+                      <h3 className="font-semibold text-slate-900">
+                        Request Status: {selectedRequest.status}
+                      </h3>
+                      <p className="text-sm text-slate-600">
+                        Request ID: {selectedRequest.id}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-gray-700">Status:</span>
-                    <Badge
-                      className="ml-2"
-                      variant={
-                        selectedRequest.status === "PENDING"
-                          ? "secondary"
-                          : selectedRequest.status === "APPROVED"
-                          ? "default"
-                          : selectedRequest.status === "REJECTED"
-                          ? "destructive"
-                          : "outline"
-                      }
-                    >
-                      {selectedRequest.status}
-                    </Badge>
-                  </div>
-                  <div>
-                    <span className="text-gray-700">Request Date:</span>
-                    <span className="ml-2 font-medium">
-                      {new Date(
-                        selectedRequest.requestDate
-                      ).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-700">Expected Return:</span>
-                    <span className="ml-2 font-medium">
-                      {new Date(
-                        selectedRequest.expectedReturnDate
-                      ).toLocaleDateString()}
-                    </span>
-                  </div>
+                  <Badge
+                    variant={
+                      selectedRequest.status === "PENDING"
+                        ? "secondary"
+                        : selectedRequest.status === "APPROVED"
+                        ? "default"
+                        : "destructive"
+                    }
+                    className="text-sm px-3 py-1"
+                  >
+                    {selectedRequest.status}
+                  </Badge>
                 </div>
               </div>
 
-              {/* User Information */}
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">
-                  User Information
-                </h4>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-gray-700">Name:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedRequest.userFirstName || "Unknown"}{" "}
-                      {selectedRequest.userLastName || "User"}
-                    </span>
+              {/* Borrower Information Card */}
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                    <User className="h-5 w-5 text-blue-600" />
+                    Borrower Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <div>
+                        <Label className="text-sm font-medium text-slate-700">Full Name</Label>
+                        <p className="text-slate-900 font-medium">
+                          {selectedRequest.userFirstName || "Unknown"} {selectedRequest.userLastName || "User"}
+                        </p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-slate-700">Email Address</Label>
+                        <p className="text-slate-900">{selectedRequest.userEmail || "Not provided"}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <div>
+                        <Label className="text-sm font-medium text-slate-700">User Role</Label>
+                        <Badge variant="outline" className="ml-2">
+                          {selectedRequest.userRole || "Unknown"}
+                        </Badge>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-slate-700">Request Date</Label>
+                        <p className="text-slate-900">
+                          {new Date(selectedRequest.requestDate).toLocaleDateString('en-US', {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric'
+                          })}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-gray-700">Email:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedRequest.userEmail || "Not provided"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-700">Role:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedRequest.userRole || "Unknown"}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                </CardContent>
+              </Card>
 
-              {/* Book Information */}
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">
-                  Book Information
-                </h4>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-gray-700">Title:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedRequest.book?.title || "Unknown Book"}
-                    </span>
+              {/* Book Information Card */}
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                    <BookOpen className="h-5 w-5 text-green-600" />
+                    Book Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="p-4 bg-slate-50 rounded-lg">
+                      <h4 className="font-semibold text-slate-900 mb-2">
+                        {selectedRequest.book?.title || "Unknown Book"}
+                      </h4>
+                      <p className="text-slate-600 mb-3">
+                        by {selectedRequest.book?.author || "Unknown Author"}
+                      </p>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <Label className="text-slate-700">ISBN</Label>
+                          <p className="font-medium text-slate-900">
+                            {selectedRequest.book?.isbn || "Not available"}
+                          </p>
+                        </div>
+                        <div>
+                          <Label className="text-slate-700">Available Copies</Label>
+                          <p className="font-medium text-slate-900">
+                            {selectedRequest.book?.availableCopies || "Unknown"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-sm font-medium text-slate-700">Expected Return Date</Label>
+                      <p className="text-slate-900 font-medium">
+                        {new Date(selectedRequest.expectedReturnDate).toLocaleDateString('en-US', {
+                          weekday: 'long',
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-gray-700">Author:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedRequest.book?.author || "Unknown Author"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-700">Available Copies:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedRequest.book?.availableCopies || "Unknown"}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                </CardContent>
+              </Card>
 
               {/* Request Notes */}
               {selectedRequest.requestNotes && (
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <h4 className="font-medium text-gray-900 mb-2">
-                    Request Notes
-                  </h4>
-                  <p className="text-sm text-gray-700">
-                    {selectedRequest.requestNotes}
-                  </p>
-                </div>
+                <Card className="border-slate-200 shadow-sm">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                      <Info className="h-5 w-5 text-blue-600" />
+                      Additional Notes
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="p-4 bg-slate-50 rounded-lg">
+                      <p className="text-slate-700 leading-relaxed">
+                        {selectedRequest.requestNotes}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
               )}
 
               {/* Action Buttons */}
               {selectedRequest.status === "PENDING" && (
-                <div className="flex gap-4 pt-4 border-t">
-                  <Button
-                    className="flex-1 bg-green-600 hover:bg-green-700"
-                    onClick={() =>
-                      processBorrowRequest(
-                        selectedRequest.id,
-                        "APPROVE",
-                        undefined,
-                        "system"
-                      )
-                    }
-                  >
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Approve Request
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="flex-1 border-red-200 text-red-600 hover:bg-red-50"
-                    onClick={() =>
-                      processBorrowRequest(
-                        selectedRequest.id,
-                        "REJECT",
-                        undefined,
-                        "system"
-                      )
-                    }
-                  >
-                    <XCircle className="h-4 w-4 mr-2" />
-                    Reject Request
-                  </Button>
-                </div>
+                <Card className="border-slate-200 shadow-sm">
+                  <CardContent className="pt-6">
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <Button
+                        className="flex-1 bg-green-600 hover:bg-green-700 text-white h-11"
+                        onClick={() =>
+                          processBorrowRequest(
+                            selectedRequest.id,
+                            "APPROVE",
+                            undefined,
+                            "system"
+                          )
+                        }
+                      >
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                        Approve Request
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="flex-1 border-red-200 text-red-600 hover:bg-red-50 h-11"
+                        onClick={() =>
+                          processBorrowRequest(
+                            selectedRequest.id,
+                            "REJECT",
+                            undefined,
+                            "system"
+                          )
+                        }
+                      >
+                        <XCircle className="h-4 w-4 mr-2" />
+                        Reject Request
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               )}
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="border-t pt-4">
             <Button
               variant="outline"
               onClick={() => setShowRequestDialog(false)}
+              className="px-6"
             >
               Close
             </Button>

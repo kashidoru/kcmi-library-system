@@ -195,143 +195,37 @@ export async function PATCH(
     }
 
     if (action.toUpperCase() === 'APPROVE') {
-      // Select copy: use provided copyId if present; otherwise auto-pick first available
-      let selectedCopyId = copyId || null
-      let bookCopy = null as any
-      if (selectedCopyId) {
-        bookCopy = await prisma.bookcopy.findFirst({
-          where: {
-            id: selectedCopyId,
-            bookId: borrowRequest.bookId,
-            status: 'AVAILABLE'
+      // New behavior: only mark request as APPROVED; do NOT auto-borrow
+      try {
+        await prisma.borrowrequest.update({
+          where: { id: requestId },
+          data: {
+            status: 'APPROVED',
+            processedDate: new Date(),
+            processedBy: processedById === 'system' ? null : processedById
           }
         })
-      } else {
-        bookCopy = await prisma.bookcopy.findFirst({
-          where: {
-            bookId: borrowRequest.bookId,
-            status: 'AVAILABLE'
-          },
-          orderBy: { copyNumber: 'asc' }
+
+        console.log('Borrow Request API: Marked as APPROVED (no auto-borrow):', requestId)
+
+        return NextResponse.json({
+          success: true,
+          message: 'Borrow request approved. Complete the borrowing in the Borrow Books tab.',
+          data: {
+            requestId: requestId,
+            status: 'APPROVED'
+          }
         })
-        selectedCopyId = bookCopy?.id || null
+      } catch (e: any) {
+        console.error('Borrow Request API: Approval flagging error:', e)
+        return NextResponse.json({
+          success: false,
+          error: {
+            code: 'APPROVAL_FAILED',
+            message: e?.message || 'Failed while approving request'
+          }
+        }, { status: 500 })
       }
-
-      if (!bookCopy || !selectedCopyId) {
-        return NextResponse.json(
-          { 
-            success: false, 
-            error: { 
-              code: 'COPY_NOT_AVAILABLE', 
-              message: 'Selected book copy is not available' 
-            } 
-          },
-          { status: 400 }
-        )
-      }
-
-      // Check if user still has overdue books
-      const overdueBooks = await prisma.borrowtransaction.findMany({
-        where: {
-          userId: borrowRequest.userId,
-          returnDate: null,
-          dueDate: { lt: new Date() }
-        }
-      })
-
-      if (overdueBooks.length > 0) {
-        return NextResponse.json(
-          { 
-            success: false, 
-            error: { 
-              code: 'USER_HAS_OVERDUE_BOOKS', 
-              message: 'Cannot approve: User has overdue books' 
-            } 
-          },
-          { status: 400 }
-        )
-      }
-
-      // Check borrowing limit
-      const activeBorrows = await prisma.borrowtransaction.count({
-        where: {
-          userId: borrowRequest.userId,
-          returnDate: null
-        }
-      })
-
-      if (activeBorrows >= 3) {
-        return NextResponse.json(
-          { 
-            success: false, 
-            error: { 
-              code: 'BORROW_LIMIT_REACHED', 
-              message: 'Cannot approve: User has reached borrowing limit' 
-            } 
-          },
-          { status: 400 }
-        )
-      }
-
-      // Calculate due date based on user role
-      const dueDate = new Date()
-      if (borrowRequest.user.role === 'STUDENT') {
-        dueDate.setDate(dueDate.getDate() + 14) // 14 days for students
-      } else {
-        dueDate.setDate(dueDate.getDate() + 30) // 30 days for teachers
-      }
-
-      // Create borrow transaction
-      const borrowTransaction = await prisma.borrowtransaction.create({
-        data: {
-          id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          userId: borrowRequest.userId,
-          bookId: borrowRequest.bookId,
-          bookCopyId: selectedCopyId,
-          borrowDate: new Date(),
-          dueDate: dueDate,
-          initialCondition: borrowRequest.initialCondition || bookCopy.condition || 'GOOD'
-        }
-      })
-
-      // Update book copy status
-      await prisma.bookcopy.update({
-        where: { id: selectedCopyId },
-        data: { status: 'BORROWED' }
-      })
-
-      // Update book condition if needed
-      if (borrowRequest.initialCondition) {
-        await BookConditionService.updateConditionOnBorrow({
-          bookCopyId: selectedCopyId,
-          initialCondition: borrowRequest.initialCondition,
-          librarianId: processedById,
-          notes: conditionNotes || 'Condition assessed during borrow request approval'
-        })
-      }
-
-      // Update borrow request status
-      await prisma.borrowrequest.update({
-        where: { id: requestId },
-        data: {
-          status: 'APPROVED',
-          processedDate: new Date(),
-          processedBy: processedById
-        }
-      })
-
-      console.log('Borrow Request API: Successfully approved request:', requestId)
-
-      return NextResponse.json({
-        success: true,
-        message: 'Borrow request approved successfully',
-        data: {
-          requestId: requestId,
-          borrowTransactionId: borrowTransaction.id,
-          status: 'APPROVED',
-          dueDate: dueDate
-        }
-      })
 
     } else {
       // Reject the request
@@ -340,7 +234,7 @@ export async function PATCH(
         data: {
           status: 'REJECTED',
           processedDate: new Date(),
-          processedBy: librarianId,
+          processedBy: (librarianId || 'system') === 'system' ? null : librarianId,
           rejectionReason: rejectionReason || 'Request rejected by librarian'
         }
       })

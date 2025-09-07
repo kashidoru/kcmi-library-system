@@ -98,10 +98,11 @@ export async function GET(request: Request) {
       borrowerName: copy.borrowtransaction[0]?.user ? 
         `${copy.borrowtransaction[0].user.firstName} ${copy.borrowtransaction[0].user.lastName}` : null,
       dueDate: copy.borrowtransaction[0]?.dueDate || null,
-      // Map status to archive reason for now
-      archiveReason: copy.status === 'LOST' ? 'Archived (Lost)' : 
-                    copy.status === 'DAMAGED' ? 'Archived (Damaged)' : 'Archived',
-      archiveDate: copy.lastUpdated
+      // Use the actual stored archive reason, fallback to status-based mapping
+      archiveReason: copy.archiveReason || 
+                    (copy.status === 'LOST' ? 'Archived (Lost)' : 
+                     copy.status === 'DAMAGED' ? 'Archived (Damaged)' : 'Archived'),
+      archiveDate: copy.archiveDate || copy.lastUpdated
     }))
 
     return NextResponse.json(transformedCopies)

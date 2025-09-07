@@ -50,6 +50,8 @@ export async function PATCH(
       data: {
         status: 'LOST',
         lastUpdated: new Date(),
+        archiveReason: reason, // Store the actual reason provided
+        archiveDate: new Date(),
       },
     })
 

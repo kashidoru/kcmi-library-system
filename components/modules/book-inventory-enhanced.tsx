@@ -44,6 +44,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Plus,
   Search,
@@ -167,6 +168,9 @@ export function BookInventoryEnhanced() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCopyUpdating, setIsCopyUpdating] = useState(false);
+  const [selectedCopies, setSelectedCopies] = useState<string[]>([]);
+  const [isBulkArchiveDialogOpen, setIsBulkArchiveDialogOpen] = useState(false);
+  const [bulkArchiveReason, setBulkArchiveReason] = useState("");
 
   // Form states
   const [bookFormData, setBookFormData] = useState({
@@ -1699,6 +1703,93 @@ export function BookInventoryEnhanced() {
     }
   };
 
+  // Handle bulk archive of multiple copies
+  const handleBulkArchive = async () => {
+    if (!bulkArchiveReason.trim()) {
+      toast({
+        title: "Error",
+        description: "Please provide a reason for archiving these copies.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (selectedCopies.length === 0) {
+      toast({
+        title: "Error",
+        description: "Please select at least one copy to archive.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const archivePromises = selectedCopies.map(copyId => 
+        fetch(`/api/book-copies/${copyId}/archive`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            reason: bulkArchiveReason,
+          }),
+        })
+      );
+
+      const responses = await Promise.all(archivePromises);
+      
+      // Check if all requests were successful
+      const failedRequests = responses.filter(response => !response.ok);
+      
+      if (failedRequests.length > 0) {
+        throw new Error(`${failedRequests.length} copies failed to archive`);
+      }
+
+      // Refresh the entire data to ensure consistency
+      await Promise.all([
+        fetchBooks(),
+        fetchBookCopies(),
+        fetchArchivedBookCopies(),
+      ]);
+
+      toast({
+        title: "Success",
+        description: `${selectedCopies.length} book copies archived successfully. You can view them in the Archived tab.`,
+      });
+
+      // Reset selection and close dialog
+      setSelectedCopies([]);
+      setIsBulkArchiveDialogOpen(false);
+      setBulkArchiveReason("");
+    } catch (error) {
+      console.error("Error bulk archiving copies:", error);
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to archive copies",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle copy selection
+  const handleCopySelection = (copyId: string, isSelected: boolean) => {
+    if (isSelected) {
+      setSelectedCopies(prev => [...prev, copyId]);
+    } else {
+      setSelectedCopies(prev => prev.filter(id => id !== copyId));
+    }
+  };
+
+  // Handle select all copies
+  const handleSelectAllCopies = (isSelected: boolean) => {
+    if (isSelected) {
+      setSelectedCopies(filteredCopies.map(copy => copy.id));
+    } else {
+      setSelectedCopies([]);
+    }
+  };
+
   const openEditBookDialog = (book: Book) => {
     setSelectedBook(book);
     setBookFormData({
@@ -2946,9 +3037,43 @@ export function BookInventoryEnhanced() {
 
         <TabsContent value="copies">
           <div className="bg-white rounded-lg shadow">
+            {/* Bulk Actions Header */}
+            {selectedCopies.length > 0 && (
+              <div className="p-4 border-b border-gray-200 bg-blue-50">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <span className="text-sm font-medium text-blue-700">
+                      {selectedCopies.length} copy{selectedCopies.length > 1 ? 'ies' : ''} selected
+                    </span>
+                    <Button
+                      onClick={() => setIsBulkArchiveDialogOpen(true)}
+                      variant="destructive"
+                      size="sm"
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Archive Selected
+                    </Button>
+                  </div>
+                  <Button
+                    onClick={() => setSelectedCopies([])}
+                    variant="ghost"
+                    size="sm"
+                  >
+                    Clear Selection
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12">
+                    <Checkbox
+                      checked={selectedCopies.length === filteredCopies.length && filteredCopies.length > 0}
+                      onCheckedChange={handleSelectAllCopies}
+                    />
+                  </TableHead>
                   <TableHead>Copy ID</TableHead>
                   <TableHead>Book Title</TableHead>
                   <TableHead>Copy #</TableHead>
@@ -2963,8 +3088,15 @@ export function BookInventoryEnhanced() {
               <TableBody>
                 {filteredCopies.map((copy) => {
                   const book = books.find((b) => b.id === copy.bookId);
+                  const isSelected = selectedCopies.includes(copy.id);
                   return (
-                    <TableRow key={copy.id}>
+                    <TableRow key={copy.id} className={isSelected ? "bg-blue-50" : ""}>
+                      <TableCell>
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={(checked) => handleCopySelection(copy.id, checked as boolean)}
+                        />
+                      </TableCell>
                       <TableCell className="font-medium">{copy.id}</TableCell>
                       <TableCell>
                         <div>
@@ -4350,6 +4482,65 @@ export function BookInventoryEnhanced() {
               ) : (
                 "Update Copy"
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Archive Dialog */}
+      <Dialog open={isBulkArchiveDialogOpen} onOpenChange={setIsBulkArchiveDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Archive Multiple Book Copies</DialogTitle>
+            <DialogDescription>
+              You are about to archive {selectedCopies.length} book copy{selectedCopies.length > 1 ? 'ies' : ''}. 
+              Please provide a reason for archiving these copies.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="bulkArchiveReason">Reason for Archiving</Label>
+              <Select
+                value={bulkArchiveReason}
+                onValueChange={setBulkArchiveReason}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select reason" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Damaged Beyond Repair">
+                    Damaged Beyond Repair
+                  </SelectItem>
+                  <SelectItem value="Lost">Lost</SelectItem>
+                  <SelectItem value="Outdated Information">
+                    Outdated Information
+                  </SelectItem>
+                  <SelectItem value="Duplicate Copy">
+                    Duplicate Copy
+                  </SelectItem>
+                  <SelectItem value="Low Circulation">
+                    Low Circulation
+                  </SelectItem>
+                  <SelectItem value="Space Constraints">
+                    Space Constraints
+                  </SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsBulkArchiveDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleBulkArchive}
+              variant="destructive"
+            >
+              Archive {selectedCopies.length} Cop{selectedCopies.length > 1 ? 'ies' : 'y'}
             </Button>
           </DialogFooter>
         </DialogContent>

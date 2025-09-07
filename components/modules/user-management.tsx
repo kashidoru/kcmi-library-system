@@ -118,10 +118,12 @@ interface User {
   status: "ACTIVE" | "INACTIVE" | "PENDING";
   dateCreated: string;
   lastLogin?: string;
-  academicLevelType?: "elementary" | "highschool" | "college";
+  academicLevelType?: "elementary" | "highschool" | "seniorhigh" | "college";
   gradeLevel?: string;
   course?: string;
   department?: string;
+  shsDepartment?: string;
+  shsStrand?: string;
   librarianRole?: string;
   studentPhoto?: string;
   idPhoto?: string;
@@ -254,10 +256,17 @@ export function UserManagement({ type }: UserManagementProps) {
     email: "",
     password: "",
     status: "ACTIVE" as "ACTIVE" | "INACTIVE" | "PENDING",
-    academicLevelType: "" as "elementary" | "highschool" | "college" | "",
+    academicLevelType: "" as
+      | "elementary"
+      | "highschool"
+      | "seniorhigh"
+      | "college"
+      | "",
     gradeLevel: "",
     course: "",
     department: "",
+    shsDepartment: "",
+    shsStrand: "",
     librarianRole: "",
     studentPhoto: null as File | string | null,
     idPhoto: null as File | string | null,
@@ -593,6 +602,8 @@ export function UserManagement({ type }: UserManagementProps) {
       gradeLevel: "",
       course: "",
       department: "",
+      shsDepartment: "",
+      shsStrand: "",
       librarianRole: "",
       studentPhoto: null,
       idPhoto: null,
@@ -638,6 +649,12 @@ export function UserManagement({ type }: UserManagementProps) {
         formDataToSend.append("academicLevelType", formData.academicLevelType);
         formDataToSend.append("gradeLevel", formData.gradeLevel);
         formDataToSend.append("course", formData.course);
+        if (formData.shsDepartment) {
+          formDataToSend.append("shsDepartment", formData.shsDepartment);
+        }
+        if (formData.shsStrand) {
+          formDataToSend.append("shsStrand", formData.shsStrand);
+        }
         if (formData.studentPhoto instanceof File) {
           formDataToSend.append("studentPhoto", formData.studentPhoto);
         }
@@ -742,6 +759,8 @@ export function UserManagement({ type }: UserManagementProps) {
       gradeLevel: user.gradeLevel || "",
       course: user.course || "",
       department: user.department || "",
+      shsDepartment: user.shsDepartment || "",
+      shsStrand: user.shsStrand || "",
       librarianRole: user.librarianRole || "",
       studentPhoto: user.studentPhoto || null,
       idPhoto: user.idPhoto || null,
@@ -804,6 +823,8 @@ export function UserManagement({ type }: UserManagementProps) {
         gradeLevel: formData.gradeLevel || null,
         course: formData.course || null,
         department: formData.department || null,
+        shsDepartment: formData.shsDepartment || null,
+        shsStrand: formData.shsStrand || null,
         librarianRole: formData.librarianRole || null,
       };
 
@@ -971,6 +992,8 @@ export function UserManagement({ type }: UserManagementProps) {
           user.academicLevelType === "elementary") ||
         (academicLevelFilter === "highschool" &&
           user.academicLevelType === "highschool") ||
+        (academicLevelFilter === "seniorhigh" &&
+          user.academicLevelType === "seniorhigh") ||
         (academicLevelFilter === "college" &&
           user.academicLevelType === "college");
     } else if (type === "teacher") {
@@ -1201,7 +1224,10 @@ export function UserManagement({ type }: UserManagementProps) {
                         <SelectContent>
                           <SelectItem value="elementary">Elementary</SelectItem>
                           <SelectItem value="highschool">
-                            High School
+                            Junior High School
+                          </SelectItem>
+                          <SelectItem value="seniorhigh">
+                            Senior High School
                           </SelectItem>
                           <SelectItem value="college">College</SelectItem>
                         </SelectContent>
@@ -1249,11 +1275,95 @@ export function UserManagement({ type }: UserManagementProps) {
                             <SelectItem value="Grade 8">Grade 8</SelectItem>
                             <SelectItem value="Grade 9">Grade 9</SelectItem>
                             <SelectItem value="Grade 10">Grade 10</SelectItem>
-                            <SelectItem value="Grade 11">Grade 11</SelectItem>
-                            <SelectItem value="Grade 12">Grade 12</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
+                    )}
+
+                    {formData.academicLevelType === "seniorhigh" && (
+                      <>
+                        <div className="grid gap-2">
+                          <Label htmlFor="gradeLevel">Grade Level</Label>
+                          <Select
+                            value={formData.gradeLevel}
+                            onValueChange={(value) =>
+                              handleInputChange("gradeLevel", value)
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select grade level" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Grade 11">Grade 11</SelectItem>
+                              <SelectItem value="Grade 12">Grade 12</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="grid gap-2">
+                          <Label htmlFor="shsDepartment">SHS Department</Label>
+                          <Select
+                            value={formData.shsDepartment}
+                            onValueChange={(value) =>
+                              handleInputChange("shsDepartment", value)
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select SHS department" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Senior High School Department">
+                                Senior High School Department
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="grid gap-2">
+                          <Label htmlFor="shsStrand">SHS Strand</Label>
+                          <Select
+                            value={formData.shsStrand}
+                            onValueChange={(value) =>
+                              handleInputChange("shsStrand", value)
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select SHS strand" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="STEM">
+                                STEM (Science, Technology, Engineering, and
+                                Mathematics)
+                              </SelectItem>
+                              <SelectItem value="ABM">
+                                ABM (Accountancy, Business, and Management)
+                              </SelectItem>
+                              <SelectItem value="HUMSS">
+                                HUMSS (Humanities and Social Sciences)
+                              </SelectItem>
+                              <SelectItem value="GAS">
+                                GAS (General Academic Strand)
+                              </SelectItem>
+                              <SelectItem value="TVL-ICT">
+                                TVL-ICT (Technical-Vocational-Livelihood -
+                                Information and Communications Technology)
+                              </SelectItem>
+                              <SelectItem value="TVL-HE">
+                                TVL-HE (Technical-Vocational-Livelihood - Home
+                                Economics)
+                              </SelectItem>
+                              <SelectItem value="TVL-IA">
+                                TVL-IA (Technical-Vocational-Livelihood -
+                                Industrial Arts)
+                              </SelectItem>
+                              <SelectItem value="Arts and Design">
+                                Arts and Design
+                              </SelectItem>
+                              <SelectItem value="Sports">Sports</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </>
                     )}
 
                     {formData.academicLevelType === "college" && (
@@ -1440,7 +1550,12 @@ export function UserManagement({ type }: UserManagementProps) {
                     <SelectContent>
                       <SelectItem value="all">All Academic Levels</SelectItem>
                       <SelectItem value="elementary">Elementary</SelectItem>
-                      <SelectItem value="highschool">High School</SelectItem>
+                      <SelectItem value="highschool">
+                        Junior High School
+                      </SelectItem>
+                      <SelectItem value="seniorhigh">
+                        Senior High School
+                      </SelectItem>
                       <SelectItem value="college">College</SelectItem>
                     </SelectContent>
                   </Select>
@@ -2065,7 +2180,12 @@ export function UserManagement({ type }: UserManagementProps) {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="elementary">Elementary</SelectItem>
-                      <SelectItem value="highschool">High School</SelectItem>
+                      <SelectItem value="highschool">
+                        Junior High School
+                      </SelectItem>
+                      <SelectItem value="seniorhigh">
+                        Senior High School
+                      </SelectItem>
                       <SelectItem value="college">College</SelectItem>
                     </SelectContent>
                   </Select>
@@ -2096,6 +2216,43 @@ export function UserManagement({ type }: UserManagementProps) {
                       placeholder="Enter grade level"
                     />
                   </div>
+                )}
+
+                {formData.academicLevelType === "seniorhigh" && (
+                  <>
+                    <div className="grid gap-2">
+                      <Label>Grade Level</Label>
+                      <Input
+                        value={formData.gradeLevel}
+                        onChange={(e) =>
+                          handleInputChange("gradeLevel", e.target.value)
+                        }
+                        placeholder="Enter grade level"
+                      />
+                    </div>
+
+                    <div className="grid gap-2">
+                      <Label>SHS Department</Label>
+                      <Input
+                        value={formData.shsDepartment}
+                        onChange={(e) =>
+                          handleInputChange("shsDepartment", e.target.value)
+                        }
+                        placeholder="Enter SHS department"
+                      />
+                    </div>
+
+                    <div className="grid gap-2">
+                      <Label>SHS Strand</Label>
+                      <Input
+                        value={formData.shsStrand}
+                        onChange={(e) =>
+                          handleInputChange("shsStrand", e.target.value)
+                        }
+                        placeholder="Enter SHS strand"
+                      />
+                    </div>
+                  </>
                 )}
               </>
             )}

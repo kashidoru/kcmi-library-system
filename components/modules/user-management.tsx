@@ -592,7 +592,6 @@ export function UserManagement({ type }: UserManagementProps) {
 
   const handleAdd = async () => {
     if (isActionLoading("add")) return;
-    startAction("add");
     // Basic validation
     const errors: Record<string, string> = {};
     if (!formData.firstName.trim()) errors.firstName = "First name is required";
@@ -608,6 +607,7 @@ export function UserManagement({ type }: UserManagementProps) {
       return;
     }
 
+    startAction("add");
     try {
       const formDataToSend = new FormData();
       formDataToSend.append("firstName", formData.firstName);

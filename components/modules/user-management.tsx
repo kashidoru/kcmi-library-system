@@ -1906,15 +1906,23 @@ export function UserManagement({ type }: UserManagementProps) {
                               <Eye className="w-4 h-4" />
                             </Button>
                             <Button
+                              disabled={isActionLoading(`activate_${user.id}`)}
                               variant="outline"
                               size="sm"
                               onClick={() => setReactivateDialogUser(user)}
                               className="text-green-600 border-green-300 hover:bg-green-50"
                               title="Reactivate Account"
                             >
-                              <UserPlus className="w-4 h-4" />
+                              {isActionLoading(`activate_${user.id}`) ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <UserPlus className="w-4 h-4" />
+                              )}
                             </Button>
                             <Button
+                              disabled={isActionLoading(
+                                `permadelete_${user.id}`
+                              )}
                               variant="outline"
                               size="sm"
                               onClick={() => {
@@ -1929,7 +1937,11 @@ export function UserManagement({ type }: UserManagementProps) {
                               className="text-red-600 border-red-300 hover:bg-red-50"
                               title="Permanently Delete"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              {isActionLoading(`permadelete_${user.id}`) ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-4 h-4" />
+                              )}
                             </Button>
                           </div>
                         </TableCell>
@@ -2988,6 +3000,9 @@ export function UserManagement({ type }: UserManagementProps) {
                     {selectedUser.status === "PENDING" && (
                       <>
                         <Button
+                          disabled={isActionLoading(
+                            `approve_${selectedUser.id}`
+                          )}
                           variant="outline"
                           size="sm"
                           onClick={() => {
@@ -2997,10 +3012,22 @@ export function UserManagement({ type }: UserManagementProps) {
                           className="p-3 bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100 transition-colors"
                           title="Approve User"
                         >
-                          <Check className="w-4 h-4 mr-2" />
-                          Approve
+                          {isActionLoading(`approve_${selectedUser.id}`) ? (
+                            <span className="inline-flex items-center">
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Approving...
+                            </span>
+                          ) : (
+                            <>
+                              <Check className="w-4 h-4 mr-2" />
+                              Approve
+                            </>
+                          )}
                         </Button>
                         <Button
+                          disabled={isActionLoading(
+                            `reject_${selectedUser.id}`
+                          )}
                           variant="outline"
                           size="sm"
                           onClick={() => {
@@ -3010,8 +3037,17 @@ export function UserManagement({ type }: UserManagementProps) {
                           className="p-3 bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100 transition-colors"
                           title="Reject User"
                         >
-                          <X className="w-4 h-4 mr-2" />
-                          Reject
+                          {isActionLoading(`reject_${selectedUser.id}`) ? (
+                            <span className="inline-flex items-center">
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Rejecting...
+                            </span>
+                          ) : (
+                            <>
+                              <X className="w-4 h-4 mr-2" />
+                              Reject
+                            </>
+                          )}
                         </Button>
                       </>
                     )}
@@ -3306,10 +3342,35 @@ export function UserManagement({ type }: UserManagementProps) {
                 setDeactivationNotes("");
               }}
               disabled={
-                reactivateDialogUser?.status === "ACTIVE" && !deactivationReason
+                (reactivateDialogUser?.status === "ACTIVE" &&
+                  !deactivationReason) ||
+                (reactivateDialogUser?.status === "INACTIVE" &&
+                  isActionLoading(
+                    `activate_${reactivateDialogUser?.id || ""}`
+                  )) ||
+                (reactivateDialogUser?.status === "ACTIVE" &&
+                  isActionLoading(
+                    `deactivate_${reactivateDialogUser?.id || ""}`
+                  ))
               }
             >
-              Confirm
+              {reactivateDialogUser?.status === "INACTIVE" &&
+              isActionLoading(`activate_${reactivateDialogUser?.id || ""}`) ? (
+                <span className="inline-flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Reactivating...
+                </span>
+              ) : reactivateDialogUser?.status === "ACTIVE" &&
+                isActionLoading(
+                  `deactivate_${reactivateDialogUser?.id || ""}`
+                ) ? (
+                <span className="inline-flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deactivating...
+                </span>
+              ) : (
+                "Confirm"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

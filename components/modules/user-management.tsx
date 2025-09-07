@@ -198,6 +198,10 @@ export function UserManagement({ type }: UserManagementProps) {
   const [rejectionNote, setRejectionNote] = useState("");
   const [deactivationReason, setDeactivationReason] = useState("");
   const [deactivationNotes, setDeactivationNotes] = useState("");
+  // Permanent delete confirmation
+  const [permanentDeleteUser, setPermanentDeleteUser] = useState<User | null>(
+    null
+  );
 
   // Add state for user borrowing status
   // Action loading guards to prevent double submissions across CRUD operations
@@ -1925,15 +1929,7 @@ export function UserManagement({ type }: UserManagementProps) {
                               )}
                               variant="outline"
                               size="sm"
-                              onClick={() => {
-                                if (
-                                  confirm(
-                                    `Are you sure you want to permanently delete ${user.firstName} ${user.lastName}? This action cannot be undone.`
-                                  )
-                                ) {
-                                  handlePermanentDelete(user);
-                                }
-                              }}
+                              onClick={() => setPermanentDeleteUser(user)}
                               className="text-red-600 border-red-300 hover:bg-red-50"
                               title="Permanently Delete"
                             >
@@ -3370,6 +3366,51 @@ export function UserManagement({ type }: UserManagementProps) {
                 </span>
               ) : (
                 "Confirm"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Permanent Delete Confirmation Dialog */}
+      <AlertDialog
+        open={!!permanentDeleteUser}
+        onOpenChange={() => setPermanentDeleteUser(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Permanently Delete User?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete {permanentDeleteUser?.firstName}{" "}
+              {permanentDeleteUser?.lastName} and all associated data. This
+              action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPermanentDeleteUser(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isActionLoading(
+                `permadelete_${permanentDeleteUser?.id || ""}`
+              )}
+              onClick={async () => {
+                if (!permanentDeleteUser) return;
+                await handlePermanentDelete(permanentDeleteUser);
+                setPermanentDeleteUser(null);
+              }}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {isActionLoading(
+                `permadelete_${permanentDeleteUser?.id || ""}`
+              ) ? (
+                <span className="inline-flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </span>
+              ) : (
+                "Delete Permanently"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

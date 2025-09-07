@@ -1,7 +1,7 @@
 "use client";
 
 import { useUsers } from "@/hooks/use-users";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/components/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -214,6 +214,10 @@ export function UserManagement({ type }: UserManagementProps) {
   const endAction = useCallback((key: string) => {
     setLoadingAction((prev) => ({ ...prev, [key]: false }));
   }, []);
+  const anyLoading = useMemo(
+    () => Object.values(loadingAction).some(Boolean),
+    [loadingAction]
+  );
   const [userBorrowingStatus, setUserBorrowingStatus] = useState<{
     currentBorrows: number;
     hasOverdue: boolean;
@@ -2169,7 +2173,16 @@ export function UserManagement({ type }: UserManagementProps) {
             )}
           </div>
           <DialogFooter>
-            <Button onClick={handleUpdate}>Update Account</Button>
+            <Button onClick={handleUpdate} disabled={isActionLoading("update")}>
+              {isActionLoading("update") ? (
+                <span className="inline-flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Updating...
+                </span>
+              ) : (
+                "Update Account"
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -3138,6 +3151,13 @@ export function UserManagement({ type }: UserManagementProps) {
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
+              disabled={
+                (confirmAction === "approve" &&
+                  isActionLoading(`approve_${confirmUser?.id || ""}`)) ||
+                (confirmAction === "reject" &&
+                  isActionLoading(`reject_${confirmUser?.id || ""}`)) ||
+                (confirmAction === "update" && isActionLoading("update"))
+              }
               onClick={async () => {
                 if (!confirmUser) return;
                 if (confirmAction === "approve") {
@@ -3153,7 +3173,23 @@ export function UserManagement({ type }: UserManagementProps) {
                 setRejectionNote("");
               }}
             >
-              Confirm
+              {confirmAction === "approve" &&
+              isActionLoading(`approve_${confirmUser?.id || ""}`) ? (
+                <span className="inline-flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Approving...
+                </span>
+              ) : confirmAction === "reject" &&
+                isActionLoading(`reject_${confirmUser?.id || ""}`) ? (
+                <span className="inline-flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Rejecting...
+                </span>
+              ) : confirmAction === "update" && isActionLoading("update") ? (
+                <span className="inline-flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Updating...
+                </span>
+              ) : (
+                "Confirm"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

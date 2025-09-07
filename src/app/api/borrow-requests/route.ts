@@ -92,9 +92,13 @@ export async function GET(request: Request) {
       id: request.id,
       bookId: request.bookId,
       userId: request.userId,
-      bookTitle: request.book.title,
-      bookAuthor: request.book.author,
-      bookIsbn: request.book.isbn,
+      book: {
+        id: request.book.id,
+        title: request.book.title,
+        author: request.book.author,
+        isbn: request.book.isbn,
+        availableCopies: 0 // Will be calculated if needed
+      },
       userFirstName: request.user.firstName,
       userLastName: request.user.lastName,
       userEmail: request.user.email,

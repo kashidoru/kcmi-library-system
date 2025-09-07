@@ -124,13 +124,13 @@ export async function PATCH(
 
     console.log('Borrow Request API: Processing request:', requestId, 'action:', action)
 
-    if (!action || !librarianId) {
+    if (!action) {
       return NextResponse.json(
         { 
           success: false, 
           error: { 
             code: 'MISSING_REQUIRED_FIELDS', 
-            message: 'action and librarianId are required' 
+            message: 'action is required' 
           } 
         },
         { status: 400 }
@@ -179,43 +179,45 @@ export async function PATCH(
       )
     }
 
-    // Validate librarian exists
-    const librarian = await prisma.user.findUnique({
-      where: { id: librarianId }
-    })
+    // Validate librarian exists unless using system automation
+    let processedById = librarianId || 'system'
+    if (processedById !== 'system') {
+      const librarian = await prisma.user.findUnique({
+        where: { id: processedById }
+      })
 
-    if (!librarian) {
-      return NextResponse.json(
-        { success: false, error: { code: 'LIBRARIAN_NOT_FOUND', message: 'Librarian not found' } },
-        { status: 404 }
-      )
+      if (!librarian) {
+        return NextResponse.json(
+          { success: false, error: { code: 'LIBRARIAN_NOT_FOUND', message: 'Librarian not found' } },
+          { status: 404 }
+        )
+      }
     }
 
     if (action.toUpperCase() === 'APPROVE') {
-      // For approval, we need a copyId
-      if (!copyId) {
-        return NextResponse.json(
-          { 
-            success: false, 
-            error: { 
-              code: 'MISSING_COPY_ID', 
-              message: 'copyId is required for approval' 
-            } 
+      // Select copy: use provided copyId if present; otherwise auto-pick first available
+      let selectedCopyId = copyId || null
+      let bookCopy = null as any
+      if (selectedCopyId) {
+        bookCopy = await prisma.bookcopy.findFirst({
+          where: {
+            id: selectedCopyId,
+            bookId: borrowRequest.bookId,
+            status: 'AVAILABLE'
+          }
+        })
+      } else {
+        bookCopy = await prisma.bookcopy.findFirst({
+          where: {
+            bookId: borrowRequest.bookId,
+            status: 'AVAILABLE'
           },
-          { status: 400 }
-        )
+          orderBy: { copyNumber: 'asc' }
+        })
+        selectedCopyId = bookCopy?.id || null
       }
 
-      // Validate the copy exists and is available
-      const bookCopy = await prisma.bookcopy.findFirst({
-        where: {
-          id: copyId,
-          bookId: borrowRequest.bookId,
-          status: 'AVAILABLE'
-        }
-      })
-
-      if (!bookCopy) {
+      if (!bookCopy || !selectedCopyId) {
         return NextResponse.json(
           { 
             success: false, 
@@ -285,7 +287,7 @@ export async function PATCH(
           id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
           userId: borrowRequest.userId,
           bookId: borrowRequest.bookId,
-          bookCopyId: copyId,
+          bookCopyId: selectedCopyId,
           borrowDate: new Date(),
           dueDate: dueDate,
           initialCondition: borrowRequest.initialCondition || bookCopy.condition || 'GOOD'
@@ -294,16 +296,16 @@ export async function PATCH(
 
       // Update book copy status
       await prisma.bookcopy.update({
-        where: { id: copyId },
+        where: { id: selectedCopyId },
         data: { status: 'BORROWED' }
       })
 
       // Update book condition if needed
       if (borrowRequest.initialCondition) {
         await BookConditionService.updateConditionOnBorrow({
-          bookCopyId: copyId,
+          bookCopyId: selectedCopyId,
           initialCondition: borrowRequest.initialCondition,
-          librarianId: librarianId,
+          librarianId: processedById,
           notes: conditionNotes || 'Condition assessed during borrow request approval'
         })
       }
@@ -314,7 +316,7 @@ export async function PATCH(
         data: {
           status: 'APPROVED',
           processedDate: new Date(),
-          processedBy: librarianId
+          processedBy: processedById
         }
       })
 

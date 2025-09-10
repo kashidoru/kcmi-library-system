@@ -27,7 +27,8 @@ export async function GET(request: NextRequest) {
     let rows: any[] = [];
     try {
       rows = await prisma.$queryRawUnsafe(
-        `SELECT rr.*, b.title AS bookTitle, b.author AS bookAuthor, bc.copyNumber AS copyNumber, u.firstName, u.lastName
+        `SELECT rr.*, b.title AS bookTitle, b.author AS bookAuthor, bc.copyNumber AS copyNumber,
+                u.firstName, u.lastName, u.role AS userRole
          FROM renewal_request rr
          LEFT JOIN borrowtransaction bt ON bt.id = rr.borrowTransactionId
          LEFT JOIN book b ON b.id = bt.bookId
@@ -58,10 +59,13 @@ export async function GET(request: NextRequest) {
     }
     const total = Number(countRows?.[0]?.cnt || 0);
 
+    const now = new Date();
     const data = rows.map(r => ({
       id: r.id,
       userId: r.userId,
       borrowerName: [r.firstName, r.lastName].filter(Boolean).join(" ") || null,
+      userRole: r.userRole ?? null,
+      transactionId: r.borrowTransactionId ?? null,
       bookId: r.bookId,
       copyId: r.bookCopyId,
       bookTitle: (r.bookTitle ?? null),
@@ -72,6 +76,7 @@ export async function GET(request: NextRequest) {
       status: r.status,
       requestDate: r.requestDate,
       reason: r.reason || undefined,
+      daysLeft: r.currentDueDate ? Math.max(0, Math.ceil((new Date(r.currentDueDate).getTime() - now.getTime()) / 86400000)) : null,
     }));
 
     return NextResponse.json({ success: true, data, page, limit, total, totalPages: Math.ceil(total / limit) });

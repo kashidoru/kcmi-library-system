@@ -74,6 +74,8 @@ export function BookReservations() {
   const [selectedReservation, setSelectedReservation] = useState<any>(null);
   const [reservations, setReservations] = useState<any[]>([]);
   const [renewalRequests, setRenewalRequests] = useState<any[]>([]);
+  const [selectedRenewal, setSelectedRenewal] = useState<any>(null);
+  const [renewalNotes, setRenewalNotes] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
@@ -124,22 +126,16 @@ export function BookReservations() {
 
   const filteredRenewalRequests = useMemo(() => {
     if (!renewalRequests.length) return [];
-
-    return renewalRequests.filter((request) => {
-      const matchesSearch =
-        debouncedSearchTerm === "" ||
-        request.user?.firstName
-          ?.toLowerCase()
-          .includes(debouncedSearchTerm.toLowerCase()) ||
-        request.user?.lastName
-          ?.toLowerCase()
-          .includes(debouncedSearchTerm.toLowerCase()) ||
-        request.book?.title
-          ?.toLowerCase()
-          .includes(debouncedSearchTerm.toLowerCase()) ||
-        request.id.toLowerCase().includes(debouncedSearchTerm.toLowerCase());
-
-      return matchesSearch;
+    const q = debouncedSearchTerm.toLowerCase();
+    return renewalRequests.filter((r) => {
+      if (!q) return true;
+      return (
+        (r.borrowerName || "").toLowerCase().includes(q) ||
+        (r.bookTitle || "").toLowerCase().includes(q) ||
+        String(r.id || "")
+          .toLowerCase()
+          .includes(q)
+      );
     });
   }, [renewalRequests, debouncedSearchTerm]);
 
@@ -200,23 +196,10 @@ export function BookReservations() {
       const json = await response.json();
 
       // Expect { success: true, data: Array }
-      const rows: any[] = json?.data && Array.isArray(json.data) ? json.data : [];
+      const rows: any[] =
+        json?.data && Array.isArray(json.data) ? json.data : [];
 
-      // Adapt backend rows to the existing UI shape used in this component
-      const normalized = rows.map((r) => {
-        const borrowerName = (r.borrowerName || "").trim();
-        const [firstName, ...rest] = borrowerName.split(" ");
-        const lastName = rest.join(" ");
-        return {
-          id: r.id,
-          user: { firstName: firstName || "", lastName: lastName || "", role: r.userRole || "" },
-          book: { title: r.bookTitle || "" },
-          // UI expects dueDate; use currentDueDate from backend
-          dueDate: r.currentDueDate || r.requestedDueDate,
-        };
-      });
-
-      setRenewalRequests(normalized);
+      setRenewalRequests(rows);
     } catch (error) {
       console.error("Error fetching renewal requests:", error);
       setError(
@@ -241,6 +224,48 @@ export function BookReservations() {
   useEffect(() => {
     fetchRenewalRequests();
   }, [fetchRenewalRequests]);
+
+  // Approval-first renewal actions
+  const handleApproveRenewalRequest = async (row: any) => {
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/renewal-requests/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approve", approvedBy: "current_librarian" })
+      });
+      if (!res.ok) throw new Error("Failed to approve renewal request");
+      toast({ title: "Renewal approved", description: "Due date updated." });
+      await fetchRenewalRequests();
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Error", description: "Failed to approve renewal", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRejectRenewalRequest = async () => {
+    if (!selectedRenewal) return;
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/renewal-requests/${selectedRenewal.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reject", approvedBy: "current_librarian", reason: renewalNotes || "Not specified" })
+      });
+      if (!res.ok) throw new Error("Failed to reject renewal request");
+      toast({ title: "Renewal rejected" });
+      setSelectedRenewal(null);
+      setRenewalNotes("");
+      await fetchRenewalRequests();
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Error", description: "Failed to reject renewal", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -488,6 +513,9 @@ export function BookReservations() {
       handleFulfillReservation();
     } else if (confirmAction === "process") {
       handleProcessReservation();
+    } else if (confirmAction === "renew") {
+      // reject renewal request via admin endpoint using selectedRenewal
+      handleRejectRenewalRequest();
     }
     setShowConfirmDialog(false);
     setConfirmAction(null);
@@ -841,6 +869,7 @@ export function BookReservations() {
                       <TableHead>Borrower</TableHead>
                       <TableHead>Book</TableHead>
                       <TableHead>Current Due Date</TableHead>
+                      <TableHead>Requested Due Date</TableHead>
                       <TableHead>Days Left</TableHead>
                       <TableHead>User Role</TableHead>
                       <TableHead>Actions</TableHead>
@@ -865,39 +894,71 @@ export function BookReservations() {
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <User className="h-4 w-4 text-muted-foreground" />
-                              {request.user?.firstName} {request.user?.lastName}
+                              {request.borrowerName || "-"}
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <BookOpen className="h-4 w-4 text-muted-foreground" />
-                              {request.book?.title}
+                              {request.bookTitle || "-"}
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <Calendar className="h-4 w-4 text-muted-foreground" />
-                              {new Date(request.dueDate).toLocaleDateString()}
+                              {request.currentDueDate
+                                ? new Date(
+                                    request.currentDueDate
+                                  ).toLocaleDateString()
+                                : "-"}
                             </div>
                           </TableCell>
                           <TableCell>
-                            {getRenewalStatusBadge(request)}
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-muted-foreground" />
+                              {request.requestedDueDate
+                                ? new Date(
+                                    request.requestedDueDate
+                                  ).toLocaleDateString()
+                                : "-"}
+                            </div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">
-                              {request.user?.role}
+                            <Badge className="bg-yellow-500">
+                              {typeof request.daysLeft === "number"
+                                ? `${request.daysLeft} Days Left`
+                                : "-"}
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleRenewBook(request)}
-                              className="flex items-center gap-2"
-                            >
-                              <RefreshCw className="h-4 w-4" />
-                              Renew
-                            </Button>
+                            <Badge variant="outline">
+                              {request.userRole || "-"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={() =>
+                                  handleApproveRenewalRequest(request)
+                                }
+                              >
+                                Approve
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedRenewal(request);
+                                  setRenewalNotes("");
+                                  setShowConfirmDialog(true);
+                                  setConfirmAction("renew");
+                                }}
+                              >
+                                Reject
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))

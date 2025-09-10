@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
     const total = Number(countRows?.[0]?.cnt || 0);
 
     const now = new Date();
-    const data = rows.map(r => ({
+    const base = rows.map(r => ({
       id: r.id,
       userId: r.userId,
       borrowerName: [r.borrowerFirstName, r.borrowerLastName].filter(Boolean).join(" ") || null,
@@ -86,6 +86,31 @@ export async function GET(request: NextRequest) {
       requestDate: r.requestDate,
       reason: r.reason || undefined,
       daysLeft: r.currentDueDate ? Math.max(0, Math.ceil((new Date(r.currentDueDate).getTime() - now.getTime()) / 86400000)) : null,
+    }));
+
+    // Enrich missing borrower/book fields using Prisma if still null
+    const data = await Promise.all(base.map(async (row) => {
+      if (row.borrowerName && row.bookTitle && row.userRole && row.copyNumber) return row;
+      try {
+        if (row.transactionId) {
+          const bt = await prisma.borrowtransaction.findUnique({
+            where: { id: row.transactionId },
+            include: {
+              user: { select: { firstName: true, lastName: true, role: true } },
+              book: { select: { title: true, author: true } },
+              bookcopy: { select: { copyNumber: true } }
+            }
+          });
+          if (bt) {
+            row.borrowerName = row.borrowerName || [bt.user?.firstName, bt.user?.lastName].filter(Boolean).join(" ") || null;
+            row.userRole = row.userRole || bt.user?.role || null;
+            row.bookTitle = row.bookTitle || bt.book?.title || null;
+            row.bookAuthor = row.bookAuthor || bt.book?.author || null;
+            row.copyNumber = row.copyNumber ?? bt.bookcopy?.copyNumber ?? null;
+          }
+        }
+      } catch {}
+      return row;
     }));
 
     return NextResponse.json({ success: true, data, page, limit, total, totalPages: Math.ceil(total / limit) });

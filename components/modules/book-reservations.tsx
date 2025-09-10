@@ -1194,20 +1194,33 @@ export function BookReservations() {
                     <strong>Transaction:</strong> {selectedRenewal?.id}
                   </div>
                   <div className="text-sm">
-                    <strong>Borrower:</strong> {selectedRenewal?.borrowerName || "-"}
+                    <strong>Borrower:</strong>{" "}
+                    {selectedRenewal?.borrowerName || "-"}
                   </div>
                   <div className="text-sm">
                     <strong>Book:</strong> {selectedRenewal?.bookTitle || "-"}
                   </div>
                   <div className="text-sm">
-                    <strong>Current Due:</strong> {selectedRenewal?.currentDueDate ? new Date(selectedRenewal.currentDueDate).toLocaleDateString() : "-"}
+                    <strong>Current Due:</strong>{" "}
+                    {selectedRenewal?.currentDueDate
+                      ? new Date(
+                          selectedRenewal.currentDueDate
+                        ).toLocaleDateString()
+                      : "-"}
                   </div>
                   <div className="text-sm">
-                    <strong>Requested Due:</strong> {selectedRenewal?.requestedDueDate ? new Date(selectedRenewal.requestedDueDate).toLocaleDateString() : "-"}
+                    <strong>Requested Due:</strong>{" "}
+                    {selectedRenewal?.requestedDueDate
+                      ? new Date(
+                          selectedRenewal.requestedDueDate
+                        ).toLocaleDateString()
+                      : "-"}
                   </div>
                   {confirmAction === "renew" && (
                     <div className="pt-2">
-                      <label className="text-sm font-medium">Rejection Notes</label>
+                      <label className="text-sm font-medium">
+                        Rejection Notes
+                      </label>
                       <textarea
                         value={renewalNotes}
                         onChange={(e) => setRenewalNotes(e.target.value)}

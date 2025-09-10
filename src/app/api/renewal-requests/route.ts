@@ -26,19 +26,23 @@ export async function GET(request: NextRequest) {
 
     let rows: any[] = [];
     try {
-      // Quote `user` to avoid reserved-word issues; alias columns explicitly
+      // Use COALESCE with borrowtransaction fallbacks to guarantee values
       rows = await prisma.$queryRawUnsafe(
         `SELECT rr.*,
-                b.title        AS bookTitle,
-                b.author       AS bookAuthor,
-                bc.copyNumber  AS copyNumber,
-                u.firstName    AS borrowerFirstName,
-                u.lastName     AS borrowerLastName,
-                u.role         AS userRole
+                COALESCE(b.title, b2.title)         AS bookTitle,
+                COALESCE(b.author, b2.author)       AS bookAuthor,
+                COALESCE(bc.copyNumber, bc2.copyNumber) AS copyNumber,
+                COALESCE(u.firstName, u2.firstName) AS borrowerFirstName,
+                COALESCE(u.lastName,  u2.lastName)  AS borrowerLastName,
+                COALESCE(u.role,      u2.role)      AS userRole
          FROM renewal_request rr
-         LEFT JOIN book b ON b.id = rr.bookId
-         LEFT JOIN bookcopy bc ON bc.id = rr.bookCopyId
-         LEFT JOIN \`user\` u ON u.id = rr.userId
+         LEFT JOIN borrowtransaction bt ON bt.id = rr.borrowTransactionId
+         LEFT JOIN book b  ON b.id  = rr.bookId
+         LEFT JOIN book b2 ON b2.id = bt.bookId
+         LEFT JOIN bookcopy bc  ON bc.id  = rr.bookCopyId
+         LEFT JOIN bookcopy bc2 ON bc2.id = bt.bookCopyId
+         LEFT JOIN \`user\` u  ON u.id  = rr.userId
+         LEFT JOIN \`user\` u2 ON u2.id = bt.userId
          ${whereSql}
          ORDER BY rr.requestDate DESC
          LIMIT ${limit} OFFSET ${offset}`,

@@ -94,6 +94,7 @@ Use the admin listing endpoint (reads from renewal_request):
 - GET `/api/renewal-requests?status=PENDING&page=1&limit=50`
 
 Response
+
 ```json
 {
   "success": true,
@@ -122,6 +123,7 @@ Response
 ```
 
 Approve / Reject
+
 - PATCH `/api/renewal-requests/{id}` with `{ "action": "approve", "approvedBy": "<librarianId>" }`
 - PATCH `/api/renewal-requests/{id}` with `{ "action": "reject", "approvedBy": "<librarianId>", "reason": "..." }`
 

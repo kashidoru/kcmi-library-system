@@ -26,15 +26,19 @@ export async function GET(request: NextRequest) {
 
     let rows: any[] = [];
     try {
-      // Prefer direct joins using rr.bookId / rr.bookCopyId to avoid schema mismatches
+      // Quote `user` to avoid reserved-word issues; alias columns explicitly
       rows = await prisma.$queryRawUnsafe(
-        `SELECT rr.*, b.title AS bookTitle, b.author AS bookAuthor,
-                bc.copyNumber AS copyNumber,
-                u.firstName, u.lastName, u.role AS userRole
+        `SELECT rr.*,
+                b.title        AS bookTitle,
+                b.author       AS bookAuthor,
+                bc.copyNumber  AS copyNumber,
+                u.firstName    AS borrowerFirstName,
+                u.lastName     AS borrowerLastName,
+                u.role         AS userRole
          FROM renewal_request rr
          LEFT JOIN book b ON b.id = rr.bookId
          LEFT JOIN bookcopy bc ON bc.id = rr.bookCopyId
-         LEFT JOIN user u ON u.id = rr.userId
+         LEFT JOIN \`user\` u ON u.id = rr.userId
          ${whereSql}
          ORDER BY rr.requestDate DESC
          LIMIT ${limit} OFFSET ${offset}`,
@@ -64,7 +68,7 @@ export async function GET(request: NextRequest) {
     const data = rows.map(r => ({
       id: r.id,
       userId: r.userId,
-      borrowerName: [r.firstName, r.lastName].filter(Boolean).join(" ") || null,
+      borrowerName: [r.borrowerFirstName, r.borrowerLastName].filter(Boolean).join(" ") || null,
       userRole: r.userRole ?? null,
       transactionId: r.borrowTransactionId ?? null,
       bookId: r.bookId,

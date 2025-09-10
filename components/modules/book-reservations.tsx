@@ -955,9 +955,12 @@ export function BookReservations() {
                               <Button
                                 variant="default"
                                 size="sm"
-                                onClick={() =>
-                                  handleApproveRenewalRequest(request)
-                                }
+                                onClick={() => {
+                                  setSelectedRenewal(request);
+                                  setRenewalNotes("");
+                                  setConfirmAction("approve");
+                                  setShowConfirmDialog(true);
+                                }}
                               >
                                 Approve
                               </Button>
@@ -967,8 +970,8 @@ export function BookReservations() {
                                 onClick={() => {
                                   setSelectedRenewal(request);
                                   setRenewalNotes("");
-                                  setShowConfirmDialog(true);
                                   setConfirmAction("renew");
+                                  setShowConfirmDialog(true);
                                 }}
                               >
                                 Reject
@@ -1183,17 +1186,41 @@ export function BookReservations() {
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm Action</DialogTitle>
+            <DialogTitle>Confirm Renewal Action</DialogTitle>
             <DialogDescription>
-              Are you sure you want to{" "}
-              {confirmAction === "approve"
-                ? "approve"
-                : confirmAction === "reject"
-                ? "reject"
-                : confirmAction === "process"
-                ? "process this reservation for borrowing"
-                : "fulfill"}{" "}
-              this reservation?
+              {selectedRenewal ? (
+                <div className="space-y-2">
+                  <div className="text-sm">
+                    <strong>Transaction:</strong> {selectedRenewal?.id}
+                  </div>
+                  <div className="text-sm">
+                    <strong>Borrower:</strong> {selectedRenewal?.borrowerName || "-"}
+                  </div>
+                  <div className="text-sm">
+                    <strong>Book:</strong> {selectedRenewal?.bookTitle || "-"}
+                  </div>
+                  <div className="text-sm">
+                    <strong>Current Due:</strong> {selectedRenewal?.currentDueDate ? new Date(selectedRenewal.currentDueDate).toLocaleDateString() : "-"}
+                  </div>
+                  <div className="text-sm">
+                    <strong>Requested Due:</strong> {selectedRenewal?.requestedDueDate ? new Date(selectedRenewal.requestedDueDate).toLocaleDateString() : "-"}
+                  </div>
+                  {confirmAction === "renew" && (
+                    <div className="pt-2">
+                      <label className="text-sm font-medium">Rejection Notes</label>
+                      <textarea
+                        value={renewalNotes}
+                        onChange={(e) => setRenewalNotes(e.target.value)}
+                        className="w-full mt-1 p-2 border rounded-md"
+                        rows={3}
+                        placeholder="Reason for rejection"
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <span>Review and confirm the action.</span>
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

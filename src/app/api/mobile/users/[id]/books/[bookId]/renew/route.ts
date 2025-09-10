@@ -1,136 +1,63 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { ensureRenewalTable, jsonError } from '../../../../../../_shared/renewal-utils'
 
 export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string; bookId: string }> }
+  request: NextRequest,
+  { params }: { params: { id: string; bookId: string } }
 ) {
   try {
-    const { id: userId, bookId } = await params
-    const body = await request.json()
-    const { copyId } = body
+    await ensureRenewalTable()
 
-    console.log('Mobile Renew API: User', userId, 'renewing book', bookId, 'copy', copyId)
+    const { id: userId, bookId } = params
+    const body = await request.json().catch(() => ({}))
+    const copyId: string | undefined = body.copyId
+    const reason: string | undefined = body.reason
+    const notes: string | undefined = body.notes
 
-    // Validate copyId is provided
-    if (!copyId) {
-      return NextResponse.json(
-        { success: false, error: { code: 'MISSING_COPY_ID', message: 'copyId is required' } },
-        { status: 400 }
-      )
-    }
+    if (!copyId) return jsonError(400, 'MISSING_COPY_ID', 'copyId is required')
 
-    // Find the active borrow transaction for the specific copy
-    const borrowTransaction = await prisma.borrowtransaction.findFirst({
-      where: {
-        userId: userId,
-        bookId: bookId,
-        bookCopyId: copyId,
-        returnDate: null
-      },
-      include: {
-        book: {
-          select: {
-            id: true,
-            title: true,
-            author: true
-          }
-        },
-        bookcopy: {
-          select: {
-            id: true,
-            copyNumber: true,
-            condition: true
-          }
-        }
-      }
+    const borrow = await prisma.borrowtransaction.findFirst({
+      where: { userId, bookId, bookCopyId: copyId, returnDate: null },
+      include: { book: true, bookcopy: true },
     })
+    if (!borrow) return jsonError(404, 'BORROW_NOT_FOUND', 'No active borrow found for this book copy')
 
-    if (!borrowTransaction) {
-      return NextResponse.json(
-        { success: false, error: { code: 'BORROW_NOT_FOUND', message: 'No active borrow found for this book copy' } },
-        { status: 404 }
-      )
+    const now = new Date()
+    if (borrow.dueDate && borrow.dueDate < now) return jsonError(400, 'OVERDUE_BOOK', 'Cannot renew overdue book')
+
+    if (borrow.bookcopy?.reservedBy && borrow.bookcopy.reservedBy !== userId) {
+      return jsonError(409, 'RESERVATION_CONFLICT', 'Cannot renew: Book copy is reserved')
     }
 
-    // Check if book is overdue
-    const isOverdue = new Date(borrowTransaction.dueDate) < new Date()
-    if (isOverdue) {
-      return NextResponse.json(
-        { success: false, error: { code: 'OVERDUE_BOOK', message: 'Cannot renew overdue book' } },
-        { status: 400 }
-      )
-    }
+    const dup: any[] = await prisma.$queryRawUnsafe(
+      `SELECT id FROM renewal_request WHERE borrowTransactionId = ? AND status = 'PENDING' LIMIT 1`,
+      borrow.id
+    )
+    if (dup?.length) return jsonError(400, 'REQUEST_EXISTS', 'Renewal request already pending')
 
-    // Check renewal limits (assuming max 2 renewals)
-    // Note: renewalCount column does not exist in current schema; do not read/write it to avoid 500s.
-    const maxRenewals = 2
+    const requestedDueDate = new Date((borrow.dueDate ?? now).getTime() + 14 * 24 * 60 * 60 * 1000)
+    const requestId = `rr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 
-    // Check for conflicting reservations
-    const conflictingReservation = await prisma.bookreservation.findFirst({
-      where: {
-        bookId: bookId,
-        bookCopyId: copyId,
-        status: 'ACTIVE'
-      }
-    })
-
-    if (conflictingReservation) {
-      return NextResponse.json(
-        { success: false, error: { code: 'RESERVATION_CONFLICT', message: 'Cannot renew: Book copy is reserved' } },
-        { status: 409 }
-      )
-    }
-
-    // Calculate new due date (14 days from current due date)
-    const newDueDate = new Date(borrowTransaction.dueDate)
-    newDueDate.setDate(newDueDate.getDate() + 14)
-
-    // Update borrow transaction with new due date only
-    const updatedTransaction = await prisma.borrowtransaction.update({
-      where: { id: borrowTransaction.id },
-      data: {
-        dueDate: newDueDate
-      },
-      include: {
-        book: {
-          select: {
-            id: true,
-            title: true,
-            author: true
-          }
-        },
-        bookcopy: {
-          select: {
-            id: true,
-            copyNumber: true,
-            condition: true
-          }
-        }
-      }
-    })
-
-    console.log('Mobile Renew API: Successfully renewed book', bookId, 'for user', userId)
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO renewal_request (id, borrowTransactionId, userId, bookId, bookCopyId, currentDueDate, requestedDueDate, reason, notes, status, requestDate)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
+      requestId, borrow.id, userId, bookId, copyId, (borrow.dueDate ?? now), requestedDueDate, (reason || 'Extension requested'), (notes || ''), new Date()
+    )
 
     return NextResponse.json({
       success: true,
       data: {
-        id: updatedTransaction.id,
-        bookId: updatedTransaction.bookId,
-        bookTitle: updatedTransaction.book?.title || 'Unknown',
-        bookAuthor: updatedTransaction.book?.author || 'Unknown',
-        copyNumber: updatedTransaction.bookcopy?.copyNumber || 'Unknown',
-        dueDate: updatedTransaction.dueDate,
-        maxRenewals: maxRenewals,
-        message: 'Book renewed successfully'
+        requestId,
+        status: 'PENDING',
+        currentDueDate: (borrow.dueDate ?? now),
+        requestedDueDate,
+        message: 'Renewal request submitted for librarian approval',
       }
     })
 
   } catch (error) {
     console.error('Mobile Renew API Error:', error)
-    return NextResponse.json(
-      { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
-      { status: 500 }
-    )
+    return jsonError(500, 'INTERNAL_ERROR', 'Internal server error')
   }
 }

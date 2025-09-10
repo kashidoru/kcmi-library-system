@@ -232,14 +232,21 @@ export function BookReservations() {
       const res = await fetch(`/api/renewal-requests/${row.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "approve", approvedBy: "current_librarian" })
+        body: JSON.stringify({
+          action: "approve",
+          approvedBy: "current_librarian",
+        }),
       });
       if (!res.ok) throw new Error("Failed to approve renewal request");
       toast({ title: "Renewal approved", description: "Due date updated." });
       await fetchRenewalRequests();
     } catch (err) {
       console.error(err);
-      toast({ title: "Error", description: "Failed to approve renewal", variant: "destructive" });
+      toast({
+        title: "Error",
+        description: "Failed to approve renewal",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -252,7 +259,11 @@ export function BookReservations() {
       const res = await fetch(`/api/renewal-requests/${selectedRenewal.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reject", approvedBy: "current_librarian", reason: renewalNotes || "Not specified" })
+        body: JSON.stringify({
+          action: "reject",
+          approvedBy: "current_librarian",
+          reason: renewalNotes || "Not specified",
+        }),
       });
       if (!res.ok) throw new Error("Failed to reject renewal request");
       toast({ title: "Renewal rejected" });
@@ -261,7 +272,11 @@ export function BookReservations() {
       await fetchRenewalRequests();
     } catch (err) {
       console.error(err);
-      toast({ title: "Error", description: "Failed to reject renewal", variant: "destructive" });
+      toast({
+        title: "Error",
+        description: "Failed to reject renewal",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }

@@ -26,13 +26,14 @@ export async function GET(request: NextRequest) {
 
     let rows: any[] = [];
     try {
+      // Prefer direct joins using rr.bookId / rr.bookCopyId to avoid schema mismatches
       rows = await prisma.$queryRawUnsafe(
-        `SELECT rr.*, b.title AS bookTitle, b.author AS bookAuthor, bc.copyNumber AS copyNumber,
+        `SELECT rr.*, b.title AS bookTitle, b.author AS bookAuthor,
+                bc.copyNumber AS copyNumber,
                 u.firstName, u.lastName, u.role AS userRole
          FROM renewal_request rr
-         LEFT JOIN borrowtransaction bt ON bt.id = rr.borrowTransactionId
-         LEFT JOIN book b ON b.id = bt.bookId
-         LEFT JOIN bookcopy bc ON bc.id = bt.bookCopyId
+         LEFT JOIN book b ON b.id = rr.bookId
+         LEFT JOIN bookcopy bc ON bc.id = rr.bookCopyId
          LEFT JOIN user u ON u.id = rr.userId
          ${whereSql}
          ORDER BY rr.requestDate DESC

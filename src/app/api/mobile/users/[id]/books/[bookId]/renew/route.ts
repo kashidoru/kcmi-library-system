@@ -63,15 +63,8 @@ export async function POST(
     }
 
     // Check renewal limits (assuming max 2 renewals)
-    const renewalCount = borrowTransaction.renewalCount || 0
+    // Note: renewalCount column does not exist in current schema; do not read/write it to avoid 500s.
     const maxRenewals = 2
-
-    if (renewalCount >= maxRenewals) {
-      return NextResponse.json(
-        { success: false, error: { code: 'RENEWAL_LIMIT', message: 'Maximum renewal limit reached' } },
-        { status: 400 }
-      )
-    }
 
     // Check for conflicting reservations
     const conflictingReservation = await prisma.bookreservation.findFirst({
@@ -93,12 +86,11 @@ export async function POST(
     const newDueDate = new Date(borrowTransaction.dueDate)
     newDueDate.setDate(newDueDate.getDate() + 14)
 
-    // Update borrow transaction with new due date and renewal count
+    // Update borrow transaction with new due date only
     const updatedTransaction = await prisma.borrowtransaction.update({
       where: { id: borrowTransaction.id },
       data: {
-        dueDate: newDueDate,
-        renewalCount: renewalCount + 1
+        dueDate: newDueDate
       },
       include: {
         book: {
@@ -129,7 +121,6 @@ export async function POST(
         bookAuthor: updatedTransaction.book?.author || 'Unknown',
         copyNumber: updatedTransaction.bookcopy?.copyNumber || 'Unknown',
         dueDate: updatedTransaction.dueDate,
-        renewalCount: updatedTransaction.renewalCount,
         maxRenewals: maxRenewals,
         message: 'Book renewed successfully'
       }

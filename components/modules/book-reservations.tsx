@@ -192,40 +192,31 @@ export function BookReservations() {
       setLoading(true);
       setError(null);
 
+      // New approval-first source: admin renewal requests endpoint
       const response = await fetch(
-        "/api/borrow-transactions?status=ACTIVE&limit=50"
+        "/api/renewal-requests?status=PENDING&page=1&limit=50"
       );
-      if (!response.ok) {
-        throw new Error("Failed to fetch renewal requests");
-      }
-      const data = await response.json();
+      if (!response.ok) throw new Error("Failed to fetch renewal requests");
+      const json = await response.json();
 
-      // Normalize possible API shapes (paginated object or direct array)
-      let transactionsArray: any[] = [];
-      if (data && Array.isArray(data.transactions)) {
-        transactionsArray = data.transactions;
-      } else if (Array.isArray(data)) {
-        transactionsArray = data;
-      } else {
-        console.warn("Unexpected borrow-transactions response shape:", data);
-        transactionsArray = [];
-      }
+      // Expect { success: true, data: Array }
+      const rows: any[] = json?.data && Array.isArray(json.data) ? json.data : [];
 
-      // Filter for books that can be renewed (not reserved, not overdue)
-      const today = new Date();
-      const renewalRequests = transactionsArray.filter((borrow: any) => {
-        const dueDate = new Date(borrow.dueDate);
-        const daysUntilDue = Math.ceil(
-          (dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
-        );
-
-        // Can renew if due within 3 days and not overdue
-        return (
-          daysUntilDue <= 3 && daysUntilDue >= 0 && borrow.status === "ACTIVE"
-        );
+      // Adapt backend rows to the existing UI shape used in this component
+      const normalized = rows.map((r) => {
+        const borrowerName = (r.borrowerName || "").trim();
+        const [firstName, ...rest] = borrowerName.split(" ");
+        const lastName = rest.join(" ");
+        return {
+          id: r.id,
+          user: { firstName: firstName || "", lastName: lastName || "", role: r.userRole || "" },
+          book: { title: r.bookTitle || "" },
+          // UI expects dueDate; use currentDueDate from backend
+          dueDate: r.currentDueDate || r.requestedDueDate,
+        };
       });
 
-      setRenewalRequests(renewalRequests);
+      setRenewalRequests(normalized);
     } catch (error) {
       console.error("Error fetching renewal requests:", error);
       setError(

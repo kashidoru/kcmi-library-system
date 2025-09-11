@@ -1,166 +1,82 @@
-import React, { useState, useRef } from 'react';
-import { 
-  View, 
-  Text, 
-  Image, 
-  TouchableOpacity, 
-  Alert, 
-  StyleSheet, 
-  ActivityIndicator,
-  Modal,
-  Dimensions
-} from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { cloudinaryService } from '@/lib/cloudinary';
+import React, { useState, useRef } from "react";
+import { cloudinaryService } from "@/lib/cloudinary";
 
 interface ProfileImageUploadProps {
   userId: string;
   currentImage?: string;
   onImageUpdate: (imageUrl: string) => void;
-  type?: 'studentPhoto' | 'idPhoto';
+  type?: "studentPhoto" | "idPhoto";
   disabled?: boolean;
   size?: number;
 }
-
-const { width: screenWidth } = Dimensions.get('window');
 
 export const ProfileImageUpload: React.FC<ProfileImageUploadProps> = ({
   userId,
   currentImage,
   onImageUpdate,
-  type = 'studentPhoto',
+  type = "studentPhoto",
   disabled = false,
-  size = 200
+  size = 200,
 }) => {
   const [uploading, setUploading] = useState(false);
-  const [imageUrl, setImageUrl] = useState(currentImage || '');
+  const [imageUrl, setImageUrl] = useState(currentImage || "");
   const [showImageModal, setShowImageModal] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const pickImage = async () => {
+  const pickImage = () => {
     if (disabled) return;
-
-    try {
-      // Request permissions
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Permission Required',
-          'Please grant camera roll permissions to upload images.',
-          [{ text: 'OK' }]
-        );
-        return;
-      }
-
-      // Show action sheet
-      Alert.alert(
-        'Select Image',
-        'Choose how you want to add your photo',
-        [
-          {
-            text: 'Camera',
-            onPress: () => openCamera(),
-          },
-          {
-            text: 'Photo Library',
-            onPress: () => openImageLibrary(),
-          },
-          {
-            text: 'Cancel',
-            style: 'cancel',
-          },
-        ]
-      );
-    } catch (error) {
-      console.error('Image picker error:', error);
-      Alert.alert('Error', 'Failed to open image picker');
-    }
+    fileInputRef.current?.click();
   };
 
-  const openCamera = async () => {
-    try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please grant camera permissions.');
-        return;
-      }
+  const handleFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1], // 1:1 aspect ratio for 2x2
-        quality: 0.8,
-        base64: false,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        await uploadImage(result.assets[0]);
-      }
-    } catch (error) {
-      console.error('Camera error:', error);
-      Alert.alert('Error', 'Failed to take photo');
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image file");
+      return;
     }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert("File size must be less than 5MB");
+      return;
+    }
+
+    await uploadImage(file);
   };
 
-  const openImageLibrary = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1], // 1:1 aspect ratio for 2x2
-        quality: 0.8,
-        base64: false,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        await uploadImage(result.assets[0]);
-      }
-    } catch (error) {
-      console.error('Image library error:', error);
-      Alert.alert('Error', 'Failed to select image');
-    }
-  };
-
-  const uploadImage = async (asset: ImagePicker.ImagePickerAsset) => {
+  const uploadImage = async (file: File) => {
     setUploading(true);
     try {
-      // Validate file size (max 5MB)
-      if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
-        Alert.alert('File Too Large', 'Please select an image smaller than 5MB');
-        return;
-      }
-
       const formData = new FormData();
-      formData.append('file', {
-        uri: asset.uri,
-        type: asset.type || 'image/jpeg',
-        name: `profile_${Date.now()}.jpg`,
-      } as any);
-      formData.append('type', type);
-      formData.append('userId', userId);
+      formData.append("file", file);
+      formData.append("type", type);
+      formData.append("userId", userId);
 
-      console.log('📤 Uploading image...', { type, userId });
+      console.log("📤 Uploading image...", { type, userId });
 
-      const response = await fetch('/api/upload', {
-        method: 'POST',
+      const response = await fetch("/api/upload", {
+        method: "POST",
         body: formData,
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || 'Upload failed');
+        throw new Error(data.message || "Upload failed");
       }
 
-      console.log('✅ Upload successful:', data.data.url);
+      console.log("✅ Upload successful:", data.data.url);
 
       // Update user profile with new image URL
       const updateResponse = await fetch(`/api/users/${userId}`, {
-        method: 'PATCH',
+        method: "PATCH",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           [type]: data.data.url,
@@ -170,224 +86,133 @@ export const ProfileImageUpload: React.FC<ProfileImageUploadProps> = ({
       if (updateResponse.ok) {
         setImageUrl(data.data.url);
         onImageUpdate(data.data.url);
-        Alert.alert(
-          'Success',
-          'Profile image updated successfully!',
-          [{ text: 'OK' }]
-        );
+        alert("Profile image updated successfully!");
       } else {
-        throw new Error('Failed to update profile');
+        throw new Error("Failed to update profile");
       }
     } catch (error) {
-      console.error('Upload error:', error);
-      Alert.alert('Upload Failed', error.message || 'Please try again');
+      console.error("Upload error:", error);
+      alert(error instanceof Error ? error.message : "Please try again");
     } finally {
       setUploading(false);
     }
   };
 
   const getOptimizedImageUrl = (url: string) => {
-    if (!url) return '';
-    
+    if (!url) return "";
+
     // Use Cloudinary service to get optimized URL
     try {
       return cloudinaryService.buildProfilePhotoUrl(url, size);
     } catch (error) {
-      console.warn('Failed to optimize image URL:', error);
+      console.warn("Failed to optimize image URL:", error);
       return url; // Fallback to original URL
     }
   };
 
   const getPlaceholderText = () => {
     switch (type) {
-      case 'studentPhoto':
-        return 'Tap to add\nstudent photo';
-      case 'idPhoto':
-        return 'Tap to add\nID photo';
+      case "studentPhoto":
+        return "Tap to add\nstudent photo";
+      case "idPhoto":
+        return "Tap to add\nID photo";
       default:
-        return 'Tap to add\nphoto';
+        return "Tap to add\nphoto";
     }
   };
 
   const getInstructionText = () => {
     switch (type) {
-      case 'studentPhoto':
-        return '2x2 inches (1:1 ratio)\nClear headshot recommended';
-      case 'idPhoto':
-        return '2x2 inches (1:1 ratio)\nClear document image';
+      case "studentPhoto":
+        return "2x2 inches (1:1 ratio)\nClear headshot recommended";
+      case "idPhoto":
+        return "2x2 inches (1:1 ratio)\nClear document image";
       default:
-        return '2x2 inches (1:1 ratio)';
+        return "2x2 inches (1:1 ratio)";
     }
   };
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity
-        style={[
-          styles.imageContainer,
-          { width: size, height: size, borderRadius: size / 2 },
-          disabled && styles.disabled
-        ]}
-        onPress={pickImage}
+    <div className="flex flex-col items-center my-5">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      <button
+        onClick={pickImage}
         disabled={disabled || uploading}
+        className={`relative rounded-full border-2 border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden ${
+          disabled
+            ? "opacity-60 cursor-not-allowed"
+            : "cursor-pointer hover:border-blue-500"
+        }`}
+        style={{ width: size, height: size }}
       >
         {imageUrl ? (
-          <Image 
-            source={{ uri: getOptimizedImageUrl(imageUrl) }} 
-            style={[
-              styles.profileImage,
-              { width: size, height: size, borderRadius: size / 2 }
-            ]}
-            onPress={() => setShowImageModal(true)}
+          <img
+            src={getOptimizedImageUrl(imageUrl)}
+            alt="Profile"
+            className="w-full h-full object-cover rounded-full"
+            onClick={() => setShowImageModal(true)}
           />
         ) : (
-          <View style={styles.placeholder}>
-            <Text style={[styles.placeholderText, { fontSize: size * 0.08 }]}>
+          <div className="flex flex-col items-center justify-center p-5 text-center">
+            <span
+              className="text-gray-500 font-medium"
+              style={{ fontSize: size * 0.08 }}
+            >
               {getPlaceholderText()}
-            </Text>
-          </View>
+            </span>
+          </div>
         )}
-        
+
         {uploading && (
-          <View style={styles.uploadingOverlay}>
-            <ActivityIndicator size="large" color="#007bff" />
-            <Text style={styles.uploadingText}>Uploading...</Text>
-          </View>
+          <div className="absolute inset-0 bg-black bg-opacity-70 flex flex-col items-center justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+            <span className="text-white mt-2 text-sm font-medium">
+              Uploading...
+            </span>
+          </div>
         )}
-        
+
         {!uploading && !disabled && (
-          <View style={styles.editIcon}>
-            <Text style={styles.editIconText}>📷</Text>
-          </View>
+          <div className="absolute bottom-1 right-1 bg-blue-500 rounded-full w-8 h-8 flex items-center justify-center border-2 border-white">
+            <span className="text-white text-sm">📷</span>
+          </div>
         )}
-      </TouchableOpacity>
-      
-      <Text style={[styles.instructionText, { fontSize: size * 0.06 }]}>
+      </button>
+
+      <p
+        className="mt-2 text-gray-500 text-center text-sm"
+        style={{ fontSize: size * 0.06 }}
+      >
         {getInstructionText()}
-      </Text>
+      </p>
 
       {/* Image Preview Modal */}
-      <Modal
-        visible={showImageModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setShowImageModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity
-            style={styles.modalCloseArea}
-            onPress={() => setShowImageModal(false)}
-          >
-            <View style={styles.modalContent}>
-              <Image
-                source={{ uri: getOptimizedImageUrl(imageUrl) }}
-                style={styles.modalImage}
-                resizeMode="contain"
-              />
-              <Text style={styles.modalCloseText}>Tap to close</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-      </Modal>
-    </View>
+      {showImageModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
+          <div className="flex flex-col items-center">
+            <img
+              src={getOptimizedImageUrl(imageUrl)}
+              alt="Profile Preview"
+              className="max-w-[90vw] max-h-[90vh] object-contain"
+            />
+            <button
+              onClick={() => setShowImageModal(false)}
+              className="mt-5 text-white text-base font-medium"
+            >
+              Click to close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    marginVertical: 20,
-  },
-  imageContainer: {
-    backgroundColor: '#f8f9fa',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#dee2e6',
-    position: 'relative',
-  },
-  profileImage: {
-    backgroundColor: '#f8f9fa',
-  },
-  placeholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  placeholderText: {
-    color: '#6c757d',
-    textAlign: 'center',
-    fontWeight: '500',
-  },
-  uploadingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  uploadingText: {
-    color: 'white',
-    marginTop: 10,
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  editIcon: {
-    position: 'absolute',
-    bottom: 5,
-    right: 5,
-    backgroundColor: '#007bff',
-    borderRadius: 15,
-    width: 30,
-    height: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'white',
-  },
-  editIconText: {
-    fontSize: 14,
-  },
-  instructionText: {
-    marginTop: 10,
-    color: '#6c757d',
-    textAlign: 'center',
-    fontWeight: '400',
-  },
-  disabled: {
-    opacity: 0.6,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.9)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalCloseArea: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    alignItems: 'center',
-  },
-  modalImage: {
-    width: screenWidth * 0.9,
-    height: screenWidth * 0.9,
-    maxWidth: 500,
-    maxHeight: 500,
-  },
-  modalCloseText: {
-    color: 'white',
-    marginTop: 20,
-    fontSize: 16,
-    fontWeight: '500',
-  },
-});
 
 export default ProfileImageUpload;

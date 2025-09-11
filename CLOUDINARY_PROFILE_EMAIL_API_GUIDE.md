@@ -57,7 +57,7 @@ Content-Type: multipart/form-data
 }
 ```
 
-### Implementation Example (React Native/JavaScript)
+### Implementation Example (React/JavaScript)
 
 ```javascript
 const uploadProfileImage = async (file, userId, type = 'studentPhoto') => {
@@ -175,70 +175,53 @@ const thumbnailUrl = buildThumbnailUrl(publicId, 150);
 // Result: https://res.cloudinary.com/your-cloud/image/upload/c_thumb,g_auto,h_150,w_150,q_70,f_auto/library_system/user_123_studentPhoto_1234567890.jpg
 ```
 
-### React Native Component Example
+### React Component Example
 
 ```javascript
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  Alert,
-  StyleSheet,
-  ActivityIndicator
-} from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import React, { useState, useRef } from 'react';
+import { cloudinaryService } from '@/lib/cloudinary';
 
-const ProfileImageUpload = ({ userId, currentImage, onImageUpdate }) => {
+const ProfileImageUpload = ({ userId, currentImage, onImageUpdate, type = 'studentPhoto', disabled = false, size = 200 }) => {
   const [uploading, setUploading] = useState(false);
-  const [imageUrl, setImageUrl] = useState(currentImage);
+  const [imageUrl, setImageUrl] = useState(currentImage || '');
+  const [showImageModal, setShowImageModal] = useState(false);
+  const fileInputRef = useRef(null);
 
-  const pickImage = async () => {
-    try {
-      // Request permissions
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission required', 'Please grant camera roll permissions');
-        return;
-      }
-
-      // Pick image
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1], // 1:1 aspect ratio for 2x2
-        quality: 0.8,
-        base64: false,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        await uploadImage(result.assets[0]);
-      }
-    } catch (error) {
-      console.error('Image picker error:', error);
-      Alert.alert('Error', 'Failed to pick image');
-    }
+  const pickImage = () => {
+    if (disabled) return;
+    fileInputRef.current?.click();
   };
 
-  const uploadImage = async (asset) => {
+  const handleFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('File size must be less than 5MB');
+      return;
+    }
+
+    await uploadImage(file);
+  };
+
+  const uploadImage = async (file) => {
     setUploading(true);
     try {
       const formData = new FormData();
-      formData.append('file', {
-        uri: asset.uri,
-        type: asset.type || 'image/jpeg',
-        name: `profile_${Date.now()}.jpg`,
-      });
-      formData.append('type', 'studentPhoto');
+      formData.append('file', file);
+      formData.append('type', type);
       formData.append('userId', userId);
 
       const response = await fetch('/api/upload', {
         method: 'POST',
         body: formData,
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
       });
 
       const data = await response.json();
@@ -247,112 +230,114 @@ const ProfileImageUpload = ({ userId, currentImage, onImageUpdate }) => {
         throw new Error(data.message || 'Upload failed');
       }
 
-      // Update profile
+      // Update user profile with new image URL
       const updateResponse = await fetch(`/api/users/${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          studentPhoto: data.data.url,
+          [type]: data.data.url,
         }),
       });
 
       if (updateResponse.ok) {
         setImageUrl(data.data.url);
-        onImageUpdate?.(data.data.url);
-        Alert.alert('Success', 'Profile image updated successfully');
+        onImageUpdate(data.data.url);
+        alert('Profile image updated successfully!');
       } else {
         throw new Error('Failed to update profile');
       }
     } catch (error) {
       console.error('Upload error:', error);
-      Alert.alert('Error', error.message);
+      alert(error instanceof Error ? error.message : 'Please try again');
     } finally {
       setUploading(false);
     }
   };
 
+  const getOptimizedImageUrl = (url) => {
+    if (!url) return '';
+    try {
+      return cloudinaryService.buildProfilePhotoUrl(url, size);
+    } catch (error) {
+      console.warn('Failed to optimize image URL:', error);
+      return url;
+    }
+  };
+
   return (
-    <View style={styles.container}>
-      <TouchableOpacity
-        style={styles.imageContainer}
-        onPress={pickImage}
-        disabled={uploading}
+    <div className="flex flex-col items-center my-5">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+      
+      <button
+        onClick={pickImage}
+        disabled={disabled || uploading}
+        className={`relative rounded-full border-2 border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden ${
+          disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-blue-500'
+        }`}
+        style={{ width: size, height: size }}
       >
         {imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={styles.profileImage} />
+          <img
+            src={getOptimizedImageUrl(imageUrl)}
+            alt="Profile"
+            className="w-full h-full object-cover rounded-full"
+            onClick={() => setShowImageModal(true)}
+          />
         ) : (
-          <View style={styles.placeholder}>
-            <Text style={styles.placeholderText}>Tap to add photo</Text>
-          </View>
+          <div className="flex flex-col items-center justify-center p-5 text-center">
+            <span className="text-gray-500 font-medium" style={{ fontSize: size * 0.08 }}>
+              Tap to add {type === 'studentPhoto' ? 'student photo' : 'ID photo'}
+            </span>
+          </div>
         )}
-        
+
         {uploading && (
-          <View style={styles.uploadingOverlay}>
-            <ActivityIndicator size="large" color="#007bff" />
-            <Text style={styles.uploadingText}>Uploading...</Text>
-          </View>
+          <div className="absolute inset-0 bg-black bg-opacity-70 flex flex-col items-center justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+            <span className="text-white mt-2 text-sm font-medium">Uploading...</span>
+          </div>
         )}
-      </TouchableOpacity>
-      
-      <Text style={styles.instructionText}>
+
+        {!uploading && !disabled && (
+          <div className="absolute bottom-1 right-1 bg-blue-500 rounded-full w-8 h-8 flex items-center justify-center border-2 border-white">
+            <span className="text-white text-sm">📷</span>
+          </div>
+        )}
+      </button>
+
+      <p className="mt-2 text-gray-500 text-center text-sm" style={{ fontSize: size * 0.06 }}>
         2x2 inches (1:1 ratio) recommended
-      </Text>
-    </View>
+      </p>
+
+      {/* Image Preview Modal */}
+      {showImageModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
+          <div className="flex flex-col items-center">
+            <img
+              src={getOptimizedImageUrl(imageUrl)}
+              alt="Profile Preview"
+              className="max-w-[90vw] max-h-[90vh] object-contain"
+            />
+            <button
+              onClick={() => setShowImageModal(false)}
+              className="mt-5 text-white text-base font-medium"
+            >
+              Click to close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    marginVertical: 20,
-  },
-  imageContainer: {
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#ddd',
-  },
-  profileImage: {
-    width: '100%',
-    height: '100%',
-  },
-  placeholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  placeholderText: {
-    color: '#666',
-    fontSize: 16,
-  },
-  uploadingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  uploadingText: {
-    color: 'white',
-    marginTop: 10,
-    fontSize: 16,
-  },
-  instructionText: {
-    marginTop: 10,
-    color: '#666',
-    fontSize: 14,
-    textAlign: 'center',
-  },
-});
 
 export default ProfileImageUpload;
 ```
@@ -511,6 +496,7 @@ The current schema already supports all required fields for profile images and e
 | `/api/users/{id}/approve` | POST | Approve user account + send email | Admin |
 | `/api/users/{id}/reject` | POST | Reject user account + send email | Admin |
 | `/api/users/{id}/photo-approval` | POST | Approve/reject photos + send email | Admin |
+| `/api/test-email` | GET/POST | Test email configuration | None (public) |
 
 ---
 
@@ -547,16 +533,16 @@ The current schema already supports all required fields for profile images and e
 const handleUploadError = (error) => {
   switch (error.message) {
     case 'Only image files are allowed':
-      Alert.alert('Invalid File', 'Please select an image file (JPG, PNG, WebP)');
+      alert('Invalid File', 'Please select an image file (JPG, PNG, WebP)');
       break;
     case 'File size must be less than 5MB':
-      Alert.alert('File Too Large', 'Please select an image smaller than 5MB');
+      alert('File Too Large', 'Please select an image smaller than 5MB');
       break;
     case 'Cloudinary configuration missing':
-      Alert.alert('Service Error', 'Image upload service is temporarily unavailable');
+      alert('Service Error', 'Image upload service is temporarily unavailable');
       break;
     default:
-      Alert.alert('Upload Failed', 'Please try again later');
+      alert('Upload Failed', 'Please try again later');
   }
 };
 ```

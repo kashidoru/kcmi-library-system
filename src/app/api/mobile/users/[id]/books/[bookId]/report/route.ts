@@ -73,6 +73,29 @@ export async function POST(
       })
     }
 
+    // Idempotency: if a PENDING report already exists for this active transaction, return it
+    const existingPending = await prisma.lost_damaged_report.findFirst({
+      where: {
+        transactionId: borrowTransaction.id,
+        status: 'PENDING',
+        reportType: normalizedType as any
+      }
+    })
+
+    if (existingPending) {
+      return new Response(JSON.stringify({
+        success: true,
+        data: {
+          reportId: existingPending.id,
+          bookId: existingPending.bookId,
+          reportType: existingPending.reportType,
+          description: existingPending.description,
+          status: existingPending.status,
+          reportDate: existingPending.reportDate
+        }
+      }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
+    }
+
     // Create report
     const report = await prisma.lost_damaged_report.create({
       data: {
@@ -89,12 +112,41 @@ export async function POST(
       }
     })
 
-    // Update book copy status based on report type
+    // Update book copy status based on report type and archive if LOST
     const newStatus = normalizedType === 'LOST' ? 'LOST' : 'DAMAGED'
     await prisma.bookcopy.update({
       where: { id: borrowTransaction.bookCopyId },
-      data: { status: newStatus }
+      data: {
+        status: newStatus,
+        ...(normalizedType === 'LOST' ? {
+          archiveReason: 'Archived (Lost) — reported via mobile',
+          archiveDate: new Date(),
+          lastUpdated: new Date()
+        } : { lastUpdated: new Date() })
+      }
     })
+
+    // Close the borrow transaction so the user no longer holds the book
+    await prisma.borrowtransaction.update({
+      where: { id: borrowTransaction.id },
+      data: { returnDate: new Date() }
+    })
+
+    // Recompute and update book availableCopies
+    const bookWithCopies = await prisma.book.findUnique({
+      where: { id: bookId },
+      include: { bookcopy: true }
+    })
+    if (bookWithCopies) {
+      const availableCount = bookWithCopies.bookcopy.filter(c => c.status === 'AVAILABLE').length
+      await prisma.book.update({
+        where: { id: bookId },
+        data: {
+          totalCopies: bookWithCopies.bookcopy.length,
+          availableCopies: availableCount
+        }
+      })
+    }
 
     console.log('Mobile Report API: Successfully reported book', bookId, 'as', reportType, 'for user', userId)
 

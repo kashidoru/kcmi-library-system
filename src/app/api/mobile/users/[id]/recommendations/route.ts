@@ -253,7 +253,7 @@ function analyzeUserPreferences(userHistory: any[]) {
 
 // Helper function to generate recommendations
 function generateRecommendations(allBooks: any[], preferences: any, borrowedBookIdSet: Set<string>) {
-  const recommendations = []
+  const recommendations: any[] = []
 
   allBooks.forEach(book => {
     // Skip if already borrowed
@@ -263,35 +263,35 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
     const reasons = []
 
     // Category match: +10 points
-    const categoryMatch = preferences.topCategories.find(c => c.category === book.category)
+    const categoryMatch = preferences.topCategories.find((c: any) => c.category === book.category)
     if (categoryMatch) {
       score += 10
       reasons.push(`Similar to your favorite category: ${book.category}`)
     }
 
     // Author match: +8 points
-    const authorMatch = preferences.topAuthors.find(a => a.author === book.author)
+    const authorMatch = preferences.topAuthors.find((a: any) => a.author === book.author)
     if (authorMatch) {
       score += 8
       reasons.push(`From your preferred author: ${book.author}`)
     }
 
     // Publisher match: +5 points
-    const publisherMatch = preferences.topPublishers.find(p => p.publisher === book.publisher)
+    const publisherMatch = preferences.topPublishers.find((p: any) => p.publisher === book.publisher)
     if (publisherMatch) {
       score += 5
       reasons.push(`From your preferred publisher: ${book.publisher}`)
     }
 
     // Course program match: +6 points
-    const courseProgramMatch = preferences.topCoursePrograms.find(s => s.courseProgram === book.courseProgram)
+    const courseProgramMatch = preferences.topCoursePrograms.find((s: any) => s.courseProgram === book.courseProgram)
     if (courseProgramMatch) {
       score += 6
       reasons.push(`Similar course program: ${book.courseProgram}`)
     }
 
     // Shelf location match: +3 points
-    const shelfMatch = preferences.topShelfLocations.find(l => l.location === book.shelfLocation)
+    const shelfMatch = preferences.topShelfLocations.find((l: any) => l.location === book.shelfLocation)
     if (shelfMatch) {
       score += 3
       reasons.push(`From your frequent shelf location: ${book.shelfLocation}`)
@@ -300,7 +300,7 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
     // DDC classification match: +2 points
     if (book.ddcClassification) {
       const ddcPrefix = book.ddcClassification.split('.')[0]
-      const ddcMatch = preferences.topDdcPrefixes.find(d => d.ddc === ddcPrefix)
+      const ddcMatch = preferences.topDdcPrefixes.find((d: any) => d.ddc === ddcPrefix)
       if (ddcMatch) {
         score += 2
         reasons.push(`Similar classification: ${ddcPrefix}`)

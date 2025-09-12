@@ -111,6 +111,16 @@ export function BorrowBooksEnhanced() {
   const [showRequestDialog, setShowRequestDialog] = useState(false);
   const [requestStatusFilter, setRequestStatusFilter] = useState("all");
   const [requestSearch, setRequestSearch] = useState("");
+  
+  // Confirmation dialog state
+  const [isConfirmApproveOpen, setIsConfirmApproveOpen] = useState(false);
+  const [isConfirmRejectOpen, setIsConfirmRejectOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{
+    action: "APPROVE" | "REJECT";
+    requestId: string;
+    copyId?: string;
+    librarianId?: string;
+  } | null>(null);
 
   // Use hooks for data
   const {
@@ -328,6 +338,45 @@ export function BorrowBooksEnhanced() {
         variant: "destructive",
       });
     }
+  };
+
+  // Handle confirmation actions
+  const handleConfirmAction = async () => {
+    if (!pendingAction) return;
+    
+    await processBorrowRequest(
+      pendingAction.requestId,
+      pendingAction.action,
+      pendingAction.copyId,
+      pendingAction.librarianId
+    );
+    
+    // Close dialogs and reset state
+    setIsConfirmApproveOpen(false);
+    setIsConfirmRejectOpen(false);
+    setPendingAction(null);
+  };
+
+  const handleApproveClick = () => {
+    if (!selectedRequest) return;
+    setPendingAction({
+      action: "APPROVE",
+      requestId: selectedRequest.id,
+      copyId: undefined,
+      librarianId: "system"
+    });
+    setIsConfirmApproveOpen(true);
+  };
+
+  const handleRejectClick = () => {
+    if (!selectedRequest) return;
+    setPendingAction({
+      action: "REJECT",
+      requestId: selectedRequest.id,
+      copyId: undefined,
+      librarianId: "system"
+    });
+    setIsConfirmRejectOpen(true);
   };
 
   // Handle QR scan results
@@ -2082,14 +2131,7 @@ export function BorrowBooksEnhanced() {
                     <div className="flex flex-col sm:flex-row gap-3">
                       <Button
                         className="flex-1 bg-green-600 hover:bg-green-700 text-white h-11"
-                        onClick={() =>
-                          processBorrowRequest(
-                            selectedRequest.id,
-                            "APPROVE",
-                            undefined,
-                            "system"
-                          )
-                        }
+                        onClick={handleApproveClick}
                       >
                         <CheckCircle className="h-4 w-4 mr-2" />
                         Approve Request
@@ -2097,14 +2139,7 @@ export function BorrowBooksEnhanced() {
                       <Button
                         variant="outline"
                         className="flex-1 border-red-200 text-red-600 hover:bg-red-50 h-11"
-                        onClick={() =>
-                          processBorrowRequest(
-                            selectedRequest.id,
-                            "REJECT",
-                            undefined,
-                            "system"
-                          )
-                        }
+                        onClick={handleRejectClick}
                       >
                         <XCircle className="h-4 w-4 mr-2" />
                         Reject Request
@@ -2123,6 +2158,58 @@ export function BorrowBooksEnhanced() {
               className="px-6"
             >
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Approve Confirmation Dialog */}
+      <Dialog open={isConfirmApproveOpen} onOpenChange={setIsConfirmApproveOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Approval</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to approve this borrow request? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsConfirmApproveOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="bg-green-600 hover:bg-green-700"
+              onClick={handleConfirmAction}
+            >
+              Approve Request
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Confirmation Dialog */}
+      <Dialog open={isConfirmRejectOpen} onOpenChange={setIsConfirmRejectOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Rejection</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to reject this borrow request? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsConfirmRejectOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmAction}
+            >
+              Reject Request
             </Button>
           </DialogFooter>
         </DialogContent>

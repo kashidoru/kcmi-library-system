@@ -28,9 +28,25 @@ export async function GET(
       })
     }
 
-    // Validate user exists
+    // Validate user exists and include studentPhoto field
     const user = await prisma.user.findUnique({
-      where: { id: userId }
+      where: { id: userId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        role: true,
+        status: true,
+        lastLogin: true,
+        academicLevelType: true,
+        gradeLevel: true,
+        course: true,
+        department: true,
+        librarianRole: true,
+        studentPhoto: true, // CRITICAL: Include studentPhoto field
+        idPhoto: true
+      }
     })
 
     if (!user) {
@@ -137,10 +153,16 @@ export async function GET(
         id: user.id,
         firstName: user.firstName,
         lastName: user.lastName,
+        fullName: `${user.firstName} ${user.lastName}`, // Add fullName for consistency
         email: user.email,
         role: user.role,
         status: user.status,
         lastLogin: user.lastLogin,
+        
+        // CRITICAL: Add profile image fields
+        profileImage: user.studentPhoto, // Map studentPhoto to profileImage
+        studentPhoto: user.studentPhoto, // Keep original field name
+        idPhoto: user.idPhoto,
 
         studentInfo: user.role === 'STUDENT' ? {
           academicLevelType: user.academicLevelType,

@@ -432,16 +432,7 @@ export function BookReservations() {
   };
 
   const handleApproveReservation = async () => {
-    if (!reviewNotes.trim()) {
-      toast({
-        title: "Missing Information",
-        description:
-          "Please add review notes before approving the reservation.",
-        variant: "destructive",
-      });
-      return;
-    }
-
+    // Notes are optional on approval; only required on rejection
     try {
       const response = await fetch(
         `/api/book-reservations/${selectedReservation.id}`,
@@ -452,7 +443,7 @@ export function BookReservations() {
           },
           body: JSON.stringify({
             status: "READY",
-            notes: reviewNotes,
+            notes: reviewNotes || undefined,
             librarianId: "current_librarian", // This should come from auth context
           }),
         }
@@ -1226,7 +1217,7 @@ export function BookReservations() {
                         ).toLocaleDateString()
                       : "-"}
                   </div>
-                  {confirmAction === "renew" && (
+                  {confirmAction === "reject" && (
                     <div className="pt-2">
                       <label className="text-sm font-medium">
                         Rejection Notes

@@ -18,7 +18,7 @@ export function RequestsHub({ initialTab = "reservations" }: RequestsHubProps) {
 
   return (
     <div className="p-6">
-      <div className="max-w-7xl mx-auto space-y-4">
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
@@ -30,21 +30,13 @@ export function RequestsHub({ initialTab = "reservations" }: RequestsHubProps) {
           <TabsList className="mb-3 bg-slate-100/60">
             <TabsTrigger value="reservations" className="data-[state=active]:bg-white data-[state=active]:shadow">Reservations</TabsTrigger>
             <TabsTrigger value="requests" className="data-[state=active]:bg-white data-[state=active]:shadow">Book Requests</TabsTrigger>
-          </TabsList>
+        </TabsList>
 
           <TabsContent value="reservations" className="mt-0">
-            <div className="bg-white rounded-lg shadow-sm border border-slate-200">
-              <div className="p-4">
-                <BookReservations />
-              </div>
-            </div>
+            <BookReservations />
           </TabsContent>
           <TabsContent value="requests" className="mt-0">
-            <div className="bg-white rounded-lg shadow-sm border border-slate-200">
-              <div className="p-4">
-                <BookRequests />
-              </div>
-            </div>
+            <BookRequests />
           </TabsContent>
         </Tabs>
       </div>

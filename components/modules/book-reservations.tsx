@@ -522,7 +522,13 @@ export function BookReservations() {
 
   const handleConfirmAction = () => {
     if (confirmAction === "approve") {
-      handleApproveReservation();
+      if (selectedRenewal) {
+        // Approve renewal request
+        handleApproveRenewalRequest(selectedRenewal);
+      } else {
+        // Approve reservation
+        handleApproveReservation();
+      }
     } else if (confirmAction === "reject") {
       handleRejectReservation();
     } else if (confirmAction === "fulfill") {

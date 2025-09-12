@@ -1,33 +1,38 @@
-# Requests Hub (Unified Book Requests + Reservations) – Frontend Instructions
+Requests Hub (Unified Reservations, Renewals, and Book Requests)
 
-This doc covers only the new UI wrapper. No API changes.
+Overview
+- A new module `components/modules/requests-hub.tsx` wraps existing `BookReservations` and `BookRequests` UIs under tabs.
+- All APIs are unchanged. We only composed existing components.
+- Old routes still work: selecting `book-reservations` or `book-requests` in the dashboard loads the hub with the relevant tab.
 
-## What was added
-- `components/modules/requests-hub.tsx` – wrapper with two tabs:
-  - Books → renders `BookRequests`
-  - Copies → renders `BookReservations` (reservations + renewals)
+Navigation
+- Sidebar now has a single entry: `Requests (Reservations & Requests)`.
+- Direct links remain compatible:
+  - `?module=book-reservations` → hub with Reservations tab
+  - `?module=book-requests` → hub with Requests tab
 
-## How to use
-```tsx
-import RequestsHub from "@/components/modules/requests-hub";
+Files
+- `components/modules/requests-hub.tsx` (new)
+- `src/app/dashboard/page.tsx` (routes now map both old modules to RequestsHub)
+- `components/sidebar.tsx` (single sidebar item for Requests)
 
-export default function Page() {
-  return <RequestsHub />;
-}
-```
+APIs (unchanged)
+- Reservations: `GET/POST/PATCH /api/book-reservations` and related endpoints
+- Renewals: `GET/PATCH /api/renewal-requests`
+- Book Requests: `GET/POST/PATCH /api/book-requests`
 
-Optional routing hook-up (if you switch modules via query):
-```tsx
-if (module === "requests-hub") {
-  return <RequestsHub />;
-}
-```
+Frontend Behavior
+- The Reservations tab continues to include renewals UI inside `BookReservations`.
+- The Requests tab renders the existing `BookRequests` table.
+- No props or data contracts changed; existing filters/search/export still work.
 
-## Behavior
-- Books tab: same features as current `BookRequests`.
-- Copies tab: same features as current `BookReservations`.
-- No backend edits; all existing APIs remain intact.
+How to access
+- Open Dashboard → Requests (Reservations & Requests)
+- Or navigate via URL params as above.
 
-## Notes
-- Tabs mirror your UI: Books | Copies.
-- Keep existing routes/permissions; this is a thin UI wrapper.
+Rollout notes
+- No DB migrations.
+- No API changes.
+- If you had bookmarks to the separate modules, they still route correctly via the hub.
+
+

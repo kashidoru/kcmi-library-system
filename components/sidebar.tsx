@@ -101,8 +101,8 @@ export function Sidebar({
       ],
     },
     {
-      id: "requests",
-      name: "Book Requests",
+      id: "requests-hub",
+      name: "Requests (Reservations & Requests)",
       icon: FileText,
       submodules: [],
     },
@@ -182,8 +182,8 @@ export function Sidebar({
                     toggleModule(module.id);
                   } else {
                     handleModuleClick(
-                      module.id === "requests"
-                        ? "book-requests"
+                      module.id === "requests-hub"
+                        ? "book-reservations"
                         : module.id === "lost-damaged"
                         ? "lost-damaged-books"
                         : module.id === "reservations"

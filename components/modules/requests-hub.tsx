@@ -1,48 +1,41 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BookRequests } from "./book-requests";
-import { BookReservations } from "./book-reservations";
+import { useState, useMemo } from "react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { BookRequests } from "@/components/modules/book-requests";
+import { BookReservations } from "@/components/modules/book-reservations";
 
-export function RequestsHub() {
-  const [activeTab, setActiveTab] = useState("requests");
+interface RequestsHubProps {
+  initialTab?: "reservations" | "requests";
+}
 
-  const pageTitle = useMemo(() => {
-    if (activeTab === "reservations") return "Reservations & Renewals";
-    return "Book Requests";
-  }, [activeTab]);
+export function RequestsHub({ initialTab = "reservations" }: RequestsHubProps) {
+  const [tab, setTab] = useState<"reservations" | "requests">(initialTab);
+
+  const title = useMemo(() => {
+    return tab === "reservations" ? "Reservations & Renewals" : "Book Requests";
+  }, [tab]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">{pageTitle}</h2>
-        <div className="hidden md:block">
-          <TabsList>
-            <TabsTrigger
-              value="requests"
-              onClick={() => setActiveTab("requests")}
-              className={activeTab === "requests" ? "" : "opacity-70"}
-            >
-              Books
-            </TabsTrigger>
-            <TabsTrigger
-              value="reservations"
-              onClick={() => setActiveTab("reservations")}
-              className={activeTab === "reservations" ? "" : "opacity-70"}
-            >
-              Copies
-            </TabsTrigger>
-          </TabsList>
-        </div>
+    <div className="p-6">
+      <div className="mb-4">
+        <h1 className="text-2xl font-bold">{title}</h1>
+        <p className="text-sm text-slate-600">
+          Unified workspace for reservations, renewals, and book requests.
+        </p>
       </div>
 
-      <Tabs value={activeTab} className="w-full">
-        <TabsContent value="requests" className="mt-0">
-          <BookRequests />
-        </TabsContent>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="reservations">Reservations</TabsTrigger>
+          <TabsTrigger value="requests">Book Requests</TabsTrigger>
+        </TabsList>
+
         <TabsContent value="reservations" className="mt-0">
           <BookReservations />
+        </TabsContent>
+        <TabsContent value="requests" className="mt-0">
+          <BookRequests />
         </TabsContent>
       </Tabs>
     </div>

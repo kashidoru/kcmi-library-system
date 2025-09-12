@@ -14,6 +14,7 @@ import { FineManagement } from "@/components/modules/fine-management";
 import { BookRequests } from "@/components/modules/book-requests";
 import { LostDamagedBooks } from "@/components/modules/lost-damaged-books";
 import { BookReservations } from "@/components/modules/book-reservations";
+import { RequestsHub } from "@/components/modules/requests-hub";
 import { ReportsAnalysis } from "@/components/modules/reports-analysis";
 import { BookInventoryEnhanced } from "@/components/modules/book-inventory-enhanced";
 import { BorrowBooksEnhanced } from "@/components/modules/borrow-books-enhanced";
@@ -89,12 +90,12 @@ function DashboardContent() {
 
       // Other modules
       case "book-requests":
-        return <BookRequests />;
+        return <RequestsHub initialTab="requests" />;
 
       case "lost-damaged-books":
         return <LostDamagedBooks />;
       case "book-reservations":
-        return <BookReservations />;
+        return <RequestsHub initialTab="reservations" />;
       case "reports-analysis":
         return <ReportsAnalysis />;
       case "total-borrowed":

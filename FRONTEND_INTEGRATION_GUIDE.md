@@ -1,4 +1,4 @@
-# Frontend Integration Guide - Profile Images, Book Recommendations & Requests Hub
+# Frontend Integration Guide - Profile Images & Book Recommendations
 
 ## Overview
 
@@ -7,7 +7,6 @@ This guide provides complete frontend integration for:
 1. **Profile Image Display & Upload** - Cloudinary integration for user 2x2 profile photos
 2. **Book Recommendations System** - Personalized book recommendations based on user history
 3. **Email Notifications** - Account verification and photo approval notifications
-4. **Requests Hub** - Unified screen for Book Requests and Reservations/Renewals tabs
 
 ---
 
@@ -1033,28 +1032,4 @@ Add these to your `package.json`:
 
 ---
 
----
-
-## 9. Requests Hub (Unified Requests + Reservations)
-
-We added a wrapper component that combines `BookRequests` and `BookReservations` into a single module with two tabs, mirroring the Books | Copies UI. No API changes.
-
-Usage:
-
-```tsx
-import RequestsHub from "@/components/modules/requests-hub";
-
-export default function Page() {
-  return <RequestsHub />;
-}
-```
-
-Notes:
-- Books tab shows `BookRequests` as-is.
-- Copies tab shows `BookReservations` (includes approvals, queuing, renewals).
-- All existing endpoints remain intact.
-
-Routing option:
-- If your dashboard uses a `module` query, render `RequestsHub` for `?module=requests-hub`.
-
-This guide provides complete frontend integration for the profile image system, book recommendations, and the unified Requests Hub. All components are ready to use and include proper error handling, loading states, and user feedback.
+This guide provides complete frontend integration for both the profile image system and book recommendations. All components are ready to use and include proper error handling, loading states, and user feedback.

@@ -40,11 +40,11 @@ export async function GET(
       })
     }
 
-    // Get user's borrowing history (last 50 transactions)
+    // Get user's borrowing history (last 20 transactions to avoid "too many" error)
     const userHistory = await prisma.borrowtransaction.findMany({
       where: {
         userId: userId,
-        status: { in: ['BORROWED', 'RETURNED'] }
+        status: { in: ['ACTIVE', 'RETURNED'] }
       },
       include: {
         book: {
@@ -54,30 +54,30 @@ export async function GET(
             author: true,
             category: true,
             publisher: true,
-            subject: true,
+            year: true, // Use 'year' instead of 'publicationYear'
+            courseProgram: true, // Add courseProgram field
             shelfLocation: true,
             ddcClassification: true,
-            publicationYear: true,
             availableCopies: true,
             totalCopies: true,
             isbn: true,
-            description: true,
-            status: true
+            availabilityStatus: true
           }
         }
       },
-      orderBy: { borrowedAt: 'desc' },
-      take: 50
+      orderBy: { borrowDate: 'desc' }, // Use 'borrowDate' instead of 'borrowedAt'
+      take: 20 // Reduced from 50 to 20 to avoid "too many" error
     })
 
     // Analyze user preferences
     const preferences = analyzeUserPreferences(userHistory)
     
-    // Get all active books
+    // Get available books (limit to 100 to avoid "too many" error)
     const allBooks = await prisma.book.findMany({
       where: {
-        status: 'ACTIVE',
-        availableCopies: { gt: 0 }
+        availabilityStatus: 'AVAILABLE', // Use 'availabilityStatus' instead of 'status'
+      availableCopies: { gt: 0 },
+        isBorrowable: true
       },
       select: {
         id: true,
@@ -85,23 +85,23 @@ export async function GET(
         author: true,
         category: true,
         publisher: true,
-        subject: true,
+        year: true, // Use 'year' instead of 'publicationYear'
+        courseProgram: true, // Add courseProgram field
         shelfLocation: true,
         ddcClassification: true,
-        publicationYear: true,
         availableCopies: true,
         totalCopies: true,
         isbn: true,
-        description: true,
-        status: true
-      }
+        availabilityStatus: true
+      },
+      take: 100 // Limit to 100 books to avoid "too many" error
     })
 
     // Get books already borrowed by user
     const borrowedBookIds = await prisma.borrowtransaction.findMany({
-      where: {
+        where: {
         userId: userId,
-        status: 'BORROWED'
+        status: 'ACTIVE' // Use 'ACTIVE' instead of 'BORROWED'
       },
       select: { bookId: true }
     })
@@ -133,7 +133,7 @@ export async function GET(
   } catch (error) {
     console.error('Mobile User Recommendations API Error:', error)
     return new Response(JSON.stringify({ 
-      success: false, 
+        success: false,
       message: 'Failed to generate recommendations',
       error: 'RECOMMENDATION_ERROR'
     }), {
@@ -174,9 +174,9 @@ function analyzeUserPreferences(userHistory: any[]) {
       publisherCount.set(book.publisher, (publisherCount.get(book.publisher) || 0) + 1)
     }
 
-    // Count subjects
-    if (book.subject) {
-      subjectCount.set(book.subject, (subjectCount.get(book.subject) || 0) + 1)
+    // Count course programs (using courseProgram instead of subject)
+    if (book.courseProgram) {
+      subjectCount.set(book.courseProgram, (subjectCount.get(book.courseProgram) || 0) + 1)
     }
 
     // Count shelf locations
@@ -191,14 +191,14 @@ function analyzeUserPreferences(userHistory: any[]) {
     }
 
     // Calculate borrow duration
-    if (transaction.returnDate && transaction.borrowedAt) {
-      const duration = Math.ceil((transaction.returnDate.getTime() - transaction.borrowedAt.getTime()) / (1000 * 60 * 60 * 24))
+    if (transaction.returnDate && transaction.borrowDate) {
+      const duration = Math.ceil((transaction.returnDate.getTime() - transaction.borrowDate.getTime()) / (1000 * 60 * 60 * 24))
       totalBorrowDuration += duration
       borrowCount++
     }
 
     // Seasonal patterns
-    const month = transaction.borrowedAt.getMonth()
+    const month = transaction.borrowDate.getMonth()
     if (month >= 2 && month <= 4) seasonalPatterns.Spring++
     else if (month >= 5 && month <= 7) seasonalPatterns.Summer++
     else if (month >= 8 && month <= 10) seasonalPatterns.Fall++
@@ -224,7 +224,7 @@ function analyzeUserPreferences(userHistory: any[]) {
   const topSubjects = Array.from(subjectCount.entries())
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
-    .map(([subject, count]) => ({ subject, count }))
+    .map(([courseProgram, count]) => ({ courseProgram, count }))
 
   const topShelfLocations = Array.from(shelfLocationCount.entries())
     .sort((a, b) => b[1] - a[1])
@@ -240,7 +240,7 @@ function analyzeUserPreferences(userHistory: any[]) {
     topCategories,
     topAuthors,
     topPublishers,
-    topSubjects,
+    topCoursePrograms: topSubjects, // Rename to match actual field
     topShelfLocations,
     topDdcPrefixes,
     readingStats: {
@@ -283,11 +283,11 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
       reasons.push(`From your preferred publisher: ${book.publisher}`)
     }
 
-    // Subject match: +6 points
-    const subjectMatch = preferences.topSubjects.find(s => s.subject === book.subject)
-    if (subjectMatch) {
+    // Course program match: +6 points
+    const courseProgramMatch = preferences.topCoursePrograms.find(s => s.courseProgram === book.courseProgram)
+    if (courseProgramMatch) {
       score += 6
-      reasons.push(`Similar subject: ${book.subject}`)
+      reasons.push(`Similar course program: ${book.courseProgram}`)
     }
 
     // Shelf location match: +3 points
@@ -315,7 +315,8 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
 
     // Recency bonus: +1 point (books ≤5 years old)
     const currentYear = new Date().getFullYear()
-    if (book.publicationYear && (currentYear - book.publicationYear) <= 5) {
+    const bookYear = parseInt(book.year)
+    if (book.year && !isNaN(bookYear) && (currentYear - bookYear) <= 5) {
       score += 1
       reasons.push('Recent publication')
     }
@@ -333,14 +334,13 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
         author: book.author,
         category: book.category,
         publisher: book.publisher,
-        subject: book.subject,
+        courseProgram: book.courseProgram, // Use courseProgram instead of subject
         shelfLocation: book.shelfLocation,
         ddcClassification: book.ddcClassification,
-        publicationYear: book.publicationYear,
+        year: book.year, // Use year instead of publicationYear
         availableCopies: book.availableCopies,
         totalCopies: book.totalCopies,
         isbn: book.isbn,
-        description: book.description,
         recommendationScore: score,
         recommendationType,
         recommendationReasons: reasons

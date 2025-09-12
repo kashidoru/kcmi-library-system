@@ -29,9 +29,9 @@ export async function POST(
       );
     }
 
-    if (report.status !== "PENDING") {
+    if (report.status !== "PENDING" && report.status !== "ON_PROCESS") {
       return NextResponse.json(
-        { error: "Report is not in PENDING status" },
+        { error: "Report is not in PENDING or ON_PROCESS status" },
         { status: 400 }
       );
     }

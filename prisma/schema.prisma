@@ -515,6 +515,7 @@ enum lost_damaged_reportedBy {
 
 enum lost_damaged_report_status {
   PENDING
+  ON_PROCESS
   RESOLVED
   CANCELLED
 }

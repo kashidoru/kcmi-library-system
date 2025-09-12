@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/auth-context";
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,7 @@ interface OverdueTransaction {
 
 export function OverdueTracking() {
   const router = useRouter();
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [overdueTransactions, setOverdueTransactions] = useState<
     OverdueTransaction[]
@@ -245,7 +247,8 @@ export function OverdueTracking() {
     try {
       // Import and use the PDF utility
       import("@/lib/pdf-utils").then(({ generateOverdueReport }) => {
-        generateOverdueReport(data);
+        const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+        generateOverdueReport(data, generatedBy);
         toast({
           title: "Report Generated",
           description: "PDF report has been generated successfully.",

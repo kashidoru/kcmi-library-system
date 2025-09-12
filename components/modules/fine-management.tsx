@@ -56,6 +56,7 @@ import {
   Printer,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { useAuth } from "@/components/auth/auth-context";
 
 interface Fine {
   id: string;
@@ -81,11 +82,11 @@ interface Fine {
 }
 
 // PDF Generation Functions
-const generatePDFStatement = (fine: any) => {
+const generatePDFStatement = (fine: any, generatedBy?: string) => {
   try {
     // Import and use the PDF utility
     import("@/lib/pdf-utils").then(({ generateFineStatement }) => {
-      generateFineStatement(fine);
+      generateFineStatement(fine, generatedBy);
     });
   } catch (error) {
     console.error("Error generating PDF statement:", error);
@@ -94,11 +95,11 @@ const generatePDFStatement = (fine: any) => {
   }
 };
 
-const generatePDFReceipt = (fine: any) => {
+const generatePDFReceipt = (fine: any, generatedBy?: string) => {
   try {
     // Import and use the PDF utility
     import("@/lib/pdf-utils").then(({ generatePaymentReceipt }) => {
-      generatePaymentReceipt(fine);
+      generatePaymentReceipt(fine, generatedBy);
     });
   } catch (error) {
     console.error("Error generating PDF receipt:", error);
@@ -107,11 +108,11 @@ const generatePDFReceipt = (fine: any) => {
   }
 };
 
-const generatePDFReport = (fine: any) => {
+const generatePDFReport = (fine: any, generatedBy?: string) => {
   try {
     // Import and use the PDF utility
     import("@/lib/pdf-utils").then(({ generateFineReport }) => {
-      generateFineReport(fine);
+      generateFineReport(fine, generatedBy);
     });
   } catch (error) {
     console.error("Error generating PDF report:", error);
@@ -275,6 +276,7 @@ Generated for administrative and record-keeping purposes.
 };
 
 export function FineManagement() {
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [fineTypeFilter, setFineTypeFilter] = useState("all");
@@ -978,7 +980,8 @@ export function FineManagement() {
   const generateTextReceipt = (fine: Fine) => {
     try {
       // Generate PDF receipt with signature field
-      generatePDFReceipt(fine);
+      const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+      generatePDFReceipt(fine, generatedBy);
 
       toast({
         title: "Receipt Generated",
@@ -1008,7 +1011,8 @@ export function FineManagement() {
   const generateTextReport = (fine: Fine) => {
     try {
       // Generate PDF report with signature field
-      generatePDFReport(fine);
+      const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+      generatePDFReport(fine, generatedBy);
 
       toast({
         title: "Report Generated",
@@ -1948,7 +1952,8 @@ export function FineManagement() {
             <Button
               onClick={() => {
                 // Generate PDF statement with signature field
-                generatePDFStatement(statementFine);
+                const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+                generatePDFStatement(statementFine, generatedBy);
                 setIsStatementDialogOpen(false);
               }}
             >

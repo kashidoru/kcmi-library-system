@@ -50,10 +50,12 @@ import {
 
 import { Chart } from "@/components/ui/chart";
 import { generateReportsAnalysisPDF } from "@/lib/pdf-utils";
+import { useAuth } from "@/components/auth/auth-context";
 
 export function ReportsAnalysis({
   initialReport,
 }: { initialReport?: string } = {}) {
+  const { user } = useAuth();
   const [selectedReport, setSelectedReport] = useState("total-borrowed");
   const [dateRange, setDateRange] = useState("current-semester");
   // New: inclusive year range filtering for all reports
@@ -565,6 +567,7 @@ export function ReportsAnalysis({
       const dataArray = Array.isArray(reportData)
         ? reportData
         : reportData?.data || [];
+      const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
       generateReportsAnalysisPDF(selectedReport, {
         data: filteredReportData,
         analytics: analyticsData,
@@ -572,6 +575,7 @@ export function ReportsAnalysis({
           fromYear || toYear
             ? `${fromYear ?? "All"} - ${toYear ?? "All"}`
             : dateRange,
+        generatedBy,
       });
     } catch (err) {
       console.error("Failed to export report:", err);

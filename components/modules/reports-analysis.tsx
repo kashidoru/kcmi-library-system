@@ -56,6 +56,10 @@ export function ReportsAnalysis({
 }: { initialReport?: string } = {}) {
   const [selectedReport, setSelectedReport] = useState("total-borrowed");
   const [dateRange, setDateRange] = useState("current-semester");
+  // New: inclusive year range filtering for all reports
+  const currentYear = new Date().getFullYear();
+  const [fromYear, setFromYear] = useState<number | undefined>(undefined);
+  const [toYear, setToYear] = useState<number | undefined>(undefined);
   const [selectedLostDamagedReport, setSelectedLostDamagedReport] =
     useState<any>(null);
   const [fineAmount, setFineAmount] = useState("");
@@ -103,6 +107,43 @@ export function ReportsAnalysis({
 
   // Ensure reportData is always an array to prevent map/filter errors
   const safeReportData = Array.isArray(reportData) ? reportData : [];
+
+  // Extract a usable Date from common record fields
+  const extractDate = (item: any): Date | null => {
+    if (!item || typeof item !== "object") return null;
+    const keys = [
+      "borrowDate",
+      "returnDate",
+      "dueDate",
+      "reservationDate",
+      "reportDate",
+      "dateIssued",
+      "changeDate",
+      "created_at",
+      "createdAt",
+      "updated_at",
+      "updatedAt",
+      "date",
+    ];
+    for (const k of keys) {
+      const v = item[k];
+      if (!v) continue;
+      const d = new Date(v);
+      if (!isNaN(d.getTime())) return d;
+    }
+    return null;
+  };
+
+  // Apply client-side year range
+  const filteredReportData = safeReportData.filter((row: any) => {
+    if (!fromYear && !toYear) return true;
+    const d = extractDate(row);
+    if (!d) return true;
+    const y = d.getFullYear();
+    if (fromYear && y < fromYear) return false;
+    if (toYear && y > toYear) return false;
+    return true;
+  });
 
   const reportTypes = [
     {
@@ -239,7 +280,6 @@ export function ReportsAnalysis({
 
         console.log(`Received data for ${selectedReport}:`, normalized);
         setReportData(normalized);
-        generateAnalytics(normalized, selectedReport);
       } else {
         const errorText = await response.text();
         console.error(
@@ -258,6 +298,13 @@ export function ReportsAnalysis({
       setLoading(false);
     }
   };
+
+  // Recompute analytics whenever data or year range changes
+  useEffect(() => {
+    if (!Array.isArray(safeReportData)) return;
+    generateAnalytics(filteredReportData, selectedReport);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedReport, fromYear, toYear, reportData]);
 
   // Generate analytics from the data
   const generateAnalytics = (data: any, reportType: string) => {
@@ -519,9 +566,12 @@ export function ReportsAnalysis({
         ? reportData
         : reportData?.data || [];
       generateReportsAnalysisPDF(selectedReport, {
-        data: dataArray,
+        data: filteredReportData,
         analytics: analyticsData,
-        dateRange,
+        dateRange:
+          fromYear || toYear
+            ? `${fromYear ?? "All"} - ${toYear ?? "All"}`
+            : dateRange,
       });
     } catch (err) {
       console.error("Failed to export report:", err);
@@ -1770,6 +1820,54 @@ export function ReportsAnalysis({
                 ))}
               </SelectContent>
             </Select>
+
+            {/* Year range: optional from/to selection */}
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">
+                  From Year
+                </label>
+                <Input
+                  type="number"
+                  placeholder={`${currentYear - 3}`}
+                  value={fromYear ?? ""}
+                  onChange={(e) =>
+                    setFromYear(
+                      e.target.value ? Number(e.target.value) : undefined
+                    )
+                  }
+                  className="w-40 border-gray-300"
+                />
+              </div>
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">
+                  To Year
+                </label>
+                <Input
+                  type="number"
+                  placeholder={`${currentYear}`}
+                  value={toYear ?? ""}
+                  onChange={(e) =>
+                    setToYear(
+                      e.target.value ? Number(e.target.value) : undefined
+                    )
+                  }
+                  className="w-40 border-gray-300"
+                />
+              </div>
+              <div className="flex items-end gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setFromYear(undefined);
+                    setToYear(undefined);
+                  }}
+                  className="border-gray-300 text-gray-700 hover:bg-gray-50"
+                >
+                  Clear Years
+                </Button>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
@@ -1785,7 +1883,11 @@ export function ReportsAnalysis({
         {renderStatusDistributionChart()}
 
         {/* Data Tables */}
-        {renderDataTable()}
+        {(() => {
+          // Temporarily override safeReportData usage by shadowing variable
+          const safeReportData = filteredReportData;
+          return renderDataTable();
+        })()}
 
         {/* Payment Dialog */}
         <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>

@@ -48,19 +48,19 @@ export async function GET(
       },
       include: {
         book: {
-          select: {
-            id: true,
-            title: true,
-            author: true,
-            category: true,
+      select: {
+        id: true,
+        title: true,
+        author: true,
+        category: true,
             publisher: true,
             year: true, // Use 'year' instead of 'publicationYear'
             courseProgram: true, // Add courseProgram field
             shelfLocation: true,
-            ddcClassification: true,
-            availableCopies: true,
-            totalCopies: true,
-            isbn: true,
+        ddcClassification: true,
+        availableCopies: true,
+        totalCopies: true,
+        isbn: true,
             availabilityStatus: true
           }
         }
@@ -74,24 +74,24 @@ export async function GET(
     
     // Get available books (limit to 100 to avoid "too many" error)
     const allBooks = await prisma.book.findMany({
-      where: {
+        where: {
         availabilityStatus: 'AVAILABLE', // Use 'availabilityStatus' instead of 'status'
-      availableCopies: { gt: 0 },
+          availableCopies: { gt: 0 },
         isBorrowable: true
-      },
-      select: {
-        id: true,
-        title: true,
-        author: true,
-        category: true,
+        },
+        select: {
+          id: true,
+          title: true,
+          author: true,
+          category: true,
         publisher: true,
         year: true, // Use 'year' instead of 'publicationYear'
         courseProgram: true, // Add courseProgram field
         shelfLocation: true,
-        ddcClassification: true,
-        availableCopies: true,
-        totalCopies: true,
-        isbn: true,
+          ddcClassification: true,
+          availableCopies: true,
+          totalCopies: true,
+          isbn: true,
         availabilityStatus: true
       },
       take: 100 // Limit to 100 books to avoid "too many" error

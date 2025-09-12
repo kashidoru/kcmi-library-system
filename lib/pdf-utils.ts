@@ -37,7 +37,7 @@ export const generateOverdueReport = (data: any) => {
   doc.text(`Borrow Date: ${data.borrowDate}`, 20, 185);
   doc.text(`Due Date: ${data.dueDate}`, 20, 195);
   doc.text(`Days Late: ${data.daysLate}`, 20, 205);
-  doc.text(`Fine Amount: ₱${data.fineAmount.toFixed(2)}`, 20, 215);
+  doc.text(`Fine Amount: P${data.fineAmount.toFixed(2)}`, 20, 215);
   doc.text(`Initial Condition: ${data.initialCondition}`, 20, 225);
   doc.text(`Notes: ${data.notes || 'None'}`, 20, 235);
   
@@ -91,14 +91,14 @@ export const generatePaymentReceipt = (data: any) => {
   doc.setFontSize(14);
   doc.text('Payment Details', 20, 165);
   doc.setFontSize(10);
-  doc.text(`Fine Amount: ₱${data.fineAmount.toFixed(2)}`, 20, 175);
-  doc.text(`Amount Paid: ₱${data.amountPaid.toFixed(2)}`, 20, 185);
+  doc.text(`Fine Amount: P${data.fineAmount.toFixed(2)}`, 20, 175);
+  doc.text(`Amount Paid: P${data.amountPaid.toFixed(2)}`, 20, 185);
   doc.text(`Payment Method: ${data.paymentMethod || 'CASH'}`, 20, 195);
   doc.text(`Date Paid: ${data.datePaid || new Date().toLocaleDateString()}`, 20, 205);
   
   // Add total and change
   const change = (data.amountPaid || 0) - data.fineAmount;
-  doc.text(`Change: ₱${change.toFixed(2)}`, 20, 215);
+  doc.text(`Change: P${change.toFixed(2)}`, 20, 215);
   
   // Add notes
   if (data.notes) {
@@ -166,9 +166,9 @@ export const generateFineReport = (data: any) => {
   doc.setFontSize(14);
   doc.text('Financial Details', 20, 195);
   doc.setFontSize(10);
-  doc.text(`Fine Amount: ₱${data.fineAmount.toFixed(2)}`, 20, 205);
-  doc.text(`Amount Paid: ₱${data.amountPaid.toFixed(2)}`, 20, 215);
-  doc.text(`Amount Due: ₱${data.amountDue.toFixed(2)}`, 20, 225);
+  doc.text(`Fine Amount: P${data.fineAmount.toFixed(2)}`, 20, 205);
+  doc.text(`Amount Paid: P${data.amountPaid.toFixed(2)}`, 20, 215);
+  doc.text(`Amount Due: P${data.amountDue.toFixed(2)}`, 20, 225);
   doc.text(`Date Issued: ${data.dateIssued}`, 20, 235);
   if (data.datePaid) {
     doc.text(`Date Paid: ${data.datePaid}`, 20, 245);
@@ -234,7 +234,7 @@ export const generateFineStatement = (data: any) => {
   doc.setFontSize(16);
   doc.text('AMOUNT TO PAY:', 20, 165);
   doc.setFontSize(20);
-  doc.text(`₱${data.amountDue.toFixed(2)}`, 20, 180);
+  doc.text(`P${data.amountDue.toFixed(2)}`, 20, 180);
   
   // Add payment instructions
   doc.setFontSize(12);
@@ -338,7 +338,7 @@ export const generateReportsAnalysisPDF = (
         lines.push(
           `Total Unreturned: ${params.analytics.totalUnreturned || 0}`,
           `Overdue Books: ${params.analytics.overdueBooks || 0}`,
-          `Total Fine Amount: ₱${Number(params.analytics.totalFineAmount || 0).toFixed(2)}`,
+          `Total Fine Amount: P${Number(params.analytics.totalFineAmount || 0).toFixed(2)}`,
         );
         break;
       case 'lost-damaged':

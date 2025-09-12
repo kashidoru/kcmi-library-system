@@ -28,6 +28,7 @@ CANCELLED  EXPIRED  CANCELLED
 ```
 
 **Status Meanings:**
+
 - **PENDING**: Waiting for librarian approval
 - **ACTIVE**: Approved but queued (book not available)
 - **READY**: Approved and ready for pickup
@@ -144,12 +145,17 @@ Response:
 ### A. Reservation Review Dialog
 
 ```tsx
-import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { AlertCircle, Clock, CheckCircle, Users } from 'lucide-react';
+import React, { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { AlertCircle, Clock, CheckCircle, Users } from "lucide-react";
 
 interface ReservationReviewDialogProps {
   reservation: {
@@ -175,14 +181,10 @@ interface ReservationReviewDialogProps {
   onReject: (notes: string) => Promise<void>;
 }
 
-export const ReservationReviewDialog: React.FC<ReservationReviewDialogProps> = ({
-  reservation,
-  isOpen,
-  onClose,
-  onApprove,
-  onReject
-}) => {
-  const [reviewNotes, setReviewNotes] = useState('');
+export const ReservationReviewDialog: React.FC<
+  ReservationReviewDialogProps
+> = ({ reservation, isOpen, onClose, onApprove, onReject }) => {
+  const [reviewNotes, setReviewNotes] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
   if (!reservation) return null;
@@ -192,14 +194,14 @@ export const ReservationReviewDialog: React.FC<ReservationReviewDialogProps> = (
 
   const handleApprove = async () => {
     if (!reviewNotes.trim()) {
-      alert('Please add review notes before approving.');
+      alert("Please add review notes before approving.");
       return;
     }
 
     setIsProcessing(true);
     try {
       await onApprove(reviewNotes);
-      setReviewNotes('');
+      setReviewNotes("");
     } finally {
       setIsProcessing(false);
     }
@@ -207,14 +209,14 @@ export const ReservationReviewDialog: React.FC<ReservationReviewDialogProps> = (
 
   const handleReject = async () => {
     if (!reviewNotes.trim()) {
-      alert('Please add review notes before rejecting.');
+      alert("Please add review notes before rejecting.");
       return;
     }
 
     setIsProcessing(true);
     try {
       await onReject(reviewNotes);
-      setReviewNotes('');
+      setReviewNotes("");
     } finally {
       setIsProcessing(false);
     }
@@ -267,11 +269,13 @@ export const ReservationReviewDialog: React.FC<ReservationReviewDialogProps> = (
           </div>
 
           {/* Book Availability Status */}
-          <div className={`p-4 rounded-lg border ${
-            isBookAvailable 
-              ? 'bg-green-50 border-green-200' 
-              : 'bg-yellow-50 border-yellow-200'
-          }`}>
+          <div
+            className={`p-4 rounded-lg border ${
+              isBookAvailable
+                ? "bg-green-50 border-green-200"
+                : "bg-yellow-50 border-yellow-200"
+            }`}
+          >
             <div className="flex items-center space-x-2 mb-2">
               {isBookAvailable ? (
                 <CheckCircle className="h-5 w-5 text-green-600" />
@@ -279,26 +283,31 @@ export const ReservationReviewDialog: React.FC<ReservationReviewDialogProps> = (
                 <Clock className="h-5 w-5 text-yellow-600" />
               )}
               <h3 className="font-semibold">
-                {isBookAvailable ? 'Book Available' : 'Book Currently Borrowed'}
+                {isBookAvailable ? "Book Available" : "Book Currently Borrowed"}
               </h3>
             </div>
-            
+
             <div className="text-sm space-y-1">
               <p>
-                <span className="font-medium">Available Copies:</span> {reservation.book.availableCopies}
+                <span className="font-medium">Available Copies:</span>{" "}
+                {reservation.book.availableCopies}
               </p>
               <p>
-                <span className="font-medium">Total Copies:</span> {reservation.book.totalCopies}
+                <span className="font-medium">Total Copies:</span>{" "}
+                {reservation.book.totalCopies}
               </p>
-              
+
               {!isBookAvailable && (
                 <div className="mt-2 p-2 bg-yellow-100 rounded text-yellow-800">
                   <div className="flex items-center space-x-1">
                     <Users className="h-4 w-4" />
-                    <span className="font-medium">Queue Position: {queuePosition}</span>
+                    <span className="font-medium">
+                      Queue Position: {queuePosition}
+                    </span>
                   </div>
                   <p className="text-xs mt-1">
-                    This reservation will be queued and the user will be notified when the book becomes available.
+                    This reservation will be queued and the user will be
+                    notified when the book becomes available.
                   </p>
                 </div>
               )}
@@ -321,28 +330,24 @@ export const ReservationReviewDialog: React.FC<ReservationReviewDialogProps> = (
 
           {/* Action Buttons */}
           <div className="flex justify-end space-x-3">
-            <Button
-              variant="outline"
-              onClick={onClose}
-              disabled={isProcessing}
-            >
+            <Button variant="outline" onClick={onClose} disabled={isProcessing}>
               Cancel
             </Button>
-            
+
             <Button
               variant="destructive"
               onClick={handleReject}
               disabled={isProcessing}
             >
-              {isProcessing ? 'Processing...' : 'Reject'}
+              {isProcessing ? "Processing..." : "Reject"}
             </Button>
-            
+
             <Button
               onClick={handleApprove}
               disabled={isProcessing}
               className="bg-black hover:bg-gray-800"
             >
-              {isProcessing ? 'Processing...' : 'Approve'}
+              {isProcessing ? "Processing..." : "Approve"}
             </Button>
           </div>
         </div>
@@ -355,11 +360,11 @@ export const ReservationReviewDialog: React.FC<ReservationReviewDialogProps> = (
 ### B. Reservation List Component
 
 ```tsx
-import React, { useState, useEffect } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Clock, CheckCircle, AlertCircle, Users } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Clock, CheckCircle, AlertCircle, Users } from "lucide-react";
 
 interface Reservation {
   id: string;
@@ -388,18 +393,18 @@ interface ReservationListProps {
 export const ReservationList: React.FC<ReservationListProps> = ({
   reservations,
   onReview,
-  onRefresh
+  onRefresh,
 }) => {
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'PENDING':
+      case "PENDING":
         return <Clock className="h-4 w-4 text-yellow-500" />;
-      case 'ACTIVE':
+      case "ACTIVE":
         return <Users className="h-4 w-4 text-blue-500" />;
-      case 'READY':
+      case "READY":
         return <CheckCircle className="h-4 w-4 text-green-500" />;
-      case 'CANCELLED':
-      case 'EXPIRED':
+      case "CANCELLED":
+      case "EXPIRED":
         return <AlertCircle className="h-4 w-4 text-red-500" />;
       default:
         return <Clock className="h-4 w-4 text-gray-500" />;
@@ -408,32 +413,32 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'PENDING':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'ACTIVE':
-        return 'bg-blue-100 text-blue-800';
-      case 'READY':
-        return 'bg-green-100 text-green-800';
-      case 'CANCELLED':
-      case 'EXPIRED':
-        return 'bg-red-100 text-red-800';
+      case "PENDING":
+        return "bg-yellow-100 text-yellow-800";
+      case "ACTIVE":
+        return "bg-blue-100 text-blue-800";
+      case "READY":
+        return "bg-green-100 text-green-800";
+      case "CANCELLED":
+      case "EXPIRED":
+        return "bg-red-100 text-red-800";
       default:
-        return 'bg-gray-100 text-gray-800';
+        return "bg-gray-100 text-gray-800";
     }
   };
 
   const getStatusText = (status: string) => {
     switch (status) {
-      case 'PENDING':
-        return 'Pending Review';
-      case 'ACTIVE':
-        return 'Queued';
-      case 'READY':
-        return 'Ready for Pickup';
-      case 'CANCELLED':
-        return 'Cancelled';
-      case 'EXPIRED':
-        return 'Expired';
+      case "PENDING":
+        return "Pending Review";
+      case "ACTIVE":
+        return "Queued";
+      case "READY":
+        return "Ready for Pickup";
+      case "CANCELLED":
+        return "Cancelled";
+      case "EXPIRED":
+        return "Expired";
       default:
         return status;
     }
@@ -444,15 +449,24 @@ export const ReservationList: React.FC<ReservationListProps> = ({
       {reservations.length === 0 ? (
         <div className="text-center py-8">
           <Clock className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No Reservations</h3>
-          <p className="text-gray-500">No reservations found matching your criteria.</p>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">
+            No Reservations
+          </h3>
+          <p className="text-gray-500">
+            No reservations found matching your criteria.
+          </p>
         </div>
       ) : (
         reservations.map((reservation) => (
-          <Card key={reservation.id} className="hover:shadow-md transition-shadow">
+          <Card
+            key={reservation.id}
+            className="hover:shadow-md transition-shadow"
+          >
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-lg">{reservation.bookTitle}</CardTitle>
+                <CardTitle className="text-lg">
+                  {reservation.bookTitle}
+                </CardTitle>
                 <div className="flex items-center space-x-2">
                   {getStatusIcon(reservation.status)}
                   <Badge className={getStatusColor(reservation.status)}>
@@ -461,7 +475,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 </div>
               </div>
             </CardHeader>
-            
+
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div>
@@ -469,16 +483,20 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                   <p className="text-sm">
                     {reservation.user.firstName} {reservation.user.lastName}
                   </p>
-                  <p className="text-xs text-gray-400">{reservation.user.email}</p>
+                  <p className="text-xs text-gray-400">
+                    {reservation.user.email}
+                  </p>
                 </div>
-                
+
                 <div>
                   <p className="text-sm font-medium text-gray-500">Author</p>
                   <p className="text-sm">{reservation.author}</p>
                 </div>
-                
+
                 <div>
-                  <p className="text-sm font-medium text-gray-500">Reservation Date</p>
+                  <p className="text-sm font-medium text-gray-500">
+                    Reservation Date
+                  </p>
                   <p className="text-sm">
                     {new Date(reservation.reservationDate).toLocaleDateString()}
                   </p>
@@ -489,16 +507,24 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               <div className="bg-gray-50 p-3 rounded-lg mb-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-gray-700">Book Availability</p>
+                    <p className="text-sm font-medium text-gray-700">
+                      Book Availability
+                    </p>
                     <p className="text-sm text-gray-600">
-                      {reservation.book.availableCopies} of {reservation.book.totalCopies} copies available
+                      {reservation.book.availableCopies} of{" "}
+                      {reservation.book.totalCopies} copies available
                     </p>
                   </div>
-                  
-                  {reservation.status === 'ACTIVE' && (
+
+                  {reservation.status === "ACTIVE" && (
                     <div className="text-right">
-                      <p className="text-sm font-medium text-blue-700">Queue Position</p>
-                      <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                      <p className="text-sm font-medium text-blue-700">
+                        Queue Position
+                      </p>
+                      <Badge
+                        variant="outline"
+                        className="bg-blue-50 text-blue-700"
+                      >
                         #{reservation.priority}
                       </Badge>
                     </div>
@@ -508,7 +534,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
               {/* Action Buttons */}
               <div className="flex justify-end space-x-2">
-                {reservation.status === 'PENDING' && (
+                {reservation.status === "PENDING" && (
                   <Button
                     onClick={() => onReview(reservation)}
                     className="bg-blue-600 hover:bg-blue-700"
@@ -516,8 +542,8 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                     Review
                   </Button>
                 )}
-                
-                {reservation.status === 'READY' && (
+
+                {reservation.status === "READY" && (
                   <Button
                     onClick={() => onReview(reservation)}
                     variant="outline"
@@ -525,8 +551,8 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                     View Details
                   </Button>
                 )}
-                
-                {reservation.status === 'ACTIVE' && (
+
+                {reservation.status === "ACTIVE" && (
                   <Button
                     onClick={() => onReview(reservation)}
                     variant="outline"
@@ -547,10 +573,10 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 ### C. Queue Status Component
 
 ```tsx
-import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Clock, Users, CheckCircle } from 'lucide-react';
+import React from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Clock, Users, CheckCircle } from "lucide-react";
 
 interface QueueStatusProps {
   reservations: Array<{
@@ -568,10 +594,10 @@ interface QueueStatusProps {
 
 export const QueueStatus: React.FC<QueueStatusProps> = ({
   reservations,
-  bookTitle
+  bookTitle,
 }) => {
-  const activeReservations = reservations.filter(r => r.status === 'ACTIVE');
-  const readyReservations = reservations.filter(r => r.status === 'READY');
+  const activeReservations = reservations.filter((r) => r.status === "ACTIVE");
+  const readyReservations = reservations.filter((r) => r.status === "READY");
 
   return (
     <Card>
@@ -581,7 +607,7 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({
           <span>Queue Status for "{bookTitle}"</span>
         </CardTitle>
       </CardHeader>
-      
+
       <CardContent>
         <div className="space-y-4">
           {/* Ready for Pickup */}
@@ -593,7 +619,10 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({
               </h4>
               <div className="space-y-2">
                 {readyReservations.map((reservation) => (
-                  <div key={reservation.id} className="bg-green-50 p-3 rounded-lg">
+                  <div
+                    key={reservation.id}
+                    className="bg-green-50 p-3 rounded-lg"
+                  >
                     <div className="flex items-center justify-between">
                       <span className="font-medium">
                         {reservation.user.firstName} {reservation.user.lastName}
@@ -619,18 +648,27 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({
                 {activeReservations
                   .sort((a, b) => a.priority - b.priority)
                   .map((reservation, index) => (
-                    <div key={reservation.id} className="bg-blue-50 p-3 rounded-lg">
+                    <div
+                      key={reservation.id}
+                      className="bg-blue-50 p-3 rounded-lg"
+                    >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-3">
-                          <Badge variant="outline" className="bg-blue-100 text-blue-700">
+                          <Badge
+                            variant="outline"
+                            className="bg-blue-100 text-blue-700"
+                          >
                             #{reservation.priority}
                           </Badge>
                           <span className="font-medium">
-                            {reservation.user.firstName} {reservation.user.lastName}
+                            {reservation.user.firstName}{" "}
+                            {reservation.user.lastName}
                           </span>
                         </div>
                         <span className="text-sm text-gray-500">
-                          {index === 0 ? 'Next in line' : `Position ${index + 1}`}
+                          {index === 0
+                            ? "Next in line"
+                            : `Position ${index + 1}`}
                         </span>
                       </div>
                     </div>
@@ -639,12 +677,13 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({
             </div>
           )}
 
-          {activeReservations.length === 0 && readyReservations.length === 0 && (
-            <div className="text-center py-4 text-gray-500">
-              <Users className="mx-auto h-8 w-8 mb-2" />
-              <p>No active reservations for this book</p>
-            </div>
-          )}
+          {activeReservations.length === 0 &&
+            readyReservations.length === 0 && (
+              <div className="text-center py-4 text-gray-500">
+                <Users className="mx-auto h-8 w-8 mb-2" />
+                <p>No active reservations for this book</p>
+              </div>
+            )}
         </div>
       </CardContent>
     </Card>
@@ -660,14 +699,14 @@ export const QueueStatus: React.FC<QueueStatusProps> = ({
 
 ```typescript
 // lib/email-service.ts
-import nodemailer from 'nodemailer';
+import nodemailer from "nodemailer";
 
 const transporter = nodemailer.createTransporter({
-  service: 'gmail',
+  service: "gmail",
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
+    pass: process.env.EMAIL_PASS,
+  },
 });
 
 export const sendReservationReadyEmail = async (
@@ -683,7 +722,7 @@ export const sendReservationReadyEmail = async (
   const mailOptions = {
     from: process.env.EMAIL_USER,
     to: email,
-    subject: 'Your Reserved Book is Ready for Pickup',
+    subject: "Your Reserved Book is Ready for Pickup",
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #059669;">Book Ready for Pickup</h2>
@@ -695,14 +734,18 @@ export const sendReservationReadyEmail = async (
           <p><strong>Title:</strong> ${data.bookTitle}</p>
           <p><strong>Author:</strong> ${data.bookAuthor}</p>
           <p><strong>Reservation ID:</strong> ${data.reservationId}</p>
-          ${data.pickupLocation ? `<p><strong>Pickup Location:</strong> ${data.pickupLocation}</p>` : ''}
+          ${
+            data.pickupLocation
+              ? `<p><strong>Pickup Location:</strong> ${data.pickupLocation}</p>`
+              : ""
+          }
         </div>
         
         <p>Please visit the library to pick up your book within the next 7 days. If you don't pick it up by then, the reservation will be cancelled and the book will be available for the next person in line.</p>
         
         <p>Thank you for using our library system!</p>
       </div>
-    `
+    `,
   };
 
   return await transporter.sendMail(mailOptions);
@@ -721,7 +764,7 @@ export const sendReservationQueuedEmail = async (
   const mailOptions = {
     from: process.env.EMAIL_USER,
     to: email,
-    subject: 'Your Book Reservation is Approved and Queued',
+    subject: "Your Book Reservation is Approved and Queued",
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #2563eb;">Reservation Approved</h2>
@@ -740,7 +783,7 @@ export const sendReservationQueuedEmail = async (
         
         <p>Thank you for your patience!</p>
       </div>
-    `
+    `,
   };
 
   return await transporter.sendMail(mailOptions);
@@ -750,12 +793,12 @@ export const sendReservationQueuedEmail = async (
 ### B. Frontend Notification Component
 
 ```tsx
-import React, { useState, useEffect } from 'react';
-import { Bell, X, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { Bell, X, CheckCircle, Clock, AlertCircle } from "lucide-react";
 
 interface Notification {
   id: string;
-  type: 'reservation_ready' | 'reservation_queued' | 'reservation_cancelled';
+  type: "reservation_ready" | "reservation_queued" | "reservation_cancelled";
   title: string;
   message: string;
   timestamp: string;
@@ -774,52 +817,52 @@ export const NotificationCenter: React.FC = () => {
 
   const fetchNotifications = async () => {
     try {
-      const response = await fetch('/api/notifications', {
+      const response = await fetch("/api/notifications", {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         setNotifications(data.notifications || []);
       }
     } catch (error) {
-      console.error('Error fetching notifications:', error);
+      console.error("Error fetching notifications:", error);
     }
   };
 
   const markAsRead = async (notificationId: string) => {
     try {
       await fetch(`/api/notifications/${notificationId}/read`, {
-        method: 'PATCH',
+        method: "PATCH",
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
       });
-      
-      setNotifications(prev => 
-        prev.map(n => n.id === notificationId ? { ...n, read: true } : n)
+
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
       );
     } catch (error) {
-      console.error('Error marking notification as read:', error);
+      console.error("Error marking notification as read:", error);
     }
   };
 
   const getNotificationIcon = (type: string) => {
     switch (type) {
-      case 'reservation_ready':
+      case "reservation_ready":
         return <CheckCircle className="h-5 w-5 text-green-500" />;
-      case 'reservation_queued':
+      case "reservation_queued":
         return <Clock className="h-5 w-5 text-blue-500" />;
-      case 'reservation_cancelled':
+      case "reservation_cancelled":
         return <AlertCircle className="h-5 w-5 text-red-500" />;
       default:
         return <Bell className="h-5 w-5 text-gray-500" />;
     }
   };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
     <div className="relative">
@@ -840,7 +883,7 @@ export const NotificationCenter: React.FC = () => {
           <div className="p-4 border-b">
             <h3 className="font-semibold">Notifications</h3>
           </div>
-          
+
           <div className="max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
               <div className="p-4 text-center text-gray-500">
@@ -852,15 +895,19 @@ export const NotificationCenter: React.FC = () => {
                 <div
                   key={notification.id}
                   className={`p-4 border-b hover:bg-gray-50 cursor-pointer ${
-                    !notification.read ? 'bg-blue-50' : ''
+                    !notification.read ? "bg-blue-50" : ""
                   }`}
                   onClick={() => markAsRead(notification.id)}
                 >
                   <div className="flex items-start space-x-3">
                     {getNotificationIcon(notification.type)}
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm">{notification.title}</p>
-                      <p className="text-sm text-gray-600">{notification.message}</p>
+                      <p className="font-medium text-sm">
+                        {notification.title}
+                      </p>
+                      <p className="text-sm text-gray-600">
+                        {notification.message}
+                      </p>
                       <p className="text-xs text-gray-400 mt-1">
                         {new Date(notification.timestamp).toLocaleString()}
                       </p>
@@ -887,21 +934,27 @@ export const NotificationCenter: React.FC = () => {
 ### A. Main Reservations Page
 
 ```tsx
-import React, { useState, useEffect } from 'react';
-import { ReservationReviewDialog } from './components/ReservationReviewDialog';
-import { ReservationList } from './components/ReservationList';
-import { QueueStatus } from './components/QueueStatus';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
-import { Search, Filter } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { ReservationReviewDialog } from "./components/ReservationReviewDialog";
+import { ReservationList } from "./components/ReservationList";
+import { QueueStatus } from "./components/QueueStatus";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Search, Filter } from "lucide-react";
 
 export const ReservationsPage: React.FC = () => {
   const [reservations, setReservations] = useState([]);
   const [selectedReservation, setSelectedReservation] = useState(null);
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -912,13 +965,13 @@ export const ReservationsPage: React.FC = () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (statusFilter !== 'all') params.append('status', statusFilter);
-      if (searchTerm) params.append('search', searchTerm);
+      if (statusFilter !== "all") params.append("status", statusFilter);
+      if (searchTerm) params.append("search", searchTerm);
 
       const response = await fetch(`/api/book-reservations?${params}`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
       });
 
       if (response.ok) {
@@ -926,7 +979,7 @@ export const ReservationsPage: React.FC = () => {
         setReservations(data.data || []);
       }
     } catch (error) {
-      console.error('Error fetching reservations:', error);
+      console.error("Error fetching reservations:", error);
     } finally {
       setLoading(false);
     }
@@ -939,26 +992,31 @@ export const ReservationsPage: React.FC = () => {
 
   const handleApprove = async (notes: string) => {
     try {
-      const response = await fetch(`/api/book-reservations/${selectedReservation.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          status: 'READY',
-          notes,
-          librarianId: 'current_librarian' // Get from auth context
-        })
-      });
+      const response = await fetch(
+        `/api/book-reservations/${selectedReservation.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+          body: JSON.stringify({
+            status: "READY",
+            notes,
+            librarianId: "current_librarian", // Get from auth context
+          }),
+        }
+      );
 
       const data = await response.json();
 
       if (response.ok) {
         if (data.data?.queued) {
-          alert(`Reservation approved and queued. ${data.data.user.firstName} ${data.data.user.lastName} will be notified when the book becomes available.`);
+          alert(
+            `Reservation approved and queued. ${data.data.user.firstName} ${data.data.user.lastName} will be notified when the book becomes available.`
+          );
         } else {
-          alert('Reservation approved and ready for pickup.');
+          alert("Reservation approved and ready for pickup.");
         }
         setIsReviewDialogOpen(false);
         fetchReservations();
@@ -966,28 +1024,31 @@ export const ReservationsPage: React.FC = () => {
         alert(`Error: ${data.error}`);
       }
     } catch (error) {
-      console.error('Error approving reservation:', error);
-      alert('Failed to approve reservation. Please try again.');
+      console.error("Error approving reservation:", error);
+      alert("Failed to approve reservation. Please try again.");
     }
   };
 
   const handleReject = async (notes: string) => {
     try {
-      const response = await fetch(`/api/book-reservations/${selectedReservation.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          status: 'CANCELLED',
-          notes,
-          librarianId: 'current_librarian' // Get from auth context
-        })
-      });
+      const response = await fetch(
+        `/api/book-reservations/${selectedReservation.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+          body: JSON.stringify({
+            status: "CANCELLED",
+            notes,
+            librarianId: "current_librarian", // Get from auth context
+          }),
+        }
+      );
 
       if (response.ok) {
-        alert('Reservation rejected.');
+        alert("Reservation rejected.");
         setIsReviewDialogOpen(false);
         fetchReservations();
       } else {
@@ -995,13 +1056,15 @@ export const ReservationsPage: React.FC = () => {
         alert(`Error: ${data.error}`);
       }
     } catch (error) {
-      console.error('Error rejecting reservation:', error);
-      alert('Failed to reject reservation. Please try again.');
+      console.error("Error rejecting reservation:", error);
+      alert("Failed to reject reservation. Please try again.");
     }
   };
 
   if (loading) {
-    return <div className="flex justify-center items-center h-64">Loading...</div>;
+    return (
+      <div className="flex justify-center items-center h-64">Loading...</div>
+    );
   }
 
   return (
@@ -1009,9 +1072,7 @@ export const ReservationsPage: React.FC = () => {
       {/* Header */}
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Book Reservations</h1>
-        <Button onClick={fetchReservations}>
-          Refresh
-        </Button>
+        <Button onClick={fetchReservations}>Refresh</Button>
       </div>
 
       {/* Filters */}
@@ -1027,7 +1088,7 @@ export const ReservationsPage: React.FC = () => {
             />
           </div>
         </div>
-        
+
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-48">
             <Filter className="h-4 w-4 mr-2" />
@@ -1071,14 +1132,17 @@ export const ReservationsPage: React.FC = () => {
 ### A. Common Error Scenarios
 
 1. **Reservation Not Found (404)**
+
    - User tries to approve a reservation that doesn't exist
    - Handle with user-friendly message
 
 2. **Book Not Available (400)**
+
    - All copies are currently borrowed
    - Show queue information and estimated wait time
 
 3. **Permission Denied (403)**
+
    - User doesn't have permission to approve reservations
    - Redirect to appropriate page
 
@@ -1104,6 +1168,7 @@ export const ReservationsPage: React.FC = () => {
 ## 7. Testing Checklist
 
 ### A. Reservation Approval Flow
+
 - [ ] Approve reservation when book is available
 - [ ] Approve reservation when book is borrowed (queued)
 - [ ] Reject reservation with notes
@@ -1111,18 +1176,21 @@ export const ReservationsPage: React.FC = () => {
 - [ ] Show proper success/error messages
 
 ### B. Queue System
+
 - [ ] Display queue position correctly
 - [ ] Show book availability status
 - [ ] Update queue when reservations are processed
 - [ ] Handle priority ordering
 
 ### C. Notifications
+
 - [ ] Send email when reservation is ready
 - [ ] Send email when reservation is queued
 - [ ] Display notifications in UI
 - [ ] Mark notifications as read
 
 ### D. Error Handling
+
 - [ ] Handle API errors gracefully
 - [ ] Show appropriate error messages
 - [ ] Retry failed requests

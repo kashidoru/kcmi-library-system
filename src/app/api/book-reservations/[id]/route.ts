@@ -17,59 +17,107 @@ export async function PATCH(
       );
     }
 
-    // If approving reservation, check if book is returned first
-    if (status.toUpperCase() === "READY") {
-      // Get the reservation with book details
-      const reservation = await prisma.bookreservation.findUnique({
-        where: { id },
-        include: {
-          book: {
-            include: {
-              // Include all copies to accurately assess availability/borrowed state
-              bookcopy: {
-                include: {
-                  borrowtransaction: {
-                    where: { status: "ACTIVE" },
-                    orderBy: { borrowDate: "desc" },
-                    take: 1,
-                  },
+    // Get the reservation with book details for any status update
+    const reservation = await prisma.bookreservation.findUnique({
+      where: { id },
+      include: {
+        book: {
+          include: {
+            bookcopy: {
+              include: {
+                borrowtransaction: {
+                  where: { status: "ACTIVE" },
+                  orderBy: { borrowDate: "desc" },
+                  take: 1,
                 },
               },
             },
           },
         },
-      });
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      },
+    });
 
-      if (!reservation) {
-        return NextResponse.json(
-          { error: "Reservation not found" },
-          { status: 404 }
-        );
-      }
+    if (!reservation) {
+      return NextResponse.json(
+        { error: "Reservation not found" },
+        { status: 404 }
+      );
+    }
 
+    // Handle different status updates
+    if (status.toUpperCase() === "READY") {
       // Check if book has available copies
       const availableCopies = reservation.book.bookcopy.filter(copy => copy.status === "AVAILABLE");
+      
       if (availableCopies.length === 0) {
-        return NextResponse.json(
-          { 
-            error: "Cannot approve reservation. No available copies of the book.",
-            details: {
-              bookTitle: reservation.book.title,
-              availableCopies: 0,
-              totalCopies: reservation.book.bookcopy.length
-            }
+        // Book is not available, but we can still approve the reservation
+        // It will be queued and notified when available
+        const updatedReservation = await prisma.bookreservation.update({
+          where: { id },
+          data: {
+            status: "ACTIVE", // Changed from READY to ACTIVE for queued reservations
+            librarianId,
+            librarianNotes: notes,
+            updated_at: new Date(),
           },
-          { status: 400 }
-        );
+        });
+
+        return NextResponse.json({
+          success: true,
+          message: "Reservation approved and queued. User will be notified when book becomes available.",
+          data: {
+            reservation: updatedReservation,
+            bookTitle: reservation.book.title,
+            availableCopies: 0,
+            totalCopies: reservation.book.bookcopy.length,
+            queued: true,
+            user: reservation.user
+          }
+        });
+      } else {
+        // Book is available, can be marked as READY for immediate pickup
+        const updatedReservation = await prisma.bookreservation.update({
+          where: { id },
+          data: {
+            status: "READY",
+            librarianId,
+            librarianNotes: notes,
+            fulfilledDate: new Date(),
+            updated_at: new Date(),
+          },
+        });
+
+        return NextResponse.json({
+          success: true,
+          message: "Reservation approved and ready for pickup.",
+          data: {
+            reservation: updatedReservation,
+            bookTitle: reservation.book.title,
+            availableCopies: availableCopies.length,
+            totalCopies: reservation.book.bookcopy.length,
+            queued: false,
+            user: reservation.user
+          }
+        });
       }
     }
 
-    // Update reservation
+    // Handle other status updates (REJECT, CANCELLED, etc.)
     const updatedReservation = await prisma.bookreservation.update({
       where: { id },
       data: {
         status: status.toUpperCase(),
-        notes,
+        librarianId,
+        librarianNotes: notes,
+        updated_at: new Date(),
+        ...(status.toUpperCase() === "CANCELLED" && { cancelledDate: new Date() }),
       },
       include: {
         user: {

@@ -2,35 +2,53 @@ import { prisma } from '@/lib/prisma'
 
 export class ReservationService {
   /**
-   * Check and fulfill pending reservations when a book is returned
+   * Check and fulfill approved reservations when a book is returned
    */
   static async checkAndFulfillReservations(bookId: string, returnedCopyId: string): Promise<boolean> {
     try {
-      console.log('ReservationService: Checking for pending reservations for book:', bookId)
+      console.log('ReservationService: Checking for approved reservations for book:', bookId)
 
-      // Get pending reservations for this book (FIFO order)
-      const pendingReservations = await prisma.bookreservation.findMany({
+      // Get approved reservations for this book (FIFO order by priority and reservation date)
+      const approvedReservations = await prisma.bookreservation.findMany({
         where: {
           bookId: bookId,
-          status: 'PENDING'
+          status: 'ACTIVE' // Changed from PENDING to ACTIVE for approved reservations
         },
-        orderBy: { reservationDate: 'asc' }
+        orderBy: [
+          { priority: 'asc' },
+          { reservationDate: 'asc' }
+        ],
+        include: {
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+              email: true
+            }
+          },
+          book: {
+            select: {
+              title: true,
+              author: true
+            }
+          }
+        }
       })
 
-      if (pendingReservations.length === 0) {
-        console.log('ReservationService: No pending reservations found for book:', bookId)
+      if (approvedReservations.length === 0) {
+        console.log('ReservationService: No approved reservations found for book:', bookId)
         return false
       }
 
-      // Get the oldest reservation (FIFO)
-      const oldestReservation = pendingReservations[0]
-      console.log('ReservationService: Fulfilling oldest reservation:', oldestReservation.id)
+      // Get the highest priority oldest reservation (FIFO)
+      const nextReservation = approvedReservations[0]
+      console.log('ReservationService: Fulfilling next reservation:', nextReservation.id)
 
-      // Update reservation status to ACTIVE
+      // Update reservation status to READY
       await prisma.bookreservation.update({
-        where: { id: oldestReservation.id },
+        where: { id: nextReservation.id },
         data: {
-          status: 'ACTIVE',
+          status: 'READY',
           fulfilledDate: new Date()
         }
       })
@@ -40,18 +58,42 @@ export class ReservationService {
         where: { id: returnedCopyId },
         data: {
           status: 'RESERVED',
-          reservedBy: oldestReservation.userId,
-          reservationId: oldestReservation.id,
+          reservedBy: nextReservation.userId,
+          reservationId: nextReservation.id,
           reservationDate: new Date()
         }
       })
 
-      console.log('ReservationService: Successfully fulfilled reservation:', oldestReservation.id)
+      // Send notification to user
+      await this.sendReservationReadyNotification(nextReservation)
+
+      console.log('ReservationService: Successfully fulfilled reservation:', nextReservation.id)
       return true
 
     } catch (error) {
       console.error('ReservationService: Error fulfilling reservation:', error)
       return false
+    }
+  }
+
+  /**
+   * Send notification when reservation is ready for pickup
+   */
+  static async sendReservationReadyNotification(reservation: any): Promise<void> {
+    try {
+      // This would integrate with your email service
+      console.log(`ReservationService: Sending notification to ${reservation.user.email} for book "${reservation.book.title}"`)
+      
+      // TODO: Implement actual email notification
+      // await sendReservationReadyEmail(reservation.user.email, {
+      //   userName: `${reservation.user.firstName} ${reservation.user.lastName}`,
+      //   bookTitle: reservation.book.title,
+      //   bookAuthor: reservation.book.author,
+      //   reservationId: reservation.id
+      // })
+      
+    } catch (error) {
+      console.error('ReservationService: Error sending notification:', error)
     }
   }
 

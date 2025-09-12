@@ -458,27 +458,37 @@ export function BookReservations() {
         }
       );
 
+      const responseData = await response.json();
+
       if (response.ok) {
-        toast({
-          title: "Reservation Approved",
-          description: "The book is now ready for pickup.",
-        });
+        if (responseData.data?.queued) {
+          // Reservation approved but queued
+          toast({
+            title: "Reservation Approved & Queued",
+            description: `The reservation has been approved and added to the queue. ${responseData.data.user.firstName} ${responseData.data.user.lastName} will be notified when the book becomes available.`,
+          });
+        } else {
+          // Reservation approved and ready for pickup
+          toast({
+            title: "Reservation Approved",
+            description: "The book is now ready for pickup.",
+          });
+        }
         setSelectedReservation(null);
         setReviewNotes("");
         fetchReservations(); // Refresh the list
       } else {
-        const errorData = await response.json();
         toast({
           title: "Cannot Approve Reservation",
-          description: errorData.error || "Failed to approve reservation",
+          description: responseData.error || "Failed to approve reservation",
           variant: "destructive",
         });
 
         // Show additional details if available
-        if (errorData.details) {
+        if (responseData.details) {
           toast({
             title: "Details",
-            description: `Book: ${errorData.details.bookTitle}. Borrowed copies: ${errorData.details.borrowedCopies}/${errorData.details.totalCopies}`,
+            description: `Book: ${responseData.details.bookTitle}. Available copies: ${responseData.details.availableCopies}/${responseData.details.totalCopies}`,
             variant: "destructive",
           });
         }

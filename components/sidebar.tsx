@@ -102,7 +102,7 @@ export function Sidebar({
     },
     {
       id: "requests-hub",
-      name: "Requests (Reservations & Requests)",
+      name: "Requests",
       icon: FileText,
       submodules: [],
     },
@@ -112,12 +112,7 @@ export function Sidebar({
       icon: AlertTriangle,
       submodules: [],
     },
-    {
-      id: "reservations",
-      name: "Book Reservations",
-      icon: Calendar,
-      submodules: [],
-    },
+
     {
       id: "reports",
       name: "Reports & Analysis",
@@ -172,9 +167,9 @@ export function Sidebar({
               <Button
                 variant="ghost"
                 title={module.name}
-                className={`w-full justify-start p-2 h-auto rounded-md transition-colors group items-start ${
+                className={`w-full justify-start px-3 py-2 h-auto rounded-md transition-colors group items-start ${
                   activeModule === module.id && !activeSubmodule
-                    ? "bg-slate-100 text-slate-900"
+                    ? "bg-slate-100 text-slate-900 shadow-sm"
                     : "text-slate-700 hover:bg-slate-50"
                 }`}
                 onClick={() => {
@@ -186,8 +181,6 @@ export function Sidebar({
                         ? "book-reservations"
                         : module.id === "lost-damaged"
                         ? "lost-damaged-books"
-                        : module.id === "reservations"
-                        ? "book-reservations"
                         : module.id === "reports"
                         ? "reports-analysis"
                         : module.id
@@ -201,7 +194,7 @@ export function Sidebar({
                   } text-slate-600`}
                 />
                 {!collapsed && (
-                  <span className="flex-1 text-left font-semibold whitespace-normal break-words leading-snug">
+                  <span className="flex-1 text-left font-medium whitespace-normal break-words leading-snug">
                     {module.name}
                   </span>
                 )}

@@ -8,7 +8,7 @@ Overview
 
 Navigation
 
-- Sidebar now has a single entry: `Requests (Reservations & Requests)`.
+- Sidebar now has a single entry: `Requests`.
 - Direct links remain compatible:
   - `?module=book-reservations` → hub with Reservations tab
   - `?module=book-requests` → hub with Requests tab
@@ -33,7 +33,7 @@ Frontend Behavior
 
 How to access
 
-- Open Dashboard → Requests (Reservations & Requests)
+- Open Dashboard → Requests
 - Or navigate via URL params as above.
 
 Rollout notes

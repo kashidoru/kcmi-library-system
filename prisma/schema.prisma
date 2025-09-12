@@ -8,36 +8,36 @@ datasource db {
 }
 
 model book {
-  id                 String                  @id
-  isbn               String                  @unique(map: "Book_isbn_key")
-  title              String
-  subtitle           String?
-  author             String
-  publisher          String
-  year               String
-  edition            String
-  category           String
-  ddcClassification  String
-  callNumber         String
-  shelfLocation      String
-  shelfLocationPrefix String                 @default("Fi") // Fi, Fi/HS, Fi/E, Fi/K, Fi/senH
-  courseProgram      String?                 // BEED, BSED, etc.
-  isBorrowable       Boolean                 @default(true) // false for reference/periodicals
-  pages              Int
-  condition          book_condition
-  availabilityStatus book_availabilityStatus
-  qrCode             String                  @unique(map: "Book_qrCode_key")
-  dateAdded          DateTime                @default(now())
-  totalCopies        Int
-  availableCopies    Int
-  deletionDate       DateTime?
-  deletionReason     String?
-  isArchived         Boolean                 @default(false)
-  bookcopy           bookcopy[]
-  bookreservation    bookreservation[]
-  borrowrequest      borrowrequest[]
-  borrowtransaction  borrowtransaction[]
-  return_transaction return_transaction[]
+  id                  String                  @id
+  isbn                String                  @unique(map: "Book_isbn_key")
+  title               String
+  subtitle            String?
+  author              String
+  publisher           String
+  year                String
+  edition             String
+  category            String
+  ddcClassification   String
+  callNumber          String
+  shelfLocation       String
+  pages               Int
+  condition           book_condition
+  availabilityStatus  book_availabilityStatus
+  qrCode              String                  @unique(map: "Book_qrCode_key")
+  dateAdded           DateTime                @default(now())
+  totalCopies         Int
+  availableCopies     Int
+  deletionDate        DateTime?
+  deletionReason      String?
+  isArchived          Boolean                 @default(false)
+  shelfLocationPrefix String                  @default("Fi")
+  courseProgram       String?
+  isBorrowable        Boolean                 @default(true)
+  bookcopy            bookcopy[]
+  bookreservation     bookreservation[]
+  borrowrequest       borrowrequest[]
+  borrowtransaction   borrowtransaction[]
+  return_transaction  return_transaction[]
 }
 
 model bookcopy {
@@ -50,14 +50,14 @@ model bookcopy {
   qr                 String?              @unique(map: "BookCopy_qr_key")
   dateAcquired       DateTime             @default(now())
   lastUpdated        DateTime
-  reservedBy         String?              // User ID who has reserved this copy
-  reservationId      String?              // Reservation ID if this copy is reserved
-  reservationDate    DateTime?            // When this copy was reserved
+  reservedBy         String?
+  reservationId      String?
+  reservationDate    DateTime?
   book               book                 @relation(fields: [bookId], references: [id], map: "BookCopy_bookId_fkey")
+  bookreservation    bookreservation[]
   borrowtransaction  borrowtransaction[]
   conditionchange    conditionchange[]
   return_transaction return_transaction[]
-  bookreservation    bookreservation[]    // Relation to reservations
 
   @@index([bookId], map: "BookCopy_bookId_fkey")
   @@index([reservedBy], map: "idx_book_copy_reserved_by")
@@ -88,51 +88,52 @@ model bookrequest {
 }
 
 model borrowrequest {
-  id                    String                 @id
-  bookId                String
-  userId                String
-  requestDate           DateTime               @default(now())
-  expectedReturnDate    DateTime
-  status                borrowrequest_status   @default(PENDING)
-  initialCondition      book_condition?        // Optional: User's assessment of book condition
-  conditionNotes        String?                // Optional: Additional condition notes
-  requestNotes          String?                // Optional: User's reason for borrowing
-  processedDate         DateTime?              // When request was processed
-  processedBy           String?                // ID of librarian who processed this request
-  rejectionReason       String?                // Reason for rejection if applicable
-  book                  book                   @relation(fields: [bookId], references: [id])
-  user                  user                   @relation(fields: [userId], references: [id])
-  processedByUser       user?                  @relation("ProcessedBorrowRequests", fields: [processedBy], references: [id])
+  id                 String               @id
+  bookId             String
+  userId             String
+  requestDate        DateTime             @default(now())
+  expectedReturnDate DateTime
+  status             borrowrequest_status @default(PENDING)
+  initialCondition   book_condition?
+  conditionNotes     String?
+  requestNotes       String?
+  processedDate      DateTime?
+  processedBy        String?
+  rejectionReason    String?
+  book               book                 @relation(fields: [bookId], references: [id])
+  processedByUser    user?                @relation("ProcessedBorrowRequests", fields: [processedBy], references: [id])
+  user               user                 @relation(fields: [userId], references: [id])
 
   @@index([bookId], map: "BorrowRequest_bookId_fkey")
   @@index([userId], map: "BorrowRequest_userId_fkey")
   @@index([status], map: "idx_borrow_request_status")
   @@index([requestDate], map: "idx_borrow_request_date")
+  @@index([processedBy], map: "borrowrequest_processedBy_fkey")
 }
 
 model bookreservation {
-  id                    String                 @id
-  bookId                String
-  userId                String
-  bookCopyId            String?                // Optional: specific copy if available
-  reservationDate       DateTime               @default(now())
-  expectedReturnDate    DateTime               @default(dbgenerated("(CURRENT_DATE + INTERVAL 14 DAY)")) // Default to 14 days from now
-  status                bookreservation_status @default(PENDING)
-  initialCondition      book_condition?        // Optional: Will be set by backend during processing
-  conditionNotes        String?                // Optional: Will be set by backend during processing
-  fulfilledDate         DateTime?              // When reservation was fulfilled
-  cancelledDate         DateTime?              // When reservation was cancelled
-  notes                 String?                // Optional: Reservation notes
-  priority              Int                    @default(1) // Priority number for queue management
-  notificationsSent     Int                    @default(0) // Number of notifications sent
-  librarianId           String?                // ID of librarian who processed this reservation
-  librarianNotes        String?                // Notes from librarian
-  created_at            DateTime               @default(now()) // Preserve existing data
-  expiryDate            DateTime?              // Preserve existing data
-  updated_at            DateTime               @updatedAt // Preserve existing data
-  book                  book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
-  user                  user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
-  bookcopy              bookcopy?              @relation(fields: [bookCopyId], references: [id])
+  id                 String                 @id
+  bookId             String
+  userId             String
+  reservationDate    DateTime               @default(now())
+  expiryDate         DateTime?
+  status             bookreservation_status @default(PENDING)
+  priority           Int                    @default(1)
+  notificationsSent  Int                    @default(0)
+  notes              String?
+  bookCopyId         String?
+  expectedReturnDate DateTime               @default(dbgenerated("(curdate() + interval 14 day)"))
+  initialCondition   book_condition?
+  conditionNotes     String?
+  fulfilledDate      DateTime?
+  cancelledDate      DateTime?
+  created_at         DateTime               @default(now())
+  updated_at         DateTime               @updatedAt
+  librarianId        String?
+  librarianNotes     String?
+  book               book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
+  user               user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
+  bookcopy           bookcopy?              @relation(fields: [bookCopyId], references: [id])
 
   @@index([bookId], map: "BookReservation_bookId_fkey")
   @@index([userId], map: "BookReservation_userId_fkey")
@@ -141,29 +142,32 @@ model bookreservation {
   @@index([priority], map: "idx_book_reservation_priority")
   @@index([bookId, status], map: "idx_book_reservation_book_status")
   @@index([userId, status], map: "idx_book_reservation_user_status")
+  @@index([bookCopyId], map: "bookreservation_bookCopyId_fkey")
+  @@index([bookId], map: "idx_book_reservation_book")
+  @@index([userId], map: "idx_book_reservation_user")
 }
 
 model borrowtransaction {
-  id                String                    @id
-  userId            String
-  bookId            String
-  bookCopyId        String
-  borrowDate        DateTime                  @default(now())
-  dueDate           DateTime
-  returnDate        DateTime?
-  status            borrowtransaction_status  @default(ACTIVE)
-  initialCondition  book_condition           @default(GOOD) // Preserve existing data
-  returnCondition   book_condition?          // Preserve existing data
-  librarianId       String?                  // ID of librarian who processed the transaction
-  notes             String?
-  created_at        DateTime                 @default(now()) // Preserve existing data
-  updated_at        DateTime?                @updatedAt // Preserve existing data
-  fine              fine[]
-  return_transaction return_transaction[]
-  book              book                     @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
-  bookcopy          bookcopy                 @relation(fields: [bookCopyId], references: [id], map: "BorrowTransaction_bookCopyId_fkey")
-  user              user                     @relation(fields: [userId], references: [id], map: "BorrowTransaction_userId_fkey")
-  librarian         user?                    @relation("LibrarianBorrows", fields: [librarianId], references: [id])
+  id                 String                   @id
+  userId             String
+  bookId             String
+  bookCopyId         String
+  borrowDate         DateTime                 @default(now())
+  dueDate            DateTime
+  returnDate         DateTime?
+  initialCondition   book_condition           @default(GOOD)
+  returnCondition    book_condition?
+  status             borrowtransaction_status @default(ACTIVE)
+  librarianId        String?
+  notes              String?
+  created_at         DateTime                 @default(now())
+  updated_at         DateTime?                @updatedAt
+  bookcopy           bookcopy                 @relation(fields: [bookCopyId], references: [id], map: "BorrowTransaction_bookCopyId_fkey")
+  book               book                     @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
+  user               user                     @relation(fields: [userId], references: [id], map: "BorrowTransaction_userId_fkey")
+  librarian          user?                    @relation("LibrarianBorrows", fields: [librarianId], references: [id])
+  fine               fine?
+  return_transaction return_transaction?
 
   @@index([bookCopyId], map: "BorrowTransaction_bookCopyId_fkey")
   @@index([bookId], map: "BorrowTransaction_bookId_fkey")
@@ -233,10 +237,7 @@ model user {
   studentPhoto                String?
   idPhoto                     String?
   deactivationReason          String?
-  deactivationNotes           String?
   deactivationDate            DateTime?
-  rejectionReason             String?
-  rejectionDate               DateTime?
   passwordHash                String?              @db.VarChar(255)
   resetToken                  String?              @db.VarChar(255)
   resetTokenExpiry            DateTime?            @db.DateTime(0)
@@ -251,17 +252,21 @@ model user {
   studentPhotoApprovedBy      String?
   studentPhotoRejected        Boolean              @default(false)
   studentPhotoRejectionReason String?
+  rejectionDate               DateTime?
+  rejectionReason             String?
+  deactivationNotes           String?
   bookrequest                 bookrequest[]
   bookreservation             bookreservation[]
+  processedBorrowRequests     borrowrequest[]      @relation("ProcessedBorrowRequests")
   borrowrequest               borrowrequest[]
   borrowtransaction           borrowtransaction[]
   librarianBorrows            borrowtransaction[]  @relation("LibrarianBorrows")
-  processedBorrowRequests     borrowrequest[]      @relation("ProcessedBorrowRequests")
   fine                        fine[]
   librarianReturns            return_transaction[] @relation("LibrarianReturns")
   returnTransaction           return_transaction[]
   librarianTransactions       transaction_log[]    @relation("LibrarianTransactions")
   transactionLogs             transaction_log[]
+  userSessions                userSession[]
 
   @@index([role], map: "idx_user_role")
   @@index([status], map: "idx_user_status")
@@ -270,19 +275,18 @@ model user {
   @@index([email], map: "idx_user_email")
   @@index([role, status], map: "idx_user_role_status")
   @@index([academicLevelType, status], map: "idx_user_academic_status")
-  userSessions userSession[]
 }
 
 model userSession {
-  id            String   @id @default(cuid())
-  sessionId     String   @unique
-  userId        String
-  deviceInfo    String
-  loginTime     DateTime @default(now())
-  logoutTime    DateTime?
-  lastActivity  DateTime @default(now())
-  isActive      Boolean  @default(true)
-  user          user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String    @id @default(cuid())
+  sessionId    String    @unique
+  userId       String
+  deviceInfo   String
+  loginTime    DateTime  @default(now())
+  logoutTime   DateTime?
+  lastActivity DateTime  @default(now())
+  isActive     Boolean   @default(true)
+  user         user      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId], map: "idx_user_session_user")
   @@index([sessionId], map: "idx_user_session_id")
@@ -363,6 +367,45 @@ model lost_damaged_report {
   @@index([userId], map: "idx_lost_damaged_user")
 }
 
+model notification {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  message   String
+  module    String
+  submodule String?
+  data      String?
+  timestamp DateTime @default(now())
+  read      Boolean  @default(false)
+
+  @@index([type])
+  @@index([read])
+  @@index([timestamp])
+}
+
+model renewal_request {
+  id                  String                  @id @db.VarChar(255)
+  borrowTransactionId String                  @db.VarChar(255)
+  userId              String                  @db.VarChar(255)
+  bookId              String                  @db.VarChar(255)
+  bookCopyId          String                  @db.VarChar(255)
+  currentDueDate      DateTime
+  requestedDueDate    DateTime
+  reason              String?                 @db.Text
+  notes               String?                 @db.Text
+  status              renewal_request_status? @default(PENDING)
+  requestDate         DateTime?               @default(now())
+  approvedDate        DateTime?
+  approvedBy          String?                 @db.VarChar(255)
+  rejectionReason     String?                 @db.Text
+  createdAt           DateTime?               @default(now())
+  updatedAt           DateTime?               @default(now())
+
+  @@index([requestDate], map: "idx_renewal_date")
+  @@index([status], map: "idx_renewal_status")
+  @@index([userId], map: "idx_renewal_user")
+}
+
 enum bookcopy_condition {
   EXCELLENT
   GOOD
@@ -419,38 +462,6 @@ enum user_status {
   TERMINATED
   RETIRED
   RESIGNED
-}
-
-model notification {
-  id        String   @id @default(cuid())
-  type      String   // registration, reservation, report, overdue, fine
-  title     String
-  message   String
-  module    String   // Which module this notification relates to
-  submodule String?  // Optional submodule
-  data      String?  // JSON string for additional data
-  timestamp DateTime @default(now())
-  read      Boolean  @default(false)
-
-  @@index([type])
-  @@index([read])
-  @@index([timestamp])
-}
-
-enum borrowtransaction_initialCondition {
-  EXCELLENT
-  GOOD
-  FAIR
-  POOR
-  DAMAGED
-}
-
-enum borrowtransaction_returnCondition {
-  EXCELLENT
-  GOOD
-  FAIR
-  POOR
-  DAMAGED
 }
 
 enum bookrequest_priority {
@@ -538,6 +549,13 @@ enum bookreservation_status {
 }
 
 enum borrowrequest_status {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum renewal_request_status {
   PENDING
   APPROVED
   REJECTED

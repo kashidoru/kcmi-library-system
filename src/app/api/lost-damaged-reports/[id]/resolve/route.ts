@@ -29,7 +29,8 @@ export async function POST(
       );
     }
 
-    if (report.status !== "PENDING" && report.status !== "ON_PROCESS") {
+    // Check if report status allows resolution
+    if (report.status !== "PENDING" && report.status !== ("ON_PROCESS" as any)) {
       return NextResponse.json(
         { error: "Report is not in PENDING or ON_PROCESS status" },
         { status: 400 }

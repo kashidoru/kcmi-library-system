@@ -247,7 +247,9 @@ export function OverdueTracking() {
     try {
       // Import and use the PDF utility
       import("@/lib/pdf-utils").then(({ generateOverdueReport }) => {
-        const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+        const generatedBy = user
+          ? `${user.firstName} ${user.lastName}`
+          : "System";
         generateOverdueReport(data, generatedBy);
         toast({
           title: "Report Generated",

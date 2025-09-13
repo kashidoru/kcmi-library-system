@@ -111,7 +111,7 @@ export function BorrowBooksEnhanced() {
   const [showRequestDialog, setShowRequestDialog] = useState(false);
   const [requestStatusFilter, setRequestStatusFilter] = useState("all");
   const [requestSearch, setRequestSearch] = useState("");
-  
+
   // Confirmation dialog state
   const [isConfirmApproveOpen, setIsConfirmApproveOpen] = useState(false);
   const [isConfirmRejectOpen, setIsConfirmRejectOpen] = useState(false);
@@ -343,14 +343,14 @@ export function BorrowBooksEnhanced() {
   // Handle confirmation actions
   const handleConfirmAction = async () => {
     if (!pendingAction) return;
-    
+
     await processBorrowRequest(
       pendingAction.requestId,
       pendingAction.action,
       pendingAction.copyId,
       pendingAction.librarianId
     );
-    
+
     // Close dialogs and reset state
     setIsConfirmApproveOpen(false);
     setIsConfirmRejectOpen(false);
@@ -363,7 +363,7 @@ export function BorrowBooksEnhanced() {
       action: "APPROVE",
       requestId: selectedRequest.id,
       copyId: undefined,
-      librarianId: "system"
+      librarianId: "system",
     });
     setIsConfirmApproveOpen(true);
   };
@@ -374,7 +374,7 @@ export function BorrowBooksEnhanced() {
       action: "REJECT",
       requestId: selectedRequest.id,
       copyId: undefined,
-      librarianId: "system"
+      librarianId: "system",
     });
     setIsConfirmRejectOpen(true);
   };
@@ -1966,20 +1966,23 @@ export function BorrowBooksEnhanced() {
               Borrow Request Review
             </DialogTitle>
             <DialogDescription className="text-slate-600">
-              Review borrower details and book information before processing this request
+              Review borrower details and book information before processing
+              this request
             </DialogDescription>
           </DialogHeader>
 
           {selectedRequest && (
             <div className="space-y-6 py-4">
               {/* Status Banner */}
-              <div className={`p-4 rounded-lg border-l-4 ${
-                selectedRequest.status === "PENDING" 
-                  ? "bg-amber-50 border-amber-400" 
-                  : selectedRequest.status === "APPROVED"
-                  ? "bg-green-50 border-green-400"
-                  : "bg-red-50 border-red-400"
-              }`}>
+              <div
+                className={`p-4 rounded-lg border-l-4 ${
+                  selectedRequest.status === "PENDING"
+                    ? "bg-amber-50 border-amber-400"
+                    : selectedRequest.status === "APPROVED"
+                    ? "bg-green-50 border-green-400"
+                    : "bg-red-50 border-red-400"
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     {selectedRequest.status === "PENDING" ? (
@@ -2025,31 +2028,44 @@ export function BorrowBooksEnhanced() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div>
-                        <Label className="text-sm font-medium text-slate-700">Full Name</Label>
+                        <Label className="text-sm font-medium text-slate-700">
+                          Full Name
+                        </Label>
                         <p className="text-slate-900 font-medium">
-                          {selectedRequest.userFirstName || "Unknown"} {selectedRequest.userLastName || "User"}
+                          {selectedRequest.userFirstName || "Unknown"}{" "}
+                          {selectedRequest.userLastName || "User"}
                         </p>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-slate-700">Email Address</Label>
-                        <p className="text-slate-900">{selectedRequest.userEmail || "Not provided"}</p>
+                        <Label className="text-sm font-medium text-slate-700">
+                          Email Address
+                        </Label>
+                        <p className="text-slate-900">
+                          {selectedRequest.userEmail || "Not provided"}
+                        </p>
                       </div>
                     </div>
                     <div className="space-y-3">
                       <div>
-                        <Label className="text-sm font-medium text-slate-700">User Role</Label>
+                        <Label className="text-sm font-medium text-slate-700">
+                          User Role
+                        </Label>
                         <Badge variant="outline" className="ml-2">
                           {selectedRequest.userRole || "Unknown"}
                         </Badge>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-slate-700">Request Date</Label>
+                        <Label className="text-sm font-medium text-slate-700">
+                          Request Date
+                        </Label>
                         <p className="text-slate-900">
-                          {new Date(selectedRequest.requestDate).toLocaleDateString('en-US', {
-                            weekday: 'long',
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric'
+                          {new Date(
+                            selectedRequest.requestDate
+                          ).toLocaleDateString("en-US", {
+                            weekday: "long",
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
                           })}
                         </p>
                       </div>
@@ -2083,7 +2099,9 @@ export function BorrowBooksEnhanced() {
                           </p>
                         </div>
                         <div>
-                          <Label className="text-slate-700">Available Copies</Label>
+                          <Label className="text-slate-700">
+                            Available Copies
+                          </Label>
                           <p className="font-medium text-slate-900">
                             {selectedRequest.book?.availableCopies || "Unknown"}
                           </p>
@@ -2091,13 +2109,17 @@ export function BorrowBooksEnhanced() {
                       </div>
                     </div>
                     <div>
-                      <Label className="text-sm font-medium text-slate-700">Expected Return Date</Label>
+                      <Label className="text-sm font-medium text-slate-700">
+                        Expected Return Date
+                      </Label>
                       <p className="text-slate-900 font-medium">
-                        {new Date(selectedRequest.expectedReturnDate).toLocaleDateString('en-US', {
-                          weekday: 'long',
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
+                        {new Date(
+                          selectedRequest.expectedReturnDate
+                        ).toLocaleDateString("en-US", {
+                          weekday: "long",
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
                         })}
                       </p>
                     </div>
@@ -2164,12 +2186,16 @@ export function BorrowBooksEnhanced() {
       </Dialog>
 
       {/* Approve Confirmation Dialog */}
-      <Dialog open={isConfirmApproveOpen} onOpenChange={setIsConfirmApproveOpen}>
+      <Dialog
+        open={isConfirmApproveOpen}
+        onOpenChange={setIsConfirmApproveOpen}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Confirm Approval</DialogTitle>
             <DialogDescription>
-              Are you sure you want to approve this borrow request? This action cannot be undone.
+              Are you sure you want to approve this borrow request? This action
+              cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -2195,7 +2221,8 @@ export function BorrowBooksEnhanced() {
           <DialogHeader>
             <DialogTitle>Confirm Rejection</DialogTitle>
             <DialogDescription>
-              Are you sure you want to reject this borrow request? This action cannot be undone.
+              Are you sure you want to reject this borrow request? This action
+              cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -2205,10 +2232,7 @@ export function BorrowBooksEnhanced() {
             >
               Cancel
             </Button>
-            <Button
-              variant="destructive"
-              onClick={handleConfirmAction}
-            >
+            <Button variant="destructive" onClick={handleConfirmAction}>
               Reject Request
             </Button>
           </DialogFooter>

@@ -980,7 +980,9 @@ export function FineManagement() {
   const generateTextReceipt = (fine: Fine) => {
     try {
       // Generate PDF receipt with signature field
-      const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+      const generatedBy = user
+        ? `${user.firstName} ${user.lastName}`
+        : "System";
       generatePDFReceipt(fine, generatedBy);
 
       toast({
@@ -1011,7 +1013,9 @@ export function FineManagement() {
   const generateTextReport = (fine: Fine) => {
     try {
       // Generate PDF report with signature field
-      const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+      const generatedBy = user
+        ? `${user.firstName} ${user.lastName}`
+        : "System";
       generatePDFReport(fine, generatedBy);
 
       toast({
@@ -1952,7 +1956,9 @@ export function FineManagement() {
             <Button
               onClick={() => {
                 // Generate PDF statement with signature field
-                const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+                const generatedBy = user
+                  ? `${user.firstName} ${user.lastName}`
+                  : "System";
                 generatePDFStatement(statementFine, generatedBy);
                 setIsStatementDialogOpen(false);
               }}

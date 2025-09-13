@@ -567,7 +567,9 @@ export function ReportsAnalysis({
       const dataArray = Array.isArray(reportData)
         ? reportData
         : reportData?.data || [];
-      const generatedBy = user ? `${user.firstName} ${user.lastName}` : 'System';
+      const generatedBy = user
+        ? `${user.firstName} ${user.lastName}`
+        : "System";
       generateReportsAnalysisPDF(selectedReport, {
         data: filteredReportData,
         analytics: analyticsData,

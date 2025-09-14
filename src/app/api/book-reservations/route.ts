@@ -32,18 +32,18 @@ export async function GET(request: NextRequest) {
         {
           user: {
             OR: [
-              { firstName: { contains: search, mode: 'insensitive' } },
-              { lastName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
+              { firstName: { contains: search } },
+              { lastName: { contains: search } },
+              { email: { contains: search } },
             ],
           },
         },
         {
           book: {
             OR: [
-              { title: { contains: search, mode: 'insensitive' } },
-              { author: { contains: search, mode: 'insensitive' } },
-              { isbn: { contains: search, mode: 'insensitive' } },
+              { title: { contains: search } },
+              { author: { contains: search } },
+              { isbn: { contains: search } },
             ],
           },
         },

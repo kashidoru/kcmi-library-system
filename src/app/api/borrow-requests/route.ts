@@ -22,26 +22,26 @@ export async function GET(request: Request) {
 
     // Add search functionality
     if (search) {
-      whereClause.OR = [
-        {
-          user: {
-            OR: [
-              { firstName: { contains: search, mode: 'insensitive' } },
-              { lastName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } }
-            ]
+        whereClause.OR = [
+          {
+            user: {
+              OR: [
+                { firstName: { contains: search } },
+                { lastName: { contains: search } },
+                { email: { contains: search } }
+              ]
+            }
+          },
+          {
+            book: {
+              OR: [
+                { title: { contains: search } },
+                { author: { contains: search } },
+                { isbn: { contains: search } }
+              ]
+            }
           }
-        },
-        {
-          book: {
-            OR: [
-              { title: { contains: search, mode: 'insensitive' } },
-              { author: { contains: search, mode: 'insensitive' } },
-              { isbn: { contains: search, mode: 'insensitive' } }
-            ]
-          }
-        }
-      ]
+        ]
     }
 
     // Get total count for pagination

@@ -35,11 +35,11 @@ export async function GET(request: Request) {
     // Add search functionality
     if (search) {
       whereClause.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { author: { contains: search, mode: 'insensitive' } },
-        { isbn: { contains: search, mode: 'insensitive' } },
-        { callNumber: { contains: search, mode: 'insensitive' } },
-        { category: { contains: search, mode: 'insensitive' } },
+        { title: { contains: search } },
+        { author: { contains: search } },
+        { isbn: { contains: search } },
+        { callNumber: { contains: search } },
+        { category: { contains: search } },
       ]
     }
 
@@ -68,12 +68,12 @@ export async function GET(request: Request) {
 
     // Add subject filter
     if (subject && subject !== 'all') {
-      whereClause.category = { contains: subject, mode: 'insensitive' }
+      whereClause.category = { contains: subject }
     }
 
     // Add DDC filter
     if (ddc && ddc !== 'all') {
-      whereClause.ddcClassification = { contains: ddc, mode: 'insensitive' }
+      whereClause.ddcClassification = { contains: ddc }
     }
 
     // Add status filter if not 'all'

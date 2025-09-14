@@ -29,30 +29,30 @@ export async function GET(request: Request) {
     // Add search query
     if (q) {
       whereClause.OR = [
-        { title: { contains: q, mode: 'insensitive' } },
-        { author: { contains: q, mode: 'insensitive' } },
-        { isbn: { contains: q, mode: 'insensitive' } },
-        { callNumber: { contains: q, mode: 'insensitive' } },
-        { category: { contains: q, mode: 'insensitive' } },
-        { publisher: { contains: q, mode: 'insensitive' } }
+        { title: { contains: q } },
+        { author: { contains: q } },
+        { isbn: { contains: q } },
+        { callNumber: { contains: q } },
+        { category: { contains: q } },
+        { publisher: { contains: q } }
       ]
     }
 
     // Add filters - only use fields that definitely exist
     if (parsedFilters.title) {
-      whereClause.title = { contains: parsedFilters.title, mode: 'insensitive' }
+      whereClause.title = { contains: parsedFilters.title }
     }
 
     if (parsedFilters.author) {
-      whereClause.author = { contains: parsedFilters.author, mode: 'insensitive' }
+      whereClause.author = { contains: parsedFilters.author }
     }
 
     if (parsedFilters.category && parsedFilters.category !== 'all') {
-      whereClause.category = { contains: parsedFilters.category, mode: 'insensitive' }
+      whereClause.category = { contains: parsedFilters.category }
     }
 
     if (parsedFilters.publisher) {
-      whereClause.publisher = { contains: parsedFilters.publisher, mode: 'insensitive' }
+      whereClause.publisher = { contains: parsedFilters.publisher }
     }
 
     if (parsedFilters.year) {
@@ -68,7 +68,7 @@ export async function GET(request: Request) {
     }
 
     if (parsedFilters.ddc) {
-      whereClause.ddcClassification = { contains: parsedFilters.ddc, mode: 'insensitive' }
+      whereClause.ddcClassification = { contains: parsedFilters.ddc }
     }
 
     if (parsedFilters.shelfLocation && parsedFilters.shelfLocation !== 'all') {

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
 // Get all borrow requests (for librarians)
@@ -149,6 +149,120 @@ export async function GET(request: Request) {
         error: { 
           code: 'INTERNAL_ERROR', 
           message: 'An error occurred while fetching borrow requests' 
+        } 
+      },
+      { status: 500 }
+    )
+  }
+}
+
+// Cancel a borrow request
+export async function DELETE(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const requestId = searchParams.get('requestId')
+    const userId = searchParams.get('userId')
+
+    console.log('Borrow Requests API: Cancelling request:', { requestId, userId })
+
+    // Validate required parameters
+    if (!requestId || !userId) {
+      return NextResponse.json(
+        { 
+          success: false,
+          error: { 
+            code: 'MISSING_REQUIRED_FIELDS', 
+            message: 'Request ID and User ID are required' 
+          } 
+        },
+        { status: 400 }
+      )
+    }
+
+    // Find the borrow request
+    const borrowRequest = await prisma.borrowrequest.findFirst({
+      where: {
+        id: requestId,
+        userId: userId,
+        status: 'PENDING'
+      },
+      include: {
+        book: {
+          select: {
+            id: true,
+            title: true,
+            author: true
+          }
+        },
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true
+          }
+        }
+      }
+    })
+
+    if (!borrowRequest) {
+      return NextResponse.json(
+        { 
+          success: false,
+          error: { 
+            code: 'REQUEST_NOT_FOUND', 
+            message: 'Borrow request not found or not pending' 
+          } 
+        },
+        { status: 404 }
+      )
+    }
+
+    // Update request status to CANCELLED
+    const updatedRequest = await prisma.borrowrequest.update({
+      where: { id: requestId },
+      data: {
+        status: 'CANCELLED',
+        processedDate: new Date(),
+        rejectionReason: 'Cancelled by user'
+      }
+    })
+
+    console.log('Borrow Requests API: Successfully cancelled request:', requestId)
+
+    return NextResponse.json({
+      success: true,
+      message: 'Borrow request cancelled successfully',
+      requestId: requestId,
+      status: 'CANCELLED',
+      type: 'request',
+      data: {
+        requestId: updatedRequest.id,
+        bookId: updatedRequest.bookId,
+        userId: updatedRequest.userId,
+        status: updatedRequest.status,
+        processedDate: updatedRequest.processedDate,
+        rejectionReason: updatedRequest.rejectionReason,
+        book: {
+          id: borrowRequest.book.id,
+          title: borrowRequest.book.title,
+          author: borrowRequest.book.author
+        },
+        user: {
+          id: borrowRequest.user.id,
+          firstName: borrowRequest.user.firstName,
+          lastName: borrowRequest.user.lastName
+        }
+      }
+    })
+
+  } catch (error) {
+    console.error('Borrow Requests API Error:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: { 
+          code: 'INTERNAL_ERROR', 
+          message: 'An error occurred while cancelling the borrow request' 
         } 
       },
       { status: 500 }

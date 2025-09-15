@@ -63,6 +63,11 @@ export async function POST(request: NextRequest) {
 
     console.log("User found:", { id: user.id, email: user.email, role: user.role });
 
+    // Restrict WEB login to LIBRARIAN/ADMIN only (students/teachers use mobile)
+    if (['STUDENT', 'TEACHER'].includes(String(user.role))) {
+      return json(request, { error: "Please login via the mobile app." }, 403);
+    }
+
     // Check password - support both hashed and demo passwords
     let isValidPassword = false;
     

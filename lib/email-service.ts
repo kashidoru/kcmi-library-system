@@ -2,8 +2,9 @@ import nodemailer from "nodemailer";
 
 // Gmail configuration using environment variables
 const createGmailTransporter = () => {
+  // Support multiple env var names to match existing project config
   const user = process.env.EMAIL_USER || process.env.GMAIL_USER;
-  const pass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
+  const pass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || process.env.GMAIL_PASS;
   if (!user || !pass) {
     throw new Error("Email credentials not configured. Set EMAIL_USER and EMAIL_PASS.");
   }
@@ -21,8 +22,9 @@ const createGmailTransporter = () => {
 
 // Alternative Gmail setup using different port
 const createGmailTransporterAlt = () => {
+  // Support multiple env var names to match existing project config
   const user = process.env.EMAIL_USER || process.env.GMAIL_USER;
-  const pass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
+  const pass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || process.env.GMAIL_PASS;
   if (!user || !pass) {
     throw new Error("Email credentials not configured. Set EMAIL_USER and EMAIL_PASS.");
   }

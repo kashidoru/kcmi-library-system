@@ -37,9 +37,9 @@ export async function POST(request: NextRequest) {
     if (!username.includes('@')) {
       // Check if it's a known username pattern
       if (username.toLowerCase() === 'admin') {
-        email = 'admin@school.edu';
-      } else if (username.toLowerCase() === 'librarian') {
-        email = 'librarian@school.edu';
+        email = 'admin@kcmi.edu';
+      } else if (username.toLowerCase() === 'librarian' || username.toLowerCase() === 'davie') {
+        email = 'davie@school.edu';
       } else {
         // For other usernames, try the school.edu format
         email = `${username}@school.edu`;

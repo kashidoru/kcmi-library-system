@@ -23,9 +23,36 @@ export async function PATCH(
     if (req.status !== "PENDING") return jsonError(400, "INVALID_STATE", "Request is not pending");
 
     if (action === "approve") {
+      // Enforce renewal policy by role
+      const borrowTx = await prisma.borrowtransaction.findUnique({
+        where: { id: req.borrowTransactionId },
+        select: { id: true, userId: true, dueDate: true }
+      });
+      if (!borrowTx) return jsonError(404, "BORROW_NOT_FOUND", "Borrow transaction not found");
+
+      const user = await prisma.user.findUnique({
+        where: { id: borrowTx.userId },
+        select: { role: true }
+      });
+
+      // Base date for extension is the greater of current dueDate or now
+      const base = new Date(Math.max(new Date(borrowTx.dueDate).getTime(), Date.now()));
+
+      let extensionDays = 0;
+      if (user?.role === 'STUDENT') {
+        extensionDays = 3; // Students: +3 days
+      } else if (user?.role === 'TEACHER') {
+        extensionDays = 120; // Teachers: ~1 semester (~4 months)
+      } else {
+        // Fallback for other roles
+        extensionDays = 14;
+      }
+
+      const newDueDate = new Date(base.getTime() + extensionDays * 24 * 60 * 60 * 1000);
+
       await prisma.borrowtransaction.update({
         where: { id: req.borrowTransactionId },
-        data: { dueDate: req.requestedDueDate },
+        data: { dueDate: newDueDate },
       });
       await prisma.$executeRawUnsafe(
         `UPDATE renewal_request SET status='APPROVED', approvedBy = ?, approvedDate = ?, rejectionReason = NULL WHERE id = ?`,
@@ -33,7 +60,7 @@ export async function PATCH(
         new Date(),
         id
       );
-      return NextResponse.json({ success: true, data: { id, status: "APPROVED", approvedDate: new Date(), message: "Renewal approved, due date updated" } });
+      return NextResponse.json({ success: true, data: { id, status: "APPROVED", approvedDate: new Date(), message: `Renewal approved (+${extensionDays} days)` } });
     }
 
     if (action === "reject") {

@@ -64,7 +64,12 @@ export async function POST(request: NextRequest) {
     console.log("User found:", { id: user.id, email: user.email, role: user.role });
 
     // Restrict WEB login to LIBRARIAN/ADMIN only (students/teachers use mobile)
-    if (['STUDENT', 'TEACHER'].includes(String(user.role))) {
+    // Allow mobile clients to login (detected via header or user-agent)
+    const ua = request.headers.get('user-agent') || '';
+    const clientHint = (request.headers.get('x-client-type') || '').toLowerCase();
+    const isMobileClient = clientHint === 'mobile' || /okhttp|reactnative|cordova|capacitor|expo|cfnetwork|iphone|android/i.test(ua);
+
+    if (['STUDENT', 'TEACHER'].includes(String(user.role)) && !isMobileClient) {
       return json(request, { error: "Please login via the mobile app." }, 403);
     }
 

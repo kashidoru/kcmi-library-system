@@ -21,6 +21,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Create a new book reservation for a user
 
 **Request Body:**
+
 ```json
 {
   "expectedReturnDate": "2025-02-15T00:00:00.000Z",
@@ -30,11 +31,13 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Required Fields:**
+
 - `expectedReturnDate` (string): ISO date when book is expected to be returned
 - `initialCondition` (string, optional): Book condition - `EXCELLENT|GOOD|FAIR|POOR|DAMAGED`
 - `conditionNotes` (string, optional): Additional notes about book condition
 
 **Success Response (200):**
+
 ```json
 {
   "success": true,
@@ -53,6 +56,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Error Responses:**
+
 - `400 MISSING_REQUIRED_FIELD`: Missing expectedReturnDate
 - `400 INVALID_CONDITION_VALUE`: Invalid condition value
 - `404 USER_NOT_FOUND`: User not found
@@ -72,9 +76,11 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Retrieve user's reservations with optional status filtering
 
 **Query Parameters:**
+
 - `status` (optional): Filter by status - `all|ACTIVE|READY|FULFILLED|CANCELLED|EXPIRED`
 
 **Success Response (200):**
+
 ```json
 {
   "success": true,
@@ -103,6 +109,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Error Responses:**
+
 - `404 USER_NOT_FOUND`: User not found
 - `500 INTERNAL_ERROR`: Server error
 
@@ -115,6 +122,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Cancel an active reservation
 
 **Request Body:**
+
 ```json
 {
   "reason": "No longer needed"
@@ -122,6 +130,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Success Response (200):**
+
 ```json
 {
   "success": true,
@@ -136,6 +145,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Error Responses:**
+
 - `404 USER_NOT_FOUND`: User not found
 - `404 RESERVATION_NOT_FOUND`: Reservation not found
 - `400 RESERVATION_FULFILLED`: Cannot cancel fulfilled reservation
@@ -152,6 +162,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Retrieve all reservations with filtering and pagination
 
 **Query Parameters:**
+
 - `status` (optional): Filter by status - `all|ACTIVE|READY|FULFILLED|CANCELLED|EXPIRED`
 - `userId` (optional): Filter by specific user ID
 - `bookId` (optional): Filter by specific book ID
@@ -160,6 +171,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 - `search` (optional): Search by user name, email, book title, author, or ISBN
 
 **Success Response (200):**
+
 ```json
 {
   "reservations": [
@@ -199,6 +211,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Create a reservation on behalf of a user (admin function)
 
 **Request Body:**
+
 ```json
 {
   "bookId": "book_456",
@@ -209,14 +222,17 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Required Fields:**
+
 - `bookId` (string): Book ID
 - `userId` (string): User ID
 
 **Optional Fields:**
+
 - `priority` (number): Reservation priority (default: 1)
 - `notes` (string): Additional notes
 
 **Success Response (201):**
+
 ```json
 {
   "id": "res_abc123",
@@ -245,6 +261,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Error Responses:**
+
 - `400`: Missing required fields
 - `404`: Book not found
 - `400`: Book is available (should borrow directly)
@@ -259,6 +276,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Update reservation status in bulk
 
 **Request Body:**
+
 ```json
 {
   "id": "res_abc123",
@@ -269,11 +287,13 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Required Fields:**
+
 - `id` (string): Reservation ID
 - `status` (string): New status
 - `librarianId` (string): Librarian processing the request
 
 **Optional Fields:**
+
 - `notes` (string): Librarian notes
 
 ---
@@ -285,6 +305,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Approve or reject a specific reservation
 
 **Request Body:**
+
 ```json
 {
   "status": "READY",
@@ -294,12 +315,14 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Status Values:**
+
 - `READY`: Book is available and ready for pickup
 - `ACTIVE`: Reservation approved but book not yet available (queued)
 - `REJECTED`: Reservation rejected
 - `CANCELLED`: Reservation cancelled
 
 **Success Response (200) - READY Status:**
+
 ```json
 {
   "success": true,
@@ -326,6 +349,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ```
 
 **Success Response (200) - ACTIVE Status (Queued):**
+
 ```json
 {
   "success": true,
@@ -359,6 +383,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 **Purpose:** Retrieve detailed information about a specific reservation
 
 **Success Response (200):**
+
 ```json
 {
   "id": "res_abc123",
@@ -398,6 +423,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ## 🔄 Reservation Status Flow
 
 ### Status Definitions:
+
 - **ACTIVE**: Reservation created and waiting for approval/processing
 - **READY**: Book is available and ready for pickup
 - **FULFILLED**: Reservation completed (book picked up)
@@ -405,6 +431,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 - **EXPIRED**: Reservation expired (past expiry date)
 
 ### Status Transitions:
+
 1. **ACTIVE** → **READY**: Book becomes available, librarian marks as ready
 2. **ACTIVE** → **CANCELLED**: User or admin cancels reservation
 3. **READY** → **FULFILLED**: User picks up the book
@@ -415,11 +442,13 @@ The Reservation Module provides comprehensive book reservation functionality for
 ## 🔐 Authentication & Authorization
 
 ### Mobile App (Student/Teacher):
+
 - Requires valid user ID in URL path
 - User must be ACTIVE status
 - No additional authentication headers required
 
 ### Web Admin (Librarian/Admin):
+
 - Requires librarian/admin role
 - Librarian ID must be provided in request body for status updates
 - Access restricted to web interface only
@@ -429,6 +458,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ## 📊 Business Rules
 
 ### Reservation Creation:
+
 - User must be ACTIVE
 - Book must not be available (availableCopies = 0)
 - User cannot have duplicate active reservations for same book
@@ -436,12 +466,14 @@ The Reservation Module provides comprehensive book reservation functionality for
 - User cannot already have borrowed the book
 
 ### Reservation Processing:
+
 - READY status only if book has available copies
 - ACTIVE status if book not available (queued)
 - Expiry date set to 7 days from creation
 - Priority system for queue management
 
 ### Status Updates:
+
 - Only librarians can update reservation status
 - READY status requires available book copies
 - Cancellation releases any reserved book copy
@@ -451,6 +483,7 @@ The Reservation Module provides comprehensive book reservation functionality for
 ## 🚨 Error Handling
 
 All APIs return consistent error format:
+
 ```json
 {
   "success": false,
@@ -462,6 +495,7 @@ All APIs return consistent error format:
 ```
 
 Common error codes:
+
 - `MISSING_REQUIRED_FIELD`
 - `INVALID_CONDITION_VALUE`
 - `USER_NOT_FOUND`
@@ -481,18 +515,21 @@ Common error codes:
 ## 📝 Implementation Notes
 
 ### Database Schema:
+
 - Uses `bookreservation` table for reservation data
 - Links to `user` and `book` tables
 - Includes `bookcopy` relationship for copy management
 - Supports priority and notification tracking
 
 ### Mobile Integration:
+
 - Optimized for mobile app consumption
 - Includes computed fields (daysUntilExpected, isExpired)
 - Consistent success/error response format
 - User-friendly error messages
 
 ### Admin Features:
+
 - Comprehensive filtering and search
 - Pagination support
 - Bulk operations

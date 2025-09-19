@@ -63,15 +63,11 @@ export async function POST(
       )
     }
 
-    // Validate book exists
+    // Validate book exists and get all copies with their current status
     const book = await prisma.book.findUnique({
       where: { id: bookId },
       include: {
-        bookcopy: {
-          where: {
-            status: 'AVAILABLE'
-          }
-        }
+        bookcopy: true // Get ALL copies, not just available ones
       }
     })
 
@@ -82,8 +78,16 @@ export async function POST(
       )
     }
 
-    // Check if book has available copies (no reservation needed if all copies are available)
-    if (book.availableCopies >= book.totalCopies) {
+    // Calculate actual availability from copy statuses (not cached field)
+    const bookCopies = book.bookcopy || []
+    const availableCopies = bookCopies.filter(copy => copy.status === 'AVAILABLE').length
+    const totalCopies = bookCopies.length
+
+    console.log(`Mobile Reserve API: Book ${bookId} - Total copies: ${totalCopies}, Available copies: ${availableCopies}, Cached availableCopies: ${book.availableCopies}`)
+    console.log(`Mobile Reserve API: Book copies data:`, bookCopies.map(copy => ({ id: copy.id, status: copy.status })))
+
+    // Check if book has available copies (no reservation needed if any copies are available)
+    if (availableCopies > 0) {
       return NextResponse.json(
         { 
           success: false, 
@@ -206,6 +210,11 @@ export async function POST(
 
   } catch (error) {
     console.error('Mobile Reserve API Error:', error)
+    console.error('Error details:', {
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      name: error instanceof Error ? error.name : 'Unknown'
+    })
     return NextResponse.json(
       { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
       { status: 500 }

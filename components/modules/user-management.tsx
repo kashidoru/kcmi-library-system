@@ -854,12 +854,24 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle approve user (for pending registrations)
   const handleApproveUser = async (user: User) => {
     if (isActionLoading(`approve_${user.id}`)) return;
-    startAction(`approve_${user.id}`);
+    
+    // Show confirmation dialog first
+    setConfirmAction("approve");
+    setConfirmUser(user);
+  };
+
+  // Handle approve user after confirmation
+  const handleApproveConfirmed = async () => {
+    if (!confirmUser) return;
+    if (isActionLoading(`approve_${confirmUser.id}`)) return;
+    startAction(`approve_${confirmUser.id}`);
     try {
-      await safeFetch(`/api/users/${user.id}/approve`, { method: "POST" });
+      await safeFetch(`/api/users/${confirmUser.id}/approve`, { method: "POST" });
       setIsViewDialogOpen(false);
-      toast.success(`${user.firstName} ${user.lastName} approved`, {
-        description: `They can now login on mobile. Email sent to ${user.email}`,
+      setConfirmAction(null);
+      setConfirmUser(null);
+      toast.success(`${confirmUser.firstName} ${confirmUser.lastName} approved`, {
+        description: `They can now login on mobile. Email sent to ${confirmUser.email}`,
         duration: 4000,
       });
       refreshUsers();
@@ -867,22 +879,35 @@ export function UserManagement({ type }: UserManagementProps) {
       console.error("Error approving user:", error);
       toast.error("Failed to approve user");
     } finally {
-      endAction(`approve_${user.id}`);
+      endAction(`approve_${confirmUser.id}`);
     }
   };
 
   // Handle reject user (for pending registrations)
   const handleRejectUser = async (user: User, note?: string) => {
     if (isActionLoading(`reject_${user.id}`)) return;
-    startAction(`reject_${user.id}`);
+    
+    // Show confirmation dialog first
+    setConfirmAction("reject");
+    setConfirmUser(user);
+    setRejectionNote(note || "");
+  };
+
+  // Handle reject user after confirmation
+  const handleRejectConfirmed = async () => {
+    if (!confirmUser) return;
+    if (isActionLoading(`reject_${confirmUser.id}`)) return;
+    startAction(`reject_${confirmUser.id}`);
     try {
-      await safeFetch(`/api/users/${user.id}/reject`, {
+      await safeFetch(`/api/users/${confirmUser.id}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rejectionReason: note || "No reason provided" }),
+        body: JSON.stringify({ rejectionReason: rejectionNote || "No reason provided" }),
       });
       setIsViewDialogOpen(false);
-      toast.success(`${user.firstName} ${user.lastName} rejected`, {
+      setConfirmAction(null);
+      setConfirmUser(null);
+      toast.success(`${confirmUser.firstName} ${confirmUser.lastName} rejected`, {
         description: `User account deleted. Email notification sent.`,
         duration: 3000,
       });
@@ -892,7 +917,7 @@ export function UserManagement({ type }: UserManagementProps) {
       console.error("Error rejecting user:", error);
       toast.error("Failed to reject user");
     } finally {
-      endAction(`reject_${user.id}`);
+      endAction(`reject_${confirmUser.id}`);
     }
   };
 
@@ -3363,15 +3388,13 @@ export function UserManagement({ type }: UserManagementProps) {
               onClick={async () => {
                 if (!confirmUser) return;
                 if (confirmAction === "approve") {
-                  await handleApproveUser(confirmUser);
+                  await handleApproveConfirmed();
                 } else if (confirmAction === "reject") {
-                  await handleRejectUser(confirmUser, rejectionNote.trim());
+                  await handleRejectConfirmed();
                 } else if (confirmAction === "update") {
                   // Handle update confirmation
                   await handleUpdateConfirmed();
                 }
-                setConfirmAction(null);
-                setConfirmUser(null);
                 setRejectionNote("");
               }}
             >

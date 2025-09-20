@@ -36,7 +36,21 @@ export async function POST(
     )
     if (dup?.length) return jsonError(400, 'REQUEST_EXISTS', 'Renewal request already pending')
 
-    const requestedDueDate = new Date((borrow.dueDate ?? now).getTime() + 14 * 24 * 60 * 60 * 1000)
+    // Get user role to determine renewal period
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
+
+    // Calculate renewal period based on user role
+    let extensionDays = 14; // Default fallback
+    if (user?.role === 'STUDENT') {
+      extensionDays = 3; // Students: +3 days
+    } else if (user?.role === 'TEACHER') {
+      extensionDays = 120; // Teachers: ~1 semester (~4 months)
+    }
+
+    const requestedDueDate = new Date((borrow.dueDate ?? now).getTime() + extensionDays * 24 * 60 * 60 * 1000)
     const requestId = `rr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 
     await prisma.$executeRawUnsafe(
@@ -52,7 +66,7 @@ export async function POST(
         status: 'PENDING',
         currentDueDate: (borrow.dueDate ?? now),
         requestedDueDate,
-        message: 'Renewal request submitted for librarian approval',
+        message: `Renewal request submitted for librarian approval (${extensionDays} days extension)`,
       }
     })
 

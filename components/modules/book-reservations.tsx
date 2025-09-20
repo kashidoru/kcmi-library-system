@@ -432,6 +432,12 @@ export function BookReservations() {
   };
 
   const handleApproveReservation = async () => {
+    // Show confirmation dialog first
+    setConfirmAction("approve");
+    setShowConfirmDialog(true);
+  };
+
+  const handleApproveReservationConfirmed = async () => {
     // Notes are optional on approval; only required on rejection
     try {
       const response = await fetch(
@@ -527,10 +533,10 @@ export function BookReservations() {
         handleApproveRenewalRequest(selectedRenewal);
       } else {
         // Approve reservation
-        handleApproveReservation();
+        handleApproveReservationConfirmed();
       }
     } else if (confirmAction === "reject") {
-      handleRejectReservation();
+      handleRejectReservationConfirmed();
     } else if (confirmAction === "fulfill") {
       handleFulfillReservation();
     } else if (confirmAction === "process") {
@@ -549,6 +555,12 @@ export function BookReservations() {
       return;
     }
 
+    // Show confirmation dialog first
+    setConfirmAction("reject");
+    setShowConfirmDialog(true);
+  };
+
+  const handleRejectReservationConfirmed = async () => {
     try {
       const response = await fetch(
         `/api/book-reservations/${selectedReservation.id}`,

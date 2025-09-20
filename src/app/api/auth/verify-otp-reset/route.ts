@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const users = await prisma.$queryRaw`
       SELECT * FROM user 
       WHERE email = ${email} 
-      AND role IN ('LIBRARIAN', 'ADMIN') 
+      AND role IN ('STUDENT', 'TEACHER', 'LIBRARIAN', 'ADMIN') 
       AND status = 'ACTIVE'
       AND resetToken = ${cleanOTP}
       LIMIT 1

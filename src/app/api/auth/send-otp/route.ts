@@ -42,11 +42,11 @@ export async function POST(request: NextRequest) {
 
     console.log("Attempting to send OTP for email:", email);
 
-    // Find user with LIBRARIAN or ADMIN role using raw query
+    // Find user with any role (STUDENT, TEACHER, LIBRARIAN, ADMIN) using raw query
     const users = await prisma.$queryRaw`
       SELECT * FROM user 
       WHERE email = ${email} 
-      AND role IN ('LIBRARIAN', 'ADMIN') 
+      AND role IN ('STUDENT', 'TEACHER', 'LIBRARIAN', 'ADMIN') 
       AND status = 'ACTIVE'
       LIMIT 1
     `;

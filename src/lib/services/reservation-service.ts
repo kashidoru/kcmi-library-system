@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { sendReservationReadyEmail } from '@/lib/email-service'
 
 export class ReservationService {
   /**
@@ -81,16 +82,23 @@ export class ReservationService {
    */
   static async sendReservationReadyNotification(reservation: any): Promise<void> {
     try {
-      // This would integrate with your email service
       console.log(`ReservationService: Sending notification to ${reservation.user.email} for book "${reservation.book.title}"`)
       
-      // TODO: Implement actual email notification
-      // await sendReservationReadyEmail(reservation.user.email, {
-      //   userName: `${reservation.user.firstName} ${reservation.user.lastName}`,
-      //   bookTitle: reservation.book.title,
-      //   bookAuthor: reservation.book.author,
-      //   reservationId: reservation.id
-      // })
+      // Send actual email notification
+      const emailSent = await sendReservationReadyEmail(
+        reservation.user.email,
+        reservation.user.firstName,
+        reservation.user.lastName,
+        reservation.book.title,
+        reservation.book.author,
+        reservation.id
+      )
+      
+      if (emailSent) {
+        console.log(`ReservationService: Email notification sent successfully to ${reservation.user.email}`)
+      } else {
+        console.error(`ReservationService: Failed to send email notification to ${reservation.user.email}`)
+      }
       
     } catch (error) {
       console.error('ReservationService: Error sending notification:', error)

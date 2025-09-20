@@ -117,4 +117,22 @@ export class NotificationService {
       data: { userId: user.id }
     });
   }
+
+  // Create notification for reservation ready
+  static async notifyReservationReady(reservation: any, book: any, user: any) {
+    return this.createNotification({
+      type: 'reservation',
+      title: '📚 Your Reserved Book is Ready!',
+      message: `"${book.title}" by ${book.author} is now available for pickup. Please visit the library within 7 days.`,
+      module: 'reservations',
+      submodule: 'reservation-ready',
+      data: { 
+        reservationId: reservation.id, 
+        bookId: book.id, 
+        userId: user.id,
+        bookTitle: book.title,
+        bookAuthor: book.author
+      }
+    });
+  }
 }

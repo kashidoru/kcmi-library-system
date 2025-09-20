@@ -7,7 +7,7 @@ export async function DELETE(
 ) {
   try {
     const { id: userId, reservationId } = await params
-    const body = await request.json()
+    const body = await request.json().catch(() => ({}))
     const { reason } = body
 
     console.log('Mobile Cancel Reservation API: User', userId, 'cancelling reservation', reservationId)
@@ -103,6 +103,11 @@ export async function DELETE(
 
   } catch (error) {
     console.error('Mobile Cancel Reservation API Error:', error)
+    console.error('Error details:', {
+      message: error.message,
+      stack: error.stack,
+      name: error.name
+    })
     return NextResponse.json(
       { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
       { status: 500 }

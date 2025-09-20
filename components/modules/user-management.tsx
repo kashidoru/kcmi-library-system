@@ -854,7 +854,7 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle approve user (for pending registrations)
   const handleApproveUser = async (user: User) => {
     if (isActionLoading(`approve_${user.id}`)) return;
-    
+
     // Show confirmation dialog first
     setConfirmAction("approve");
     setConfirmUser(user);
@@ -866,14 +866,19 @@ export function UserManagement({ type }: UserManagementProps) {
     if (isActionLoading(`approve_${confirmUser.id}`)) return;
     startAction(`approve_${confirmUser.id}`);
     try {
-      await safeFetch(`/api/users/${confirmUser.id}/approve`, { method: "POST" });
+      await safeFetch(`/api/users/${confirmUser.id}/approve`, {
+        method: "POST",
+      });
       setIsViewDialogOpen(false);
       setConfirmAction(null);
       setConfirmUser(null);
-      toast.success(`${confirmUser.firstName} ${confirmUser.lastName} approved`, {
-        description: `They can now login on mobile. Email sent to ${confirmUser.email}`,
-        duration: 4000,
-      });
+      toast.success(
+        `${confirmUser.firstName} ${confirmUser.lastName} approved`,
+        {
+          description: `They can now login on mobile. Email sent to ${confirmUser.email}`,
+          duration: 4000,
+        }
+      );
       refreshUsers();
     } catch (error) {
       console.error("Error approving user:", error);
@@ -886,7 +891,7 @@ export function UserManagement({ type }: UserManagementProps) {
   // Handle reject user (for pending registrations)
   const handleRejectUser = async (user: User, note?: string) => {
     if (isActionLoading(`reject_${user.id}`)) return;
-    
+
     // Show confirmation dialog first
     setConfirmAction("reject");
     setConfirmUser(user);
@@ -902,15 +907,20 @@ export function UserManagement({ type }: UserManagementProps) {
       await safeFetch(`/api/users/${confirmUser.id}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rejectionReason: rejectionNote || "No reason provided" }),
+        body: JSON.stringify({
+          rejectionReason: rejectionNote || "No reason provided",
+        }),
       });
       setIsViewDialogOpen(false);
       setConfirmAction(null);
       setConfirmUser(null);
-      toast.success(`${confirmUser.firstName} ${confirmUser.lastName} rejected`, {
-        description: `User account deleted. Email notification sent.`,
-        duration: 3000,
-      });
+      toast.success(
+        `${confirmUser.firstName} ${confirmUser.lastName} rejected`,
+        {
+          description: `User account deleted. Email notification sent.`,
+          duration: 3000,
+        }
+      );
       refreshUsers();
       setRejectionNote(""); // Clear the rejection note
     } catch (error) {

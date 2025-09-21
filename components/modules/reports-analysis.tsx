@@ -148,10 +148,10 @@ export function ReportsAnalysis({
   });
 
   // Debug logging for overdue fines
-  if (selectedReport === 'overdue-fines') {
-    console.log('Safe report data length:', safeReportData.length);
-    console.log('Filtered report data length:', filteredReportData.length);
-    console.log('Year filters:', { fromYear, toYear });
+  if (selectedReport === "overdue-fines") {
+    console.log("Safe report data length:", safeReportData.length);
+    console.log("Filtered report data length:", filteredReportData.length);
+    console.log("Year filters:", { fromYear, toYear });
   }
 
   const reportTypes = [
@@ -289,8 +289,10 @@ export function ReportsAnalysis({
 
         console.log(`Received data for ${selectedReport}:`, normalized);
         console.log(`Data length: ${normalized.length}`);
-        if (selectedReport === 'overdue-fines') {
-          console.log('Overdue fines data details:', normalized);
+        if (selectedReport === "overdue-fines") {
+          console.log("Overdue fines data details:", normalized);
+          console.log("First fine record:", normalized[0]);
+          console.log("Fine record keys:", normalized[0] ? Object.keys(normalized[0]) : "No records");
         }
         setReportData(normalized);
       } else {
@@ -1563,7 +1565,9 @@ export function ReportsAnalysis({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredReportData.slice(0, 10).map((fine: any) => (
+                  {filteredReportData.slice(0, 10).map((fine: any) => {
+                    console.log('Rendering fine record:', fine);
+                    return (
                     <TableRow key={fine.id}>
                       <TableCell className="text-gray-900">
                         {fine.fineType || "Overdue fine"}
@@ -1619,7 +1623,8 @@ export function ReportsAnalysis({
                         )}
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </CardContent>

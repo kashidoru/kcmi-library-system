@@ -1541,9 +1541,12 @@ export function ReportsAnalysis({
                   <TableRow>
                     <TableHead className="text-gray-700">Fine Type</TableHead>
                     <TableHead className="text-gray-700">Borrower</TableHead>
-                    <TableHead className="text-gray-700">Amount</TableHead>
+                    <TableHead className="text-gray-700">Book Title</TableHead>
+                    <TableHead className="text-gray-700">Days Overdue</TableHead>
+                    <TableHead className="text-gray-700">Amount Due</TableHead>
                     <TableHead className="text-gray-700">Status</TableHead>
                     <TableHead className="text-gray-700">Date Issued</TableHead>
+                    <TableHead className="text-gray-700">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1556,6 +1559,12 @@ export function ReportsAnalysis({
                         {fine.user
                           ? `${fine.user.firstName} ${fine.user.lastName}`
                           : "Unknown"}
+                      </TableCell>
+                      <TableCell className="text-gray-900">
+                        {fine.book?.title || "Unknown Book"}
+                      </TableCell>
+                      <TableCell className="text-gray-900 font-medium">
+                        {fine.daysOverdue || 0} days
                       </TableCell>
                       <TableCell className="text-gray-900 font-medium">
                         ₱{Number(fine.amountDue || fine.amount).toFixed(2)}
@@ -1572,6 +1581,22 @@ export function ReportsAnalysis({
                       </TableCell>
                       <TableCell className="text-gray-600">
                         {new Date(fine.dateIssued).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell>
+                        {fine.status === "UNPAID" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedLostDamagedReport(fine);
+                              setShowPaymentDialog(true);
+                            }}
+                            className="text-xs"
+                          >
+                            <DollarSign className="w-3 h-3 mr-1" />
+                            Mark Paid
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}

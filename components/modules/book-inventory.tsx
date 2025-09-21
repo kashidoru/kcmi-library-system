@@ -1210,7 +1210,7 @@ export function BookInventory() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>{getConditionBadge(book.condition)}</TableCell>
+                      <TableCell>{getBookConditionBadge(book)}</TableCell>
                       <TableCell>
                         {getAvailabilityBadge(book.availabilityStatus)}
                       </TableCell>
@@ -2466,6 +2466,34 @@ function getConditionBadge(condition: string) {
       {style.label}
     </Badge>
   );
+}
+
+// Helper function to get book condition badge based on copies
+function getBookConditionBadge(book: Book) {
+  if (!book.copies || book.copies.length === 0) {
+    return <Badge className="bg-gray-100 text-gray-600 border-0">No Copies</Badge>;
+  }
+
+  // Count conditions
+  const conditionCounts: { [key: string]: number } = {};
+  book.copies.forEach((copy: BookCopy) => {
+    conditionCounts[copy.condition] = (conditionCounts[copy.condition] || 0) + 1;
+  });
+
+  // Find the most common condition
+  const mostCommonCondition = Object.keys(conditionCounts).reduce((a, b) => 
+    conditionCounts[a] > conditionCounts[b] ? a : b
+  );
+
+  // Check if all copies have the same condition
+  const allSameCondition = Object.keys(conditionCounts).length === 1;
+
+  if (allSameCondition) {
+    return getConditionBadge(mostCommonCondition);
+  } else {
+    // Multiple different conditions
+    return <Badge className="bg-purple-100 text-purple-800 border-0">Mixed</Badge>;
+  }
 }
 
 // Helper function to get availability badge

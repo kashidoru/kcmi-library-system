@@ -9,12 +9,12 @@ export async function GET(request: NextRequest) {
 
     console.log('Overdue Fines API: Starting request...', { status, userId });
 
-    // Get all active borrow transactions that are overdue
+    // Get all active borrow transactions that are due today or overdue
     const overdueTransactions = await prisma.borrowtransaction.findMany({
       where: {
         status: 'ACTIVE',
         dueDate: {
-          lt: new Date() // Due date is in the past
+          lte: new Date() // Due date is today or in the past
         },
         ...(userId && { userId })
       },

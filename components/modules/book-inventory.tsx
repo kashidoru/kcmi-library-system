@@ -2452,15 +2452,21 @@ export function BookInventory() {
 // Helper function to get condition badge
 function getConditionBadge(condition: string) {
   const conditionStyles = {
-    EXCELLENT: { bg: "bg-green-100", text: "text-green-800", label: "Excellent" },
+    EXCELLENT: {
+      bg: "bg-green-100",
+      text: "text-green-800",
+      label: "Excellent",
+    },
     GOOD: { bg: "bg-blue-100", text: "text-blue-800", label: "Good" },
-    FAIR: { bg: "bg-yellow-200", text: "text-yellow-900", label: "Fair" },
+    FAIR: { bg: "bg-yellow-300", text: "text-yellow-900", label: "Fair" },
     POOR: { bg: "bg-orange-100", text: "text-orange-800", label: "Poor" },
     DAMAGED: { bg: "bg-red-100", text: "text-red-800", label: "Damaged" },
   };
 
-  const style = conditionStyles[condition as keyof typeof conditionStyles] || conditionStyles.FAIR;
-  
+  const style =
+    conditionStyles[condition as keyof typeof conditionStyles] ||
+    conditionStyles.FAIR;
+
   return (
     <Badge className={`${style.bg} ${style.text} border-0`}>
       {style.label}
@@ -2471,17 +2477,20 @@ function getConditionBadge(condition: string) {
 // Helper function to get book condition badge based on copies
 function getBookConditionBadge(book: Book) {
   if (!book.copies || book.copies.length === 0) {
-    return <Badge className="bg-gray-100 text-gray-600 border-0">No Copies</Badge>;
+    return (
+      <Badge className="bg-gray-100 text-gray-600 border-0">No Copies</Badge>
+    );
   }
 
   // Count conditions
   const conditionCounts: { [key: string]: number } = {};
   book.copies.forEach((copy: BookCopy) => {
-    conditionCounts[copy.condition] = (conditionCounts[copy.condition] || 0) + 1;
+    conditionCounts[copy.condition] =
+      (conditionCounts[copy.condition] || 0) + 1;
   });
 
   // Find the most common condition
-  const mostCommonCondition = Object.keys(conditionCounts).reduce((a, b) => 
+  const mostCommonCondition = Object.keys(conditionCounts).reduce((a, b) =>
     conditionCounts[a] > conditionCounts[b] ? a : b
   );
 
@@ -2492,22 +2501,33 @@ function getBookConditionBadge(book: Book) {
     return getConditionBadge(mostCommonCondition);
   } else {
     // Multiple different conditions
-    return <Badge className="bg-purple-100 text-purple-800 border-0">Mixed</Badge>;
+    return (
+      <Badge className="bg-purple-100 text-purple-800 border-0">Mixed</Badge>
+    );
   }
 }
 
 // Helper function to get availability badge
 function getAvailabilityBadge(status: string) {
   const statusStyles = {
-    AVAILABLE: { bg: "bg-green-100", text: "text-green-800", label: "Available" },
+    AVAILABLE: {
+      bg: "bg-green-100",
+      text: "text-green-800",
+      label: "Available",
+    },
     BORROWED: { bg: "bg-blue-100", text: "text-blue-800", label: "Borrowed" },
-    RESERVED: { bg: "bg-yellow-100", text: "text-yellow-800", label: "Reserved" },
+    RESERVED: {
+      bg: "bg-yellow-100",
+      text: "text-yellow-800",
+      label: "Reserved",
+    },
     LOST: { bg: "bg-red-100", text: "text-red-800", label: "Lost" },
     DAMAGED: { bg: "bg-red-100", text: "text-red-800", label: "Damaged" },
   };
 
-  const style = statusStyles[status as keyof typeof statusStyles] || statusStyles.AVAILABLE;
-  
+  const style =
+    statusStyles[status as keyof typeof statusStyles] || statusStyles.AVAILABLE;
+
   return (
     <Badge className={`${style.bg} ${style.text} border-0`}>
       {style.label}

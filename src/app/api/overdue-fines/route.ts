@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
 
       // Use existing fine if available, otherwise create a virtual fine
       const existingFine = transaction.fine;
-      const amountPaid = existingFine ? Number(existingFine.amountPaid) : 0;
+      const amountPaid = existingFine ? Number(existingFine.amountPaid) || 0 : 0;
       const amountDue = fineAmount - amountPaid;
 
       return {

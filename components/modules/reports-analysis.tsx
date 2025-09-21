@@ -1567,7 +1567,7 @@ export function ReportsAnalysis({
                         {fine.daysOverdue || 0} days
                       </TableCell>
                       <TableCell className="text-gray-900 font-medium">
-                        ₱{Number(fine.amountDue || fine.amount).toFixed(2)}
+                        ₱{Number(fine.amountDue || fine.amount || 0).toFixed(2)}
                       </TableCell>
                       <TableCell>
                         <Badge

@@ -145,12 +145,13 @@ export async function GET(request: Request) {
 
     // Transform books to include accurate availability data
     const transformedBooks = booksWithCounts.map(book => {
-      const totalCopies = book.bookcopy.length
-      const availableCopies = book.bookcopy.filter(copy => copy.status === 'AVAILABLE').length
-      const borrowedCopies = book.bookcopy.filter(copy => copy.status === 'BORROWED').length
-      const reservedCopies = book.bookcopy.filter(copy => copy.status === 'RESERVED').length
-      const damagedCopies = book.bookcopy.filter(copy => copy.status === 'DAMAGED').length
-      const borrowCount = book.bookcopy.reduce((sum, copy) => sum + (copy._count?.borrowtransaction || 0), 0)
+      console.log(`Processing book ${book.id}: bookcopy length = ${book.bookcopy?.length || 0}`)
+      const totalCopies = book.bookcopy?.length || 0
+      const availableCopies = book.bookcopy?.filter(copy => copy.status === 'AVAILABLE').length || 0
+      const borrowedCopies = book.bookcopy?.filter(copy => copy.status === 'BORROWED').length || 0
+      const reservedCopies = book.bookcopy?.filter(copy => copy.status === 'RESERVED').length || 0
+      const damagedCopies = book.bookcopy?.filter(copy => copy.status === 'DAMAGED').length || 0
+      const borrowCount = book.bookcopy?.reduce((sum, copy) => sum + (copy._count?.borrowtransaction || 0), 0) || 0
 
       // Determine overall availability status
       let availabilityStatus = 'AVAILABLE'
@@ -172,7 +173,7 @@ export async function GET(request: Request) {
         availabilityStatus,
         borrowCount,
         // Include copies data for frontend display
-        copies: book.bookcopy.map(copy => ({
+        copies: book.bookcopy?.map(copy => ({
           id: copy.id,
           copyNumber: copy.copyNumber,
           condition: copy.condition,
@@ -180,7 +181,7 @@ export async function GET(request: Request) {
           location: copy.location,
           dateAcquired: copy.dateAcquired,
           lastUpdated: copy.lastUpdated
-        }))
+        })) || []
       }
     })
 

@@ -1542,7 +1542,9 @@ export function ReportsAnalysis({
                     <TableHead className="text-gray-700">Fine Type</TableHead>
                     <TableHead className="text-gray-700">Borrower</TableHead>
                     <TableHead className="text-gray-700">Book Title</TableHead>
-                    <TableHead className="text-gray-700">Days Overdue</TableHead>
+                    <TableHead className="text-gray-700">
+                      Days Overdue
+                    </TableHead>
                     <TableHead className="text-gray-700">Amount Due</TableHead>
                     <TableHead className="text-gray-700">Status</TableHead>
                     <TableHead className="text-gray-700">Date Issued</TableHead>
@@ -1567,7 +1569,14 @@ export function ReportsAnalysis({
                         {fine.daysOverdue || 0} days
                       </TableCell>
                       <TableCell className="text-gray-900 font-medium">
-                        ₱{Number(fine.amountDue || fine.amount || 0).toFixed(2)}
+                        ₱
+                        {(() => {
+                          const amount = fine.amountDue || fine.amount || 0;
+                          const numAmount = Number(amount);
+                          return isNaN(numAmount)
+                            ? "0.00"
+                            : numAmount.toFixed(2);
+                        })()}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -1730,7 +1739,9 @@ export function ReportsAnalysis({
                         {record.bookTitle || "Unknown"}
                       </TableCell>
                       <TableCell>
-                        {getConditionBadge(record.previousCondition || "Unknown")}
+                        {getConditionBadge(
+                          record.previousCondition || "Unknown"
+                        )}
                       </TableCell>
                       <TableCell>
                         {getConditionBadge(record.newCondition || "Unknown")}
@@ -2021,15 +2032,21 @@ export function ReportsAnalysis({
 // Helper function to get condition badge
 function getConditionBadge(condition: string) {
   const conditionStyles = {
-    EXCELLENT: { bg: "bg-green-100", text: "text-green-800", label: "Excellent" },
+    EXCELLENT: {
+      bg: "bg-green-100",
+      text: "text-green-800",
+      label: "Excellent",
+    },
     GOOD: { bg: "bg-blue-100", text: "text-blue-800", label: "Good" },
     FAIR: { bg: "bg-yellow-200", text: "text-yellow-900", label: "Fair" },
     POOR: { bg: "bg-orange-100", text: "text-orange-800", label: "Poor" },
     DAMAGED: { bg: "bg-red-100", text: "text-red-800", label: "Damaged" },
   };
 
-  const style = conditionStyles[condition as keyof typeof conditionStyles] || conditionStyles.FAIR;
-  
+  const style =
+    conditionStyles[condition as keyof typeof conditionStyles] ||
+    conditionStyles.FAIR;
+
   return (
     <Badge className={`${style.bg} ${style.text} border-0 text-xs`}>
       {style.label}

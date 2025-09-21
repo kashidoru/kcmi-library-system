@@ -70,7 +70,7 @@ export async function PATCH(
           },
         });
 
-        // Create notification for approved reservation
+        // Create notification for approved reservation (user-specific)
         await NotificationService.createNotification({
           type: 'reservation',
           title: '📚 Reservation Approved!',
@@ -83,7 +83,8 @@ export async function PATCH(
             userId: reservation.user.id,
             bookTitle: reservation.book.title,
             bookAuthor: reservation.book.author
-          }
+          },
+          target: 'user' // Only for the user
         });
 
         return NextResponse.json({
@@ -111,7 +112,7 @@ export async function PATCH(
           },
         });
 
-        // Create notification for ready reservation
+        // Create notification for ready reservation (user-specific)
         await NotificationService.createNotification({
           type: 'reservation',
           title: '📚 Your Reserved Book is Ready!',
@@ -124,7 +125,8 @@ export async function PATCH(
             userId: reservation.user.id,
             bookTitle: reservation.book.title,
             bookAuthor: reservation.book.author
-          }
+          },
+          target: 'user' // Only for the user
         });
 
         return NextResponse.json({
@@ -175,7 +177,7 @@ export async function PATCH(
       },
     });
 
-    // Create notification for rejected reservation
+    // Create notification for rejected reservation (user-specific)
     if (status.toUpperCase() === "REJECTED") {
       await NotificationService.createNotification({
         type: 'reservation',
@@ -190,7 +192,8 @@ export async function PATCH(
           bookTitle: reservation.book.title,
           bookAuthor: reservation.book.author,
           reason: notes
-        }
+        },
+        target: 'user' // Only for the user
       });
     }
 

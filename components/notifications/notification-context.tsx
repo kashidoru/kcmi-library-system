@@ -60,10 +60,10 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     setUnreadCount(count);
   }, [notifications]);
 
-  // Fetch notifications from API
+  // Fetch notifications from API (admin only)
   const fetchNotifications = async () => {
     try {
-      const response = await fetch("/api/notifications");
+      const response = await fetch("/api/notifications?target=admin");
       if (response.ok) {
         const data = await response.json();
         const fetchedNotifications = data.map((item: any) => ({

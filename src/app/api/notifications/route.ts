@@ -8,6 +8,7 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get('type');
     const read = searchParams.get('read');
     const userId = searchParams.get('userId');
+    const target = searchParams.get('target'); // 'user', 'admin', or 'both'
     const limit = parseInt(searchParams.get('limit') || '50');
 
     // Build where clause
@@ -21,26 +22,45 @@ export async function GET(request: NextRequest) {
       whereClause.read = read === 'true';
     }
 
+    // Filter by target audience
+    if (target) {
+      whereClause.OR = [
+        { target: target },
+        { target: 'both' }
+      ];
+    }
+
     // If userId is provided, filter for user-specific notifications only
     if (userId) {
-      whereClause.OR = [
-        // Notifications where data contains the userId (exact match)
+      whereClause.AND = [
         {
-          data: {
-            contains: `"userId":"${userId}"`
-          }
+          OR: [
+            // Notifications where data contains the userId (exact match)
+            {
+              data: {
+                contains: `"userId":"${userId}"`
+              }
+            },
+            // Notifications where data contains the user ID with space
+            {
+              data: {
+                contains: `"userId": "${userId}"`
+              }
+            },
+            // Notifications where data contains the user ID without quotes
+            {
+              data: {
+                contains: `userId:${userId}`
+              }
+            }
+          ]
         },
-        // Notifications where data contains the user ID with space
+        // Only show user-targeted notifications
         {
-          data: {
-            contains: `"userId": "${userId}"`
-          }
-        },
-        // Notifications where data contains the user ID without quotes
-        {
-          data: {
-            contains: `userId:${userId}`
-          }
+          OR: [
+            { target: 'user' },
+            { target: 'both' }
+          ]
         }
       ];
     }

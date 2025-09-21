@@ -68,6 +68,9 @@ export class ReservationService {
       // Send notification to user
       await this.sendReservationReadyNotification(nextReservation)
 
+      // Send notification to librarians about available book with reservation
+      await this.sendBookAvailableNotification(nextReservation.book, nextReservation)
+
       console.log('ReservationService: Successfully fulfilled reservation:', nextReservation.id)
       return true
 
@@ -95,6 +98,38 @@ export class ReservationService {
       
     } catch (error) {
       console.error('ReservationService: Error creating notification:', error)
+    }
+  }
+
+  /**
+   * Send notification to librarians when book becomes available for reservation
+   */
+  static async sendBookAvailableNotification(book: any, reservation: any): Promise<void> {
+    try {
+      console.log(`ReservationService: Creating librarian notification for book "${book.title}" with reservation`)
+      
+      // Create notification for librarians
+      await NotificationService.createNotification({
+        type: 'reservation',
+        title: '📚 Book Available for Reservation',
+        message: `"${book.title}" is now available and has been assigned to ${reservation.user.firstName} ${reservation.user.lastName}'s reservation.`,
+        module: 'reservations',
+        submodule: 'book-available',
+        data: {
+          bookId: book.id,
+          bookTitle: book.title,
+          bookAuthor: book.author,
+          reservationId: reservation.id,
+          userId: reservation.user.id,
+          userName: `${reservation.user.firstName} ${reservation.user.lastName}`
+        },
+        target: 'admin' // Only for librarians
+      })
+      
+      console.log(`ReservationService: Librarian notification created successfully for book "${book.title}"`)
+      
+    } catch (error) {
+      console.error('ReservationService: Error creating librarian notification:', error)
     }
   }
 

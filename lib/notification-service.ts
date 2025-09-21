@@ -7,6 +7,7 @@ export interface CreateNotificationParams {
   module: string;
   submodule?: string;
   data?: any;
+  target?: 'user' | 'admin' | 'both'; // New field to specify target audience
 }
 
 export class NotificationService {
@@ -20,6 +21,7 @@ export class NotificationService {
           module: params.module,
           submodule: params.submodule,
           data: params.data ? JSON.stringify(params.data) : null,
+          target: params.target || 'both', // Default to 'both' for backward compatibility
           timestamp: new Date(),
           read: false,
         },
@@ -42,7 +44,8 @@ export class NotificationService {
       message: `${user.firstName} ${user.lastName} has registered and is pending approval`,
       module: 'user',
       submodule: role === 'student' ? 'students-accounts' : role === 'teacher' ? 'teacher-accounts' : 'librarian-accounts',
-      data: { userId: user.id, role: user.role }
+      data: { userId: user.id, role: user.role },
+      target: 'admin' // Only for librarians
     });
   }
 
@@ -53,7 +56,8 @@ export class NotificationService {
       title: 'New book reservation',
       message: `${user.firstName} ${user.lastName} reserved "${book.title}"`,
       module: 'reservations',
-      data: { reservationId: reservation.id, bookId: book.id, userId: user.id }
+      data: { reservationId: reservation.id, bookId: book.id, userId: user.id },
+      target: 'admin' // Only for librarians
     });
   }
 

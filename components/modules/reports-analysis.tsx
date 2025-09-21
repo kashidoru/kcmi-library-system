@@ -203,6 +203,7 @@ export function ReportsAnalysis({
   // Fetch real data based on selected report type
   const fetchReportData = async () => {
     setLoading(true);
+    setReportData([]); // Clear previous data immediately
     try {
       let endpoint = "";
       let params = new URLSearchParams();
@@ -242,6 +243,7 @@ export function ReportsAnalysis({
         ? `${endpoint}?${params.toString()}`
         : endpoint;
       console.log(`Fetching data from: ${url}`);
+      console.log(`Selected report type: ${selectedReport}`);
 
       const response = await fetch(url);
 
@@ -292,7 +294,10 @@ export function ReportsAnalysis({
         if (selectedReport === "overdue-fines") {
           console.log("Overdue fines data details:", normalized);
           console.log("First fine record:", normalized[0]);
-          console.log("Fine record keys:", normalized[0] ? Object.keys(normalized[0]) : "No records");
+          console.log(
+            "Fine record keys:",
+            normalized[0] ? Object.keys(normalized[0]) : "No records"
+          );
         }
         setReportData(normalized);
       } else {
@@ -1566,63 +1571,63 @@ export function ReportsAnalysis({
                 </TableHeader>
                 <TableBody>
                   {filteredReportData.slice(0, 10).map((fine: any) => {
-                    console.log('Rendering fine record:', fine);
+                    console.log("Rendering fine record:", fine);
                     return (
-                    <TableRow key={fine.id}>
-                      <TableCell className="text-gray-900">
-                        {fine.fineType || "Overdue fine"}
-                      </TableCell>
-                      <TableCell className="text-gray-900">
-                        {fine.user
-                          ? `${fine.user.firstName} ${fine.user.lastName}`
-                          : "Unknown"}
-                      </TableCell>
-                      <TableCell className="text-gray-900">
-                        {fine.book?.title || "Unknown Book"}
-                      </TableCell>
-                      <TableCell className="text-gray-900 font-medium">
-                        {fine.daysOverdue || 0} days
-                      </TableCell>
-                      <TableCell className="text-gray-900 font-medium">
-                        ₱
-                        {(() => {
-                          const amount = fine.amountDue || fine.amount || 0;
-                          const numAmount = Number(amount);
-                          return isNaN(numAmount)
-                            ? "0.00"
-                            : numAmount.toFixed(2);
-                        })()}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            fine.status === "PAID" ? "default" : "destructive"
-                          }
-                          className="text-xs"
-                        >
-                          {fine.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-gray-600">
-                        {new Date(fine.dateIssued).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        {fine.status === "UNPAID" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedLostDamagedReport(fine);
-                              setShowPaymentDialog(true);
-                            }}
+                      <TableRow key={fine.id}>
+                        <TableCell className="text-gray-900">
+                          {fine.fineType || "Overdue fine"}
+                        </TableCell>
+                        <TableCell className="text-gray-900">
+                          {fine.user
+                            ? `${fine.user.firstName} ${fine.user.lastName}`
+                            : "Unknown"}
+                        </TableCell>
+                        <TableCell className="text-gray-900">
+                          {fine.book?.title || "Unknown Book"}
+                        </TableCell>
+                        <TableCell className="text-gray-900 font-medium">
+                          {fine.daysOverdue || 0} days
+                        </TableCell>
+                        <TableCell className="text-gray-900 font-medium">
+                          ₱
+                          {(() => {
+                            const amount = fine.amountDue || fine.amount || 0;
+                            const numAmount = Number(amount);
+                            return isNaN(numAmount)
+                              ? "0.00"
+                              : numAmount.toFixed(2);
+                          })()}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              fine.status === "PAID" ? "default" : "destructive"
+                            }
                             className="text-xs"
                           >
-                            <DollarSign className="w-3 h-3 mr-1" />
-                            Mark Paid
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
+                            {fine.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-gray-600">
+                          {new Date(fine.dateIssued).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          {fine.status === "UNPAID" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedLostDamagedReport(fine);
+                                setShowPaymentDialog(true);
+                              }}
+                              className="text-xs"
+                            >
+                              <DollarSign className="w-3 h-3 mr-1" />
+                              Mark Paid
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
                 </TableBody>

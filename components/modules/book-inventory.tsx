@@ -2454,7 +2454,7 @@ function getConditionBadge(condition: string) {
   const conditionStyles = {
     EXCELLENT: { bg: "bg-green-100", text: "text-green-800", label: "Excellent" },
     GOOD: { bg: "bg-blue-100", text: "text-blue-800", label: "Good" },
-    FAIR: { bg: "bg-yellow-100", text: "text-yellow-800", label: "Fair" },
+    FAIR: { bg: "bg-yellow-200", text: "text-yellow-900", label: "Fair" },
     POOR: { bg: "bg-orange-100", text: "text-orange-800", label: "Poor" },
     DAMAGED: { bg: "bg-red-100", text: "text-red-800", label: "Damaged" },
   };

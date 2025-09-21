@@ -1705,36 +1705,10 @@ export function ReportsAnalysis({
                         {record.bookTitle || "Unknown"}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            record.previousCondition === "EXCELLENT"
-                              ? "default"
-                              : record.previousCondition === "GOOD"
-                              ? "secondary"
-                              : record.previousCondition === "FAIR"
-                              ? "outline"
-                              : "destructive"
-                          }
-                          className="text-xs"
-                        >
-                          {record.previousCondition || "Unknown"}
-                        </Badge>
+                        {getConditionBadge(record.previousCondition || "Unknown")}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            record.newCondition === "EXCELLENT"
-                              ? "default"
-                              : record.newCondition === "GOOD"
-                              ? "secondary"
-                              : record.newCondition === "FAIR"
-                              ? "outline"
-                              : "destructive"
-                          }
-                          className="text-xs"
-                        >
-                          {record.newCondition || "Unknown"}
-                        </Badge>
+                        {getConditionBadge(record.newCondition || "Unknown")}
                       </TableCell>
                       <TableCell className="text-gray-600">
                         {new Date(record.changeDate).toLocaleDateString()}
@@ -2016,5 +1990,24 @@ export function ReportsAnalysis({
         </Dialog>
       </div>
     </div>
+  );
+}
+
+// Helper function to get condition badge
+function getConditionBadge(condition: string) {
+  const conditionStyles = {
+    EXCELLENT: { bg: "bg-green-100", text: "text-green-800", label: "Excellent" },
+    GOOD: { bg: "bg-blue-100", text: "text-blue-800", label: "Good" },
+    FAIR: { bg: "bg-yellow-200", text: "text-yellow-900", label: "Fair" },
+    POOR: { bg: "bg-orange-100", text: "text-orange-800", label: "Poor" },
+    DAMAGED: { bg: "bg-red-100", text: "text-red-800", label: "Damaged" },
+  };
+
+  const style = conditionStyles[condition as keyof typeof conditionStyles] || conditionStyles.FAIR;
+  
+  return (
+    <Badge className={`${style.bg} ${style.text} border-0 text-xs`}>
+      {style.label}
+    </Badge>
   );
 }

@@ -170,36 +170,38 @@ export function BookConditionHistory() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/book-condition-history", {
-        method: "POST",
+      // Call the book copy condition update API which updates both the copy and creates history
+      const response = await fetch(`/api/book-copies/${formData.bookCopyId}/condition`, {
+        method: "PUT",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          ...formData,
-          librarianId: user?.id || "unknown",
+          condition: formData.newCondition,
+          reason: formData.reason,
         }),
       });
 
       if (!response.ok) {
-        throw new Error("Failed to record condition change");
+        throw new Error("Failed to update book copy condition");
       }
 
-      const newChange = await response.json();
-      setConditionHistory((prev) => [newChange, ...prev]);
+      // Refresh the data
+      await fetchConditionHistory();
+      await fetchBookCopies();
 
       toast({
         title: "Success",
-        description: "Condition change recorded successfully.",
+        description: "Book condition updated successfully.",
       });
 
       setIsAddDialogOpen(false);
       setFormData({ bookCopyId: "", newCondition: "", reason: "" });
     } catch (error) {
-      console.error("Error adding condition change:", error);
+      console.error("Error updating book condition:", error);
       toast({
         title: "Error",
-        description: "Failed to record condition change.",
+        description: "Failed to update book condition.",
         variant: "destructive",
       });
     } finally {
@@ -236,10 +238,7 @@ export function BookConditionHistory() {
         );
       case "FAIR":
         return (
-          <Badge
-            variant="outline"
-            className="border-yellow-500 text-yellow-700"
-          >
+          <Badge className="bg-yellow-200 text-yellow-900 border-yellow-300">
             🟠 Fair
           </Badge>
         );

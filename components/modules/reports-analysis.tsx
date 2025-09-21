@@ -147,6 +147,13 @@ export function ReportsAnalysis({
     return true;
   });
 
+  // Debug logging for overdue fines
+  if (selectedReport === 'overdue-fines') {
+    console.log('Safe report data length:', safeReportData.length);
+    console.log('Filtered report data length:', filteredReportData.length);
+    console.log('Year filters:', { fromYear, toYear });
+  }
+
   const reportTypes = [
     {
       value: "total-borrowed",
@@ -281,6 +288,10 @@ export function ReportsAnalysis({
         }
 
         console.log(`Received data for ${selectedReport}:`, normalized);
+        console.log(`Data length: ${normalized.length}`);
+        if (selectedReport === 'overdue-fines') {
+          console.log('Overdue fines data details:', normalized);
+        }
         setReportData(normalized);
       } else {
         const errorText = await response.text();

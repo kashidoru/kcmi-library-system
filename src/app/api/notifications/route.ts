@@ -21,25 +21,25 @@ export async function GET(request: NextRequest) {
       whereClause.read = read === 'true';
     }
 
-    // If userId is provided, filter for user-specific notifications
+    // If userId is provided, filter for user-specific notifications only
     if (userId) {
       whereClause.OR = [
-        // Notifications where data contains the userId
+        // Notifications where data contains the userId (exact match)
         {
           data: {
             contains: `"userId":"${userId}"`
           }
         },
-        // Notifications where data contains the user ID in different formats
+        // Notifications where data contains the user ID with space
         {
           data: {
             contains: `"userId": "${userId}"`
           }
         },
-        // System-wide notifications that should be shown to all users
+        // Notifications where data contains the user ID without quotes
         {
-          type: {
-            in: ['reservation', 'overdue', 'fine']
+          data: {
+            contains: `userId:${userId}`
           }
         }
       ];

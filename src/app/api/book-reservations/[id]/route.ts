@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { NotificationService } from "@/lib/notification-service";
 
 export async function PATCH(
   request: NextRequest,
@@ -69,6 +70,22 @@ export async function PATCH(
           },
         });
 
+        // Create notification for approved reservation
+        await NotificationService.createNotification({
+          type: 'reservation',
+          title: '📚 Reservation Approved!',
+          message: `Your reservation for "${reservation.book.title}" has been approved and is queued. You'll be notified when it's ready for pickup.`,
+          module: 'reservations',
+          submodule: 'reservation-approved',
+          data: {
+            reservationId: updatedReservation.id,
+            bookId: reservation.book.id,
+            userId: reservation.user.id,
+            bookTitle: reservation.book.title,
+            bookAuthor: reservation.book.author
+          }
+        });
+
         return NextResponse.json({
           success: true,
           message: "Reservation approved and queued. User will be notified when book becomes available.",
@@ -92,6 +109,22 @@ export async function PATCH(
             fulfilledDate: new Date(),
             updated_at: new Date(),
           },
+        });
+
+        // Create notification for ready reservation
+        await NotificationService.createNotification({
+          type: 'reservation',
+          title: '📚 Your Reserved Book is Ready!',
+          message: `"${reservation.book.title}" by ${reservation.book.author} is now available for pickup. Please visit the library within 7 days.`,
+          module: 'reservations',
+          submodule: 'reservation-ready',
+          data: {
+            reservationId: updatedReservation.id,
+            bookId: reservation.book.id,
+            userId: reservation.user.id,
+            bookTitle: reservation.book.title,
+            bookAuthor: reservation.book.author
+          }
         });
 
         return NextResponse.json({
@@ -141,6 +174,25 @@ export async function PATCH(
         },
       },
     });
+
+    // Create notification for rejected reservation
+    if (status.toUpperCase() === "REJECTED") {
+      await NotificationService.createNotification({
+        type: 'reservation',
+        title: '❌ Reservation Rejected',
+        message: `Your reservation for "${reservation.book.title}" has been rejected. ${notes ? `Reason: ${notes}` : ''}`,
+        module: 'reservations',
+        submodule: 'reservation-rejected',
+        data: {
+          reservationId: updatedReservation.id,
+          bookId: reservation.book.id,
+          userId: reservation.user.id,
+          bookTitle: reservation.book.title,
+          bookAuthor: reservation.book.author,
+          reason: notes
+        }
+      });
+    }
 
     return NextResponse.json(updatedReservation);
   } catch (error) {

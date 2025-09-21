@@ -171,8 +171,16 @@ export async function GET(request: Request) {
         borrowedCopies,
         availabilityStatus,
         borrowCount,
-        // Remove the bookcopy field to avoid confusion
-        bookcopy: undefined
+        // Include copies data for frontend display
+        copies: book.bookcopy.map(copy => ({
+          id: copy.id,
+          copyNumber: copy.copyNumber,
+          condition: copy.condition,
+          status: copy.status,
+          location: copy.location,
+          dateAcquired: copy.dateAcquired,
+          lastUpdated: copy.lastUpdated
+        }))
       }
     })
 

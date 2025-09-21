@@ -52,10 +52,10 @@ export async function GET(request: NextRequest) {
       
       // Calculate fine amount according to KCMI rules
       let fineAmount = 0;
-      if (daysOverdue > 0) {
+      if (daysOverdue >= 0) { // Changed from > 0 to >= 0 to include 0 days overdue
         if (daysOverdue <= 25) {
-          // Days 1-25: ₱2 first day, ₱1 each additional day
-          fineAmount = 2 + (daysOverdue - 1);
+          // Days 0-25: ₱2 first day, ₱1 each additional day
+          fineAmount = 2 + Math.max(0, daysOverdue - 1); // Ensure minimum ₱2 for day 0
         } else {
           // Day 26 onwards: ₱25 per day (accumulating)
           const baseFine = 2 + 24; // ₱2 + 24 days × ₱1 = ₱26
@@ -97,7 +97,11 @@ export async function GET(request: NextRequest) {
 
     console.log('Overdue Fines API: Returning fines:', filteredFines.length);
 
-    return NextResponse.json(filteredFines);
+    return NextResponse.json({
+      success: true,
+      data: filteredFines,
+      count: filteredFines.length
+    });
   } catch (error) {
     console.error("Overdue Fines API: Error fetching overdue fines:", error);
     return NextResponse.json(

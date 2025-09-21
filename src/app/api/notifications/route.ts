@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
     const read = searchParams.get('read');
+    const userId = searchParams.get('userId');
     const limit = parseInt(searchParams.get('limit') || '50');
 
     // Build where clause
@@ -18,6 +19,30 @@ export async function GET(request: NextRequest) {
     
     if (read !== null) {
       whereClause.read = read === 'true';
+    }
+
+    // If userId is provided, filter for user-specific notifications
+    if (userId) {
+      whereClause.OR = [
+        // Notifications where data contains the userId
+        {
+          data: {
+            contains: `"userId":"${userId}"`
+          }
+        },
+        // Notifications where data contains the user ID in different formats
+        {
+          data: {
+            contains: `"userId": "${userId}"`
+          }
+        },
+        // System-wide notifications that should be shown to all users
+        {
+          type: {
+            in: ['reservation', 'overdue', 'fine']
+          }
+        }
+      ];
     }
 
     // Fetch notifications from database

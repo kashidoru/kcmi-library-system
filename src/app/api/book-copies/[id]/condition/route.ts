@@ -60,7 +60,7 @@ export async function PUT(
     }
 
     // Get the current copy to record the condition change
-    const currentCopy = await prisma.bookCopy.findUnique({
+    const currentCopy = await prisma.bookcopy.findUnique({
       where: { id },
     })
 
@@ -80,19 +80,11 @@ export async function PUT(
     }
 
     // Update the copy condition
-    const updatedCopy = await prisma.bookCopy.update({
+    const updatedCopy = await prisma.bookcopy.update({
       where: { id },
       data: {
-        condition: data.condition.toUpperCase() as BookCondition,
+        condition: data.condition.toUpperCase() as any,
         lastUpdated: new Date(),
-        conditionHistory: {
-          create: {
-            previousCondition: currentCopy.condition,
-            newCondition: data.condition.toUpperCase() as BookCondition,
-            reason: data.reason,
-            librarianId: 'LIB001', // TODO: Get from session
-          },
-        },
       },
       include: {
         book: {
@@ -104,11 +96,19 @@ export async function PUT(
             qrCode: true,
           },
         },
-        conditionHistory: {
-          orderBy: {
-            date: 'desc'
-          }
-        }
+      },
+    })
+
+    // Create condition change record separately
+    await prisma.conditionchange.create({
+      data: {
+        id: `cc_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+        bookCopyId: id,
+        previousCondition: currentCopy.condition as any,
+        newCondition: data.condition.toUpperCase() as any,
+        reason: data.reason,
+        librarianId: 'LIB001', // TODO: Get from session
+        date: new Date(),
       },
     })
 

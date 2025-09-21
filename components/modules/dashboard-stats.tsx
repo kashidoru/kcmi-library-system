@@ -50,16 +50,46 @@ interface DashboardStats {
     borrows: number;
     returns: number;
   }>;
+  monthlyTrends: Array<{
+    week: string;
+    borrows: number;
+    returns: number;
+  }>;
 }
 
 export function DashboardStats() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [trendPeriod, setTrendPeriod] = useState<"weekly" | "monthly">(
+    "weekly"
+  );
 
   useEffect(() => {
     fetchDashboardStats();
   }, []);
+
+  useEffect(() => {
+    fetchTrendsData();
+  }, [trendPeriod]);
+
+  const fetchTrendsData = async () => {
+    try {
+      const response = await fetch(`/api/trends?period=${trendPeriod}`);
+      if (response.ok) {
+        const trendsData = await response.json();
+        if (trendsData.success && stats) {
+          setStats((prev) => ({
+            ...prev!,
+            [trendPeriod === "weekly" ? "weeklyTrends" : "monthlyTrends"]:
+              trendsData.data,
+          }));
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching trends data:", error);
+    }
+  };
 
   const fetchDashboardStats = async () => {
     try {
@@ -299,6 +329,7 @@ export function DashboardStats() {
         mostBorrowedBooks,
         recentActivity,
         weeklyTrends,
+        monthlyTrends: [], // Initialize as empty array
       });
     } catch (err) {
       console.error("Dashboard stats error:", err);
@@ -416,6 +447,9 @@ export function DashboardStats() {
       ? stats.recentActivity
       : [],
     weeklyTrends: Array.isArray(stats.weeklyTrends) ? stats.weeklyTrends : [],
+    monthlyTrends: Array.isArray(stats.monthlyTrends)
+      ? stats.monthlyTrends
+      : [],
   };
 
   const barChartData = {
@@ -438,14 +472,15 @@ export function DashboardStats() {
     ],
   };
 
+  const currentTrends =
+    trendPeriod === "weekly" ? safeStats.weeklyTrends : safeStats.monthlyTrends;
+
   const lineChartData = {
-    labels: (safeStats.weeklyTrends || []).map(
-      (week) => week.week || "Unknown"
-    ),
+    labels: (currentTrends || []).map((period) => period.week || "Unknown"),
     datasets: [
       {
         label: "Borrows",
-        data: (safeStats.weeklyTrends || []).map((week) => week.borrows || 0),
+        data: (currentTrends || []).map((period) => period.borrows || 0),
         borderColor: "rgb(59, 130, 246)",
         backgroundColor: "rgba(59, 130, 246, 0.1)",
         borderWidth: 3,
@@ -454,7 +489,7 @@ export function DashboardStats() {
       },
       {
         label: "Returns",
-        data: (safeStats.weeklyTrends || []).map((week) => week.returns || 0),
+        data: (currentTrends || []).map((period) => period.returns || 0),
         borderColor: "rgb(34, 197, 94)",
         backgroundColor: "rgba(34, 197, 94, 0.1)",
         borderWidth: 3,
@@ -591,13 +626,35 @@ export function DashboardStats() {
         <TabsContent value="trends" className="space-y-4">
           <Card className="border-slate-200 shadow-sm">
             <CardHeader>
-              <CardTitle className="flex items-center text-slate-900">
-                <Activity className="w-5 h-5 mr-2 text-blue-600" />
-                Weekly Borrowing & Return Trends
-              </CardTitle>
-              <p className="text-sm text-slate-600">
-                Track book popularity over the last 4 weeks
-              </p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center text-slate-900">
+                    <Activity className="w-5 h-5 mr-2 text-blue-600" />
+                    {trendPeriod === "weekly" ? "Weekly" : "Monthly"} Borrowing
+                    & Return Trends
+                  </CardTitle>
+                  <p className="text-sm text-slate-600">
+                    Track book popularity over the last{" "}
+                    {trendPeriod === "weekly" ? "4 weeks" : "6 months"}
+                  </p>
+                </div>
+                <div className="flex space-x-2">
+                  <Button
+                    variant={trendPeriod === "weekly" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setTrendPeriod("weekly")}
+                  >
+                    Weekly
+                  </Button>
+                  <Button
+                    variant={trendPeriod === "monthly" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setTrendPeriod("monthly")}
+                  >
+                    Monthly
+                  </Button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="h-80">

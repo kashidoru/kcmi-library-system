@@ -171,16 +171,19 @@ export function BookConditionHistory() {
     setIsSubmitting(true);
     try {
       // Call the book copy condition update API which updates both the copy and creates history
-      const response = await fetch(`/api/book-copies/${formData.bookCopyId}/condition`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          condition: formData.newCondition,
-          reason: formData.reason,
-        }),
-      });
+      const response = await fetch(
+        `/api/book-copies/${formData.bookCopyId}/condition`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            condition: formData.newCondition,
+            reason: formData.reason,
+          }),
+        }
+      );
 
       if (!response.ok) {
         throw new Error("Failed to update book copy condition");
@@ -238,7 +241,7 @@ export function BookConditionHistory() {
         );
       case "FAIR":
         return (
-          <Badge className="bg-yellow-200 text-yellow-900 border-yellow-300">
+          <Badge className="bg-yellow-300 text-yellow-900 border-yellow-300">
             🟠 Fair
           </Badge>
         );
@@ -428,7 +431,7 @@ export function BookConditionHistory() {
               </div>
             </div>
             <DialogFooter>
-              <Button 
+              <Button
                 onClick={handleAddConditionChange}
                 disabled={isSubmitting}
               >

@@ -1983,7 +1983,7 @@ export function BookInventoryEnhanced() {
         );
       case "FAIR":
         return (
-          <Badge className="border bg-background hover:bg-background">
+          <Badge className="bg-yellow-300 text-yellow-900 border-yellow-300">
             Fair
           </Badge>
         );

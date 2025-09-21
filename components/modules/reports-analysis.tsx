@@ -1552,7 +1552,7 @@ export function ReportsAnalysis({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {safeReportData.slice(0, 10).map((fine: any) => (
+                  {filteredReportData.slice(0, 10).map((fine: any) => (
                     <TableRow key={fine.id}>
                       <TableCell className="text-gray-900">
                         {fine.fineType || "Overdue fine"}

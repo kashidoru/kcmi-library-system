@@ -89,10 +89,10 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // Filter by status if specified
-    let filteredFines = processedFines;
+    // Filter by status if specified and only include fines with amount due > 0
+    let filteredFines = processedFines.filter(fine => fine.amountDue > 0);
     if (status) {
-      filteredFines = processedFines.filter(fine => fine.status === status.toUpperCase());
+      filteredFines = filteredFines.filter(fine => fine.status === status.toUpperCase());
     }
 
     console.log('Overdue Fines API: Returning fines:', filteredFines.length);

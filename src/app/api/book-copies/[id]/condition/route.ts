@@ -16,6 +16,11 @@ function isValidConditionChange(currentCondition: BookCondition, newCondition: B
   const currentLevel = CONDITION_HIERARCHY[currentCondition]
   const newLevel = CONDITION_HIERARCHY[newCondition]
   
+  // Allow same condition (for maintenance purposes)
+  if (currentCondition === newCondition) {
+    return true
+  }
+  
   // EXCELLENT can go to any condition
   if (currentCondition === 'EXCELLENT') {
     return true

@@ -72,7 +72,7 @@ export async function DELETE(
       data: {
         status: 'CANCELLED',
         cancelledDate: new Date(),
-        cancelledReason: reason || 'Cancelled by user'
+        notes: reason || 'Cancelled by user'
       }
     })
 
@@ -97,7 +97,7 @@ export async function DELETE(
         reservationId: updatedReservation.id,
         status: updatedReservation.status,
         cancelledDate: updatedReservation.cancelledDate,
-        cancelledReason: updatedReservation.cancelledReason
+        cancelledReason: updatedReservation.notes
       }
     })
 

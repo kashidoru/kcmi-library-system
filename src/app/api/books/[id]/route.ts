@@ -38,11 +38,19 @@ export async function GET(
       }))
     ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
+    // Calculate correct available copies from actual copy statuses
+    const availableCopiesCount = book.bookcopy.filter(copy => copy.status === 'AVAILABLE').length
+    const totalCopiesCount = book.bookcopy.length
+
     const bookWithConditionHistory = {
       ...book,
       conditionHistory: allConditionChanges,
-      copies: book.bookcopy // Add copies array for mobile app compatibility
+      copies: book.bookcopy, // Add copies array for mobile app compatibility
+      availableCopies: availableCopiesCount, // Override with correct count
+      totalCopies: totalCopiesCount // Override with correct count
     }
+
+    console.log(`Book ${book.id} - Calculated availability: ${availableCopiesCount}/${totalCopiesCount} available, cached was: ${book.availableCopies}`)
 
     return NextResponse.json(bookWithConditionHistory)
   } catch (error) {

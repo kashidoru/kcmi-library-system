@@ -195,7 +195,7 @@ export async function POST(
     console.log('Mobile Reserve API: Successfully created reservation', reservation.id, 'for user', userId)
 
     // Get user details for notifications
-    const user = await prisma.user.findUnique({
+    const userDetails = await prisma.user.findUnique({
       where: { id: userId },
       select: { firstName: true, lastName: true, email: true }
     })
@@ -221,7 +221,7 @@ export async function POST(
     await NotificationService.createNotification({
       type: 'reservation',
       title: 'New Book Reservation',
-      message: `${user?.firstName} ${user?.lastName} reserved "${reservation.book.title}"`,
+      message: `${userDetails?.firstName} ${userDetails?.lastName} reserved "${reservation.book.title}"`,
       module: 'reservations',
       submodule: 'new-reservation',
       data: {

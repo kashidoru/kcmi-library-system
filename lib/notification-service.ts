@@ -77,11 +77,12 @@ export class NotificationService {
   static async notifyOverdueBook(transaction: any, book: any, user: any) {
     return this.createNotification({
       type: 'overdue',
-      title: 'Book overdue',
-      message: `"${book.title}" is overdue for ${user.firstName} ${user.lastName}`,
+      title: '⚠️ Book Overdue',
+      message: `"${book.title}" is overdue. Please return it as soon as possible to avoid additional fines.`,
       module: 'overdue',
       submodule: 'overdue-tracking',
-      data: { transactionId: transaction.id, bookId: book.id, userId: user.id }
+      data: { transactionId: transaction.id, bookId: book.id, userId: user.id },
+      target: 'user' // Only for the user
     });
   }
 
@@ -89,11 +90,12 @@ export class NotificationService {
   static async notifyNewFine(fine: any, book: any, user: any) {
     return this.createNotification({
       type: 'fine',
-      title: 'New fine issued',
-      message: `Fine of $${fine.amount} issued to ${user.firstName} ${user.lastName} for "${book.title}"`,
+      title: '💰 Fine Issued',
+      message: `A fine of ₱${fine.amount} has been issued for "${book.title}". Please pay at the library.`,
       module: 'overdue',
       submodule: 'fine-management',
-      data: { fineId: fine.id, bookId: book.id, userId: user.id, amount: fine.amount }
+      data: { fineId: fine.id, bookId: book.id, userId: user.id, amount: fine.amount },
+      target: 'user' // Only for the user
     });
   }
 
@@ -136,7 +138,26 @@ export class NotificationService {
         userId: user.id,
         bookTitle: book.title,
         bookAuthor: book.author
-      }
+      },
+      target: 'user' // Only for the user
+    });
+  }
+
+  // Create notification for due date reminder
+  static async notifyDueDateReminder(transaction: any, book: any, user: any, daysUntilDue: number) {
+    return this.createNotification({
+      type: 'overdue',
+      title: '📅 Book Due Soon',
+      message: `"${book.title}" is due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}. Please return it on time.`,
+      module: 'overdue',
+      submodule: 'due-date-reminder',
+      data: { 
+        transactionId: transaction.id, 
+        bookId: book.id, 
+        userId: user.id,
+        daysUntilDue: daysUntilDue
+      },
+      target: 'user' // Only for the user
     });
   }
 }

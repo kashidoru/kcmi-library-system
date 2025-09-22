@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { NotificationService } from '@/lib/notification-service'
 
 export async function POST(
   request: Request,
@@ -192,6 +193,46 @@ export async function POST(
     })
 
     console.log('Mobile Reserve API: Successfully created reservation', reservation.id, 'for user', userId)
+
+    // Get user details for notifications
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { firstName: true, lastName: true, email: true }
+    })
+
+    // Create notification for user (reservation created)
+    await NotificationService.createNotification({
+      type: 'reservation',
+      title: '📚 Reservation Created',
+      message: `Your reservation for "${reservation.book.title}" has been created and is pending librarian approval.`,
+      module: 'reservations',
+      submodule: 'reservation-created',
+      data: {
+        reservationId: reservation.id,
+        bookId: reservation.book.id,
+        userId: userId,
+        bookTitle: reservation.book.title,
+        bookAuthor: reservation.book.author
+      },
+      target: 'user' // Only for the user
+    })
+
+    // Create notification for librarians (new reservation)
+    await NotificationService.createNotification({
+      type: 'reservation',
+      title: 'New Book Reservation',
+      message: `${user?.firstName} ${user?.lastName} reserved "${reservation.book.title}"`,
+      module: 'reservations',
+      submodule: 'new-reservation',
+      data: {
+        reservationId: reservation.id,
+        bookId: reservation.book.id,
+        userId: userId,
+        bookTitle: reservation.book.title,
+        bookAuthor: reservation.book.author
+      },
+      target: 'admin' // Only for librarians
+    })
 
     return NextResponse.json({
       success: true,

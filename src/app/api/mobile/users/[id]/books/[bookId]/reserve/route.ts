@@ -4,10 +4,10 @@ import { NotificationService } from '@/lib/notification-service'
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string; bookId: string }> }
+  { params }: { params: { id: string; bookId: string } }
 ) {
   try {
-    const { id: userId, bookId } = await params
+    const { id: userId, bookId } = params
     const body = await request.json()
     const { expectedReturnDate, initialCondition, conditionNotes } = body
 

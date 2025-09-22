@@ -2,6 +2,58 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { BookCondition, BookStatus } from '@prisma/client'
 
+export async function GET(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const book = await prisma.book.findUnique({
+      where: { id: params.id },
+      include: {
+        bookcopy: {
+          include: {
+            conditionchange: {
+              orderBy: {
+                date: 'desc'
+              }
+            }
+          }
+        }
+      },
+    })
+
+    if (!book) {
+      return NextResponse.json(
+        { error: 'Book not found' }, 
+        { status: 404 }
+      )
+    }
+
+    // Transform to include condition history at book level
+    const allConditionChanges = book.bookcopy.flatMap(copy => 
+      copy.conditionchange.map(change => ({
+        ...change,
+        bookCopyId: copy.id,
+        copyNumber: copy.copyNumber
+      }))
+    ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+
+    const bookWithConditionHistory = {
+      ...book,
+      conditionHistory: allConditionChanges,
+      copies: book.bookcopy // Add copies array for mobile app compatibility
+    }
+
+    return NextResponse.json(bookWithConditionHistory)
+  } catch (error) {
+    console.error('Failed to fetch book:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch book' }, 
+      { status: 500 }
+    )
+  }
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }

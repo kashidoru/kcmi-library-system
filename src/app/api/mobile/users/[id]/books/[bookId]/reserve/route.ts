@@ -86,6 +86,8 @@ export async function POST(
 
     console.log(`Mobile Reserve API: Book ${bookId} - Total copies: ${totalCopies}, Available copies: ${availableCopies}, Cached availableCopies: ${book.availableCopies}`)
     console.log(`Mobile Reserve API: Book copies data:`, bookCopies.map(copy => ({ id: copy.id, status: copy.status })))
+    console.log(`Mobile Reserve API: Available copies filter result:`, bookCopies.filter(copy => copy.status === 'AVAILABLE'))
+    console.log(`Mobile Reserve API: All copy statuses:`, bookCopies.map(copy => copy.status))
 
     // Check if book has available copies (no reservation needed if any copies are available)
     if (availableCopies > 0) {

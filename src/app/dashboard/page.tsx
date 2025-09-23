@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Sidebar } from "@/components/sidebar";
 import { Header } from "@/components/header";
+import { useRealTimeNotifications } from "@/hooks/use-real-time-notifications";
 import { UserManagement } from "@/components/modules/user-management";
 import { OPAC } from "@/components/modules/opac";
 import { BorrowLogs } from "@/components/modules/borrow-logs";
@@ -30,6 +31,7 @@ function DashboardContent() {
   const [activeModule, setActiveModule] = useState("dashboard");
   const [activeSubmodule, setActiveSubmodule] = useState("");
   const searchParams = useSearchParams();
+  const { refresh } = useRealTimeNotifications();
 
   // Handle URL parameters for module selection
   useEffect(() => {
@@ -42,6 +44,23 @@ function DashboardContent() {
       setActiveSubmodule("");
     }
   }, [searchParams]);
+
+  // Refresh notification counts when dashboard loads
+  useEffect(() => {
+    const refreshNotifications = async () => {
+      try {
+        await refresh();
+        console.log("🔄 Dashboard: Refreshed notification counts on load");
+      } catch (error) {
+        console.log(
+          "⚠️ Dashboard: Failed to refresh notification counts:",
+          error
+        );
+      }
+    };
+
+    refreshNotifications();
+  }, [refresh]);
 
   const renderContent = () => {
     const moduleKey = activeSubmodule || activeModule;
@@ -123,10 +142,28 @@ function DashboardContent() {
     }
   };
 
-  const handleNavigate = (module: string, submodule?: string) => {
+  const handleNavigate = async (module: string, submodule?: string) => {
     setActiveModule(module);
     if (submodule) {
       setActiveSubmodule(submodule);
+    }
+
+    // Refresh notifications when navigating to borrow-related modules
+    if (
+      module === "borrow-books" ||
+      module === "book-reservations" ||
+      module === "lost-damaged-books"
+    ) {
+      try {
+        await refresh();
+        console.log("🔄 Dashboard: Refreshed notification counts for", module);
+      } catch (error) {
+        console.log(
+          "⚠️ Dashboard: Failed to refresh notification counts for",
+          module,
+          error
+        );
+      }
     }
   };
 

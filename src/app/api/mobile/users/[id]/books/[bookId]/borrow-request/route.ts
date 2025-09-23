@@ -227,6 +227,16 @@ export async function POST(
         borrowRequest.book
       );
       console.log('✅ Mobile Borrow Request API: Notification created successfully for borrow request');
+      
+      // Trigger notification count refresh for real-time updates
+      try {
+        const { RealTimeNotificationService } = await import('@/lib/real-time-notification-service');
+        const service = RealTimeNotificationService.getInstance();
+        await service.refresh();
+        console.log('🔄 Mobile Borrow Request API: Triggered notification count refresh');
+      } catch (refreshError) {
+        console.log('⚠️ Mobile Borrow Request API: Failed to trigger notification refresh:', refreshError);
+      }
     } catch (notificationError) {
       console.error('❌ Mobile Borrow Request API: Failed to create notification:', notificationError);
       // Don't fail the request if notification fails

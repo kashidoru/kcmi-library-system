@@ -44,14 +44,14 @@ export class RealTimeNotificationService {
 
   // Start polling for new notifications
   private startPolling(): void {
-    // Poll every 10 seconds for real-time updates
+    // Poll every 5 seconds for more responsive updates
     this.intervalId = setInterval(async () => {
       try {
         await this.fetchNotificationCounts();
       } catch (error) {
         console.error('Error fetching notification counts:', error);
       }
-    }, 10000);
+    }, 5000);
   }
 
   // Stop polling
@@ -82,6 +82,8 @@ export class RealTimeNotificationService {
         reports,
         lostDamaged
       };
+
+      console.log('📊 Fetched notification counts:', counts);
 
       // Notify all listeners
       this.listeners.forEach(listener => listener(counts));

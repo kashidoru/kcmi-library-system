@@ -27,12 +27,17 @@ export function useRealTimeNotifications() {
     service.refresh();
     try {
       const ev = new EventSource('/api/notifications/stream');
-      ev.onmessage = () => {
-        // Push event from server - refresh counts on demand
-        service.refresh();
+      let lastEventTs = 0;
+      ev.onmessage = (e) => {
+        // Rate-limit refresh from SSE to avoid UI thrash
+        const now = Date.now();
+        if (now - lastEventTs > 500) {
+          lastEventTs = now;
+          service.refresh();
+        }
       };
       ev.onerror = () => {
-        // If SSE fails, RealTimeNotificationService polling will still work
+        // Silently degrade to polling
       };
       (window as any).__notif_sse = ev;
       setIsConnected(true);

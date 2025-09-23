@@ -14,6 +14,8 @@ export class RealTimeNotificationService {
   private listeners: Set<(counts: ModuleNotificationCounts) => void> = new Set();
   private intervalId: NodeJS.Timeout | null = null;
   private lastFetchTime: Date = new Date();
+  private lastCounts: ModuleNotificationCounts | null = null;
+  private lastRefreshAt = 0;
 
   private constructor() {}
 
@@ -83,12 +85,14 @@ export class RealTimeNotificationService {
         lostDamaged
       };
 
-      console.log('📊 Fetched notification counts:', counts);
-
-      // Notify all listeners
-      this.listeners.forEach(listener => listener(counts));
+      // Only notify listeners if counts actually changed to avoid UI re-renders
+      const changed = JSON.stringify(this.lastCounts) !== JSON.stringify(counts);
+      this.lastCounts = counts;
+      if (changed) {
+        this.listeners.forEach(listener => listener(counts));
+      }
     } catch (error) {
-      console.error('Error fetching notification counts:', error);
+      // Swallow errors to avoid noisy logs and UI thrash
     }
   }
 
@@ -98,19 +102,20 @@ export class RealTimeNotificationService {
       const response = await fetch(`/api/notifications/count?module=${module}&target=admin&read=false`);
       if (response.ok) {
         const data = await response.json();
-        console.log(`📊 Notification count for ${module}:`, data.count);
         return data.count || 0;
       }
-      console.error(`❌ Failed to fetch count for ${module}:`, response.status);
       return 0;
     } catch (error) {
-      console.error(`❌ Error fetching count for ${module}:`, error);
       return 0;
     }
   }
 
   // Force refresh notification counts
   async refresh(): Promise<void> {
+    // Debounce frequent refresh calls (SSE bursts)
+    const now = Date.now();
+    if (now - this.lastRefreshAt < 500) return;
+    this.lastRefreshAt = now;
     await this.fetchNotificationCounts();
   }
 

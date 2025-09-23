@@ -296,9 +296,9 @@ export function OPAC() {
   const [showSubjectCategories, setShowSubjectCategories] = useState(false);
 
   // Fetch books from API
-  const fetchBooks = async (mode: 'initial' | 'refresh' = 'refresh') => {
+  const fetchBooks = async (mode: "initial" | "refresh" = "refresh") => {
     try {
-      if (mode === 'initial') {
+      if (mode === "initial") {
         setLoading(true);
       } else {
         setIsRefreshing(true);
@@ -353,7 +353,7 @@ export function OPAC() {
         error instanceof Error ? error.message : "Failed to fetch books"
       );
     } finally {
-      if (mode === 'initial') {
+      if (mode === "initial") {
         setLoading(false);
       } else {
         setIsRefreshing(false);
@@ -363,14 +363,14 @@ export function OPAC() {
 
   // Initial load only once
   useEffect(() => {
-    fetchBooks('initial');
+    fetchBooks("initial");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Debounced refresh when filters/search change
   useEffect(() => {
     const handle = setTimeout(() => {
-      fetchBooks('refresh');
+      fetchBooks("refresh");
     }, 350);
     return () => clearTimeout(handle);
   }, [
@@ -710,7 +710,7 @@ export function OPAC() {
     setSelectedCategory(subject);
 
     // Trigger search with new filters (fast refresh without full skeleton)
-    fetchBooks('refresh');
+    fetchBooks("refresh");
   };
 
   const clearLocationSelection = () => {

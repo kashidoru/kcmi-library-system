@@ -438,7 +438,7 @@ export const generateReportsAnalysisPDF = (
       break;
     }
     case 'overdue-fines': {
-      head.push(['Fine Type', 'Borrower', 'Book Title', 'Days Overdue', 'Amount Due', 'Status', 'Date Issued']);
+      head.push(['Fine Type', 'Borrower', 'Book Title', 'Days Overdue', 'Amount Due', 'Date Issued']);
       rows.forEach((f: any) => {
         body.push([
           safe(f.fineType || 'Overdue fine'),
@@ -446,7 +446,6 @@ export const generateReportsAnalysisPDF = (
           safe(f.book?.title || 'Unknown Book'),
           safe(f.daysOverdue || 0),
           `P${Number(f.amountDue || 0) > 0 ? Number(f.amountDue || 0).toFixed(2) : '-'}`,
-          safe(f.status),
           safe(new Date(f.dateIssued).toLocaleDateString()),
         ]);
       });

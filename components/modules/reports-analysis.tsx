@@ -1564,7 +1564,6 @@ export function ReportsAnalysis({
                       Days Overdue
                     </TableHead>
                     <TableHead className="text-gray-700">Amount Due</TableHead>
-                    <TableHead className="text-gray-700">Status</TableHead>
                     <TableHead className="text-gray-700">Date Issued</TableHead>
                     <TableHead className="text-gray-700">Actions</TableHead>
                   </TableRow>
@@ -1597,16 +1596,6 @@ export function ReportsAnalysis({
                               ? "0.00"
                               : numAmount.toFixed(2);
                           })()}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              fine.status === "PAID" ? "default" : "destructive"
-                            }
-                            className="text-xs"
-                          >
-                            {fine.status}
-                          </Badge>
                         </TableCell>
                         <TableCell className="text-gray-600">
                           {new Date(fine.dateIssued).toLocaleDateString()}

@@ -213,14 +213,22 @@ export async function POST(
 
     // Create notification for librarians
     try {
+      console.log('🔔 Mobile Borrow Request API: Attempting to create notification for borrow request:', {
+        requestId: borrowRequest.id,
+        userId: borrowRequest.userId,
+        bookId: borrowRequest.bookId,
+        userName: `${borrowRequest.user.firstName} ${borrowRequest.user.lastName}`,
+        bookTitle: borrowRequest.book.title
+      });
+      
       await NotificationService.notifyNewBorrowRequest(
         borrowRequest,
         borrowRequest.user,
         borrowRequest.book
       );
-      console.log('Mobile Borrow Request API: Notification created for borrow request');
+      console.log('✅ Mobile Borrow Request API: Notification created successfully for borrow request');
     } catch (notificationError) {
-      console.error('Mobile Borrow Request API: Failed to create notification:', notificationError);
+      console.error('❌ Mobile Borrow Request API: Failed to create notification:', notificationError);
       // Don't fail the request if notification fails
     }
 

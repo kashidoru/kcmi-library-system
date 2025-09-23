@@ -13,6 +13,15 @@ export interface CreateNotificationParams {
 export class NotificationService {
   static async createNotification(params: CreateNotificationParams) {
     try {
+      console.log('🔔 Creating notification with params:', {
+        type: params.type,
+        title: params.title,
+        message: params.message,
+        module: params.module,
+        submodule: params.submodule,
+        target: params.target
+      });
+
       const notification = await prisma.notification.create({
         data: {
           type: params.type,
@@ -27,10 +36,10 @@ export class NotificationService {
         },
       });
 
-      console.log(`Notification created: ${params.type} - ${params.title}`);
+      console.log(`✅ Notification created successfully: ${params.type} - ${params.title} (ID: ${notification.id})`);
       return notification;
     } catch (error) {
-      console.error('Error creating notification:', error);
+      console.error('❌ Error creating notification:', error);
       throw error;
     }
   }

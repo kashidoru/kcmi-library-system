@@ -96,11 +96,13 @@ export class RealTimeNotificationService {
       const response = await fetch(`/api/notifications/count?module=${module}&target=admin&read=false`);
       if (response.ok) {
         const data = await response.json();
+        console.log(`📊 Notification count for ${module}:`, data.count);
         return data.count || 0;
       }
+      console.error(`❌ Failed to fetch count for ${module}:`, response.status);
       return 0;
     } catch (error) {
-      console.error(`Error fetching count for ${module}:`, error);
+      console.error(`❌ Error fetching count for ${module}:`, error);
       return 0;
     }
   }

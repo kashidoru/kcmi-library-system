@@ -51,6 +51,14 @@ export class NotificationService {
 
   // Create notification for new borrow request from mobile
   static async notifyNewBorrowRequest(request: any, user: any, book: any) {
+    console.log('🔔 Creating notification for borrow request:', {
+      requestId: request.id,
+      userId: user.id,
+      bookId: book.id,
+      userName: `${user.firstName} ${user.lastName}`,
+      bookTitle: book.title
+    });
+    
     return this.createNotification({
       type: 'reservation',
       title: '📚 New Borrow Request',

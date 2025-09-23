@@ -150,6 +150,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         return true;
       } else {
+        // REQ101: Show lockout message if present
+        if (parsedData?.code === 'LOCKED' || /locked/i.test(parsedData?.error || '')) {
+          try { alert(parsedData.error || 'Account locked. Please try again later.'); } catch {}
+        }
         return false;
       }
     } catch (error) {
@@ -308,6 +312,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearInterval(hb);
       events.forEach((ev) => window.removeEventListener(ev, resetInactivity));
     };
+  }, [isClient]);
+
+  // REQ103: End session when the browser/tab is closed
+  useEffect(() => {
+    if (!isClient) return;
+    const handler = () => {
+      try {
+        const userData = localStorage.getItem("user");
+        const sessionId = localStorage.getItem("sessionId");
+        if (!userData || !sessionId) return;
+        const u = JSON.parse(userData);
+        // Fire-and-forget keepalive request
+        navigator.sendBeacon(
+          `/api/auth/session?userId=${encodeURIComponent(u.id)}&sessionId=${encodeURIComponent(sessionId)}`,
+          JSON.stringify({ _close: true })
+        );
+      } catch {}
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
   }, [isClient]);
 
   const value = {

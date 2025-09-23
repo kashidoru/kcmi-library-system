@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { getEventBus, EVENT_NAMES } from './event-bus';
 
 export interface CreateNotificationParams {
   type: 'registration' | 'reservation' | 'borrow-request' | 'renewal-request' | 'teacher-request' | 'report' | 'overdue' | 'fine';
@@ -37,6 +38,20 @@ export class NotificationService {
       });
 
       console.log(`✅ Notification created successfully: ${params.type} - ${params.title} (ID: ${notification.id})`);
+
+      // Emit server-side event to notify SSE subscribers (web dashboard)
+      try {
+        const bus = getEventBus();
+        bus.emit(EVENT_NAMES.NotificationCreated, {
+          id: notification.id,
+          type: notification.type,
+          module: notification.module,
+          target: notification.target,
+          timestamp: notification.timestamp.toISOString(),
+        });
+      } catch (emitErr) {
+        console.log('Event emit failed (non-fatal):', emitErr);
+      }
       return notification;
     } catch (error) {
       console.error('❌ Error creating notification:', error);

@@ -23,13 +23,31 @@ export function useRealTimeNotifications() {
       setIsConnected(true);
     });
 
-    // Initial fetch
+    // Switch to server-sent events for push updates; keep single initial refresh
     service.refresh();
-
-    return () => {
-      unsubscribe();
-      setIsConnected(false);
-    };
+    try {
+      const ev = new EventSource('/api/notifications/stream');
+      ev.onmessage = () => {
+        // Push event from server - refresh counts on demand
+        service.refresh();
+      };
+      ev.onerror = () => {
+        // If SSE fails, RealTimeNotificationService polling will still work
+      };
+      (window as any).__notif_sse = ev;
+      setIsConnected(true);
+      return () => {
+        unsubscribe();
+        try { ev.close(); } catch {}
+        setIsConnected(false);
+      };
+    } catch {
+      // Fallback to existing polling only
+      return () => {
+        unsubscribe();
+        setIsConnected(false);
+      };
+    }
   }, []);
 
   const markModuleAsRead = async (module: string) => {

@@ -44,14 +44,14 @@ export class RealTimeNotificationService {
 
   // Start polling for new notifications
   private startPolling(): void {
-    // Poll every 5 seconds for more responsive updates
+    // Keep a very slow safety poll as fallback (once per 2 minutes)
     this.intervalId = setInterval(async () => {
       try {
         await this.fetchNotificationCounts();
       } catch (error) {
         console.error('Error fetching notification counts:', error);
       }
-    }, 5000);
+    }, 120000);
   }
 
   // Stop polling

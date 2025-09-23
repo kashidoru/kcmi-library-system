@@ -5,6 +5,12 @@ import { corsHeaders } from "../../_utils/cors";
 
 export const runtime = 'nodejs';
 
+// In-memory lockout tracker (REQ101). For distributed setups, replace with Redis/DB.
+type LockRecord = { count: number; firstAt: number; lockedUntil?: number };
+const FAILED_ATTEMPTS: Map<string, LockRecord> = new Map();
+const LOCK_MINUTES = 15;
+const MAX_ATTEMPTS = 3;
+
 export async function OPTIONS(request: NextRequest) {
   return new Response(null, { status: 204, headers: corsHeaders(request) as HeadersInit });
 }
@@ -48,6 +54,16 @@ export async function POST(request: NextRequest) {
 
     console.log("Login attempt for:", { username, email });
 
+    // REQ101: Lockout check before any DB work
+    const key = (email || username || '').toLowerCase();
+    const now = Date.now();
+    const rec = FAILED_ATTEMPTS.get(key);
+    if (rec && rec.lockedUntil && now < rec.lockedUntil) {
+      const remainingMs = rec.lockedUntil - now;
+      const remainingMin = Math.ceil(remainingMs / 60000);
+      return json(request, { error: `Account locked. Try again in ${remainingMin} minute(s).`, code: 'LOCKED' }, 429);
+    }
+
     // Find user in database - allow all roles but require ACTIVE status
     const user = await prisma.user.findFirst({
       where: {
@@ -89,10 +105,29 @@ export async function POST(request: NextRequest) {
     
     if (!isValidPassword) {
       console.log("Invalid password for user:", email);
+      // REQ101: Increment failed attempts and potentially lock
+      const current = FAILED_ATTEMPTS.get(key);
+      if (!current) {
+        FAILED_ATTEMPTS.set(key, { count: 1, firstAt: now });
+      } else {
+        // Reset window after 15 minutes
+        const windowExpired = now - current.firstAt > LOCK_MINUTES * 60000;
+        const next = windowExpired ? { count: 1, firstAt: now } : { ...current, count: current.count + 1 };
+        // Lock if threshold reached within window
+        if (next.count >= MAX_ATTEMPTS) {
+          next.lockedUntil = now + LOCK_MINUTES * 60000;
+          FAILED_ATTEMPTS.set(key, next);
+          return json(request, { error: `Account locked for ${LOCK_MINUTES} minutes due to multiple failed attempts.`, code: 'LOCKED' }, 429);
+        }
+        FAILED_ATTEMPTS.set(key, next);
+      }
       return json(request, { error: "Invalid username or password" }, 401);
     }
 
     console.log("Login successful for user:", email);
+
+    // REQ101: Reset failed attempts on success
+    FAILED_ATTEMPTS.delete(key);
 
     // Update last login using Prisma client to avoid raw SQL on serverless
     await prisma.user.update({

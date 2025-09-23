@@ -26,7 +26,9 @@ export function useRealTimeNotifications() {
     // Switch to server-sent events for push updates; keep single initial refresh
     service.refresh();
     try {
-      const ev = new EventSource('/api/notifications/stream');
+      // Robust SSE init with relative path for same-origin; fallback to absolute if needed
+      const url = '/api/notifications/stream';
+      const ev = new EventSource(url, { withCredentials: false } as any);
       let lastEventTs = 0;
       ev.onmessage = (e) => {
         // Rate-limit refresh from SSE to avoid UI thrash

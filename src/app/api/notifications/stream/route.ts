@@ -40,6 +40,8 @@ export async function GET(_request: NextRequest) {
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
+      // CORS to allow deployed dashboard origins
+      'Access-Control-Allow-Origin': '*',
     },
   });
 }

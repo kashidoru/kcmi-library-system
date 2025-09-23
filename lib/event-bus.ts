@@ -1,5 +1,3 @@
-"use client";
-
 // Simple process-wide event bus for server-side notifications
 // Note: This uses a lazy singleton pattern to avoid multiple instances in hot reloads
 

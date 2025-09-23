@@ -1,7 +1,7 @@
 import { prisma } from './prisma';
 
 export interface CreateNotificationParams {
-  type: 'registration' | 'reservation' | 'report' | 'overdue' | 'fine';
+  type: 'registration' | 'reservation' | 'borrow-request' | 'renewal-request' | 'teacher-request' | 'report' | 'overdue' | 'fine';
   title: string;
   message: string;
   module: string;
@@ -60,16 +60,18 @@ export class NotificationService {
     });
     
     return this.createNotification({
-      type: 'reservation',
+      type: 'borrow-request',
       title: '📚 New Borrow Request',
       message: `${user.firstName} ${user.lastName} requested to borrow "${book.title}"`,
       module: 'borrow-requests',
+      submodule: 'new-borrow-request',
       data: { 
         requestId: request.id, 
         userId: user.id, 
         bookId: book.id,
         userName: `${user.firstName} ${user.lastName}`,
-        bookTitle: book.title
+        bookTitle: book.title,
+        bookAuthor: book.author
       },
       target: 'admin'
     });
@@ -78,16 +80,18 @@ export class NotificationService {
   // Create notification for new renewal request from mobile
   static async notifyNewRenewalRequest(request: any, user: any, book: any) {
     return this.createNotification({
-      type: 'reservation',
+      type: 'renewal-request',
       title: '🔄 New Renewal Request',
       message: `${user.firstName} ${user.lastName} requested to renew "${book.title}"`,
       module: 'renewals',
+      submodule: 'new-renewal-request',
       data: { 
         requestId: request.id, 
         userId: user.id, 
         bookId: book.id,
         userName: `${user.firstName} ${user.lastName}`,
-        bookTitle: book.title
+        bookTitle: book.title,
+        bookAuthor: book.author
       },
       target: 'admin'
     });
@@ -96,16 +100,18 @@ export class NotificationService {
   // Create notification for new teacher book request
   static async notifyNewTeacherBookRequest(request: any, user: any, book: any) {
     return this.createNotification({
-      type: 'reservation',
+      type: 'teacher-request',
       title: '👨‍🏫 New Teacher Book Request',
       message: `${user.firstName} ${user.lastName} requested "${book.title}" for teaching`,
       module: 'teacher-requests',
+      submodule: 'new-teacher-request',
       data: { 
         requestId: request.id, 
         userId: user.id, 
         bookId: book.id,
         userName: `${user.firstName} ${user.lastName}`,
-        bookTitle: book.title
+        bookTitle: book.title,
+        bookAuthor: book.author
       },
       target: 'admin'
     });

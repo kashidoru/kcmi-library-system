@@ -36,7 +36,20 @@ export async function GET(request: NextRequest) {
     });
 
     if (session) {
-      // Update last activity
+      // Enforce inactivity timeout: 30 minutes
+      const THIRTY_MIN = 30 * 60 * 1000;
+      const now = Date.now();
+      const last = new Date(session.lastActivity).getTime();
+      if (now - last > THIRTY_MIN) {
+        // Expire this session
+        await prisma.userSession.update({
+          where: { id: session.id },
+          data: { isActive: false, logoutTime: new Date() },
+        });
+        return json(request, { valid: false, reason: "INACTIVE_TIMEOUT" });
+      }
+
+      // Update last activity (heartbeat)
       await prisma.userSession.update({
         where: { id: session.id },
         data: { lastActivity: new Date() },

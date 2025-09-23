@@ -103,7 +103,13 @@ export async function POST(request: NextRequest) {
     // Generate unique session ID for cross-browser single device login
     const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-    // Create session in database (this will deactivate other sessions)
+    // Deactivate any existing active sessions for this user (single-session policy)
+    await prisma.userSession.updateMany({
+      where: { userId: user.id, isActive: true },
+      data: { isActive: false, logoutTime: new Date() },
+    });
+
+    // Create session in database (fresh active session)
     await prisma.userSession.create({
       data: {
         userId: user.id,

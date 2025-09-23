@@ -224,12 +224,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(user);
             console.log("✅ Session validated with server");
           } else {
-            // Session is invalid, clear it
-            console.log("❌ Session invalidated by server");
+            // Session is invalid, clear it and inform user why
+            const reason = sessionData?.reason || "INVALIDATED";
+            console.log("❌ Session invalidated by server:", reason);
             localStorage.removeItem("user");
             localStorage.removeItem("authToken");
             localStorage.removeItem("sessionId");
             setUser(null);
+            try {
+              if (reason === "INACTIVE_TIMEOUT") {
+                alert("You were logged out due to 30 minutes of inactivity.");
+              } else {
+                alert(
+                  "Your session was ended because you logged in from another browser or device."
+                );
+              }
+            } catch {}
           }
         } catch (error) {
           console.error("Error validating session:", error);
@@ -260,6 +270,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (isClient) {
       checkAuth();
     }
+  }, [isClient]);
+
+  // Heartbeat + inactivity timer (REQ090)
+  useEffect(() => {
+    if (!isClient) return;
+    let inactivityTimer: any;
+
+    const resetInactivity = () => {
+      clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(() => {
+        // Hard logout after 30 minutes of inactivity
+        logout();
+      }, 30 * 60 * 1000);
+    };
+
+    const heartbeat = async () => {
+      try {
+        const userData = localStorage.getItem("user");
+        const sessionId = localStorage.getItem("sessionId");
+        if (!userData || !sessionId) return;
+        const u = JSON.parse(userData);
+        await fetch(`/api/auth/session?userId=${u.id}&sessionId=${sessionId}`);
+      } catch {}
+    };
+
+    // Activity listeners
+    const events = ["click", "keydown", "mousemove", "scroll", "touchstart"];
+    events.forEach((ev) => window.addEventListener(ev, resetInactivity));
+    resetInactivity();
+
+    // Heartbeat every 5 minutes
+    const hb = setInterval(heartbeat, 5 * 60 * 1000);
+
+    return () => {
+      clearTimeout(inactivityTimer);
+      clearInterval(hb);
+      events.forEach((ev) => window.removeEventListener(ev, resetInactivity));
+    };
   }, [isClient]);
 
   const value = {

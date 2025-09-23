@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { NotificationService } from '@/lib/notification-service'
 import { 
   createUserError, 
   createSuccessResponse, 
@@ -209,6 +210,19 @@ export async function POST(
     })
 
     console.log('Mobile Borrow Request API: Successfully created borrow request', borrowRequest.id, 'for user', userId)
+
+    // Create notification for librarians
+    try {
+      await NotificationService.notifyNewBorrowRequest(
+        borrowRequest,
+        borrowRequest.user,
+        borrowRequest.book
+      );
+      console.log('Mobile Borrow Request API: Notification created for borrow request');
+    } catch (notificationError) {
+      console.error('Mobile Borrow Request API: Failed to create notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
 
     const successResponse = createSuccessResponse({
       requestId: borrowRequest.id,

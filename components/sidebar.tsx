@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { NotificationBadge } from "@/components/ui/notification-badge";
+import { useRealTimeNotifications } from "@/hooks/use-real-time-notifications";
 import {
   ChevronDown,
   ChevronRight,
@@ -34,6 +36,7 @@ export function Sidebar({
 }: SidebarProps) {
   const [expandedModules, setExpandedModules] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<boolean>(false);
+  const { notificationCounts, markModuleAsRead } = useRealTimeNotifications();
 
   const toggleModule = (module: string) => {
     setExpandedModules((prev) =>
@@ -43,9 +46,22 @@ export function Sidebar({
     );
   };
 
-  const handleModuleClick = (module: string) => {
+  const handleModuleClick = async (module: string) => {
     setActiveModule(module);
     setActiveSubmodule("");
+
+    // Mark notifications as read when accessing the module
+    const moduleMap: { [key: string]: string } = {
+      "borrow-books": "borrow-requests",
+      "book-reservations": "reservations",
+      "lost-damaged-books": "lost-damaged",
+      "reports-analysis": "reports",
+    };
+
+    const notificationModule = moduleMap[module];
+    if (notificationModule) {
+      await markModuleAsRead(notificationModule);
+    }
   };
 
   const handleSubmoduleClick = (module: string, submodule: string) => {
@@ -85,7 +101,11 @@ export function Sidebar({
       name: "Book Borrowing & Returning",
       icon: ArrowRightLeft,
       submodules: [
-        { id: "borrow-books", name: "Borrow Books" },
+        {
+          id: "borrow-books",
+          name: "Borrow Books",
+          badgeCount: notificationCounts.borrowRequests,
+        },
         { id: "borrow-logs", name: "Borrow Logs" },
         { id: "return-books", name: "Return Books" },
         { id: "return-logs", name: "Return Logs" },
@@ -104,12 +124,14 @@ export function Sidebar({
       id: "requests-hub",
       name: "Requests",
       icon: FileText,
+      badgeCount: notificationCounts.reservations,
       submodules: [],
     },
     {
       id: "lost-damaged",
       name: "Lost & Damaged Books",
       icon: AlertTriangle,
+      badgeCount: notificationCounts.lostDamaged,
       submodules: [],
     },
 
@@ -167,7 +189,7 @@ export function Sidebar({
               <Button
                 variant="ghost"
                 title={module.name}
-                className={`w-full justify-start px-3 py-2 h-auto rounded-md transition-colors group items-start ${
+                className={`w-full justify-start px-3 py-2 h-auto rounded-md transition-colors group items-start relative ${
                   activeModule === module.id && !activeSubmodule
                     ? "bg-slate-100 text-slate-900 shadow-sm"
                     : "text-slate-700 hover:bg-slate-50"
@@ -205,6 +227,9 @@ export function Sidebar({
                   ) : (
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   ))}
+                {!collapsed && module.badgeCount && module.badgeCount > 0 && (
+                  <NotificationBadge count={module.badgeCount} />
+                )}
               </Button>
 
               {module.submodules.length > 0 &&
@@ -215,7 +240,7 @@ export function Sidebar({
                       <Button
                         key={submodule.id}
                         variant="ghost"
-                        className={`w-full justify-start p-2 h-auto text-sm rounded-md transition-colors ${
+                        className={`w-full justify-start p-2 h-auto text-sm rounded-md transition-colors relative ${
                           activeSubmodule === submodule.id
                             ? "bg-slate-100 text-slate-900"
                             : "text-slate-600 hover:bg-slate-50"
@@ -238,6 +263,9 @@ export function Sidebar({
                         <span className="ml-2 font-medium">
                           {submodule.name}
                         </span>
+                        {submodule.badgeCount && submodule.badgeCount > 0 && (
+                          <NotificationBadge count={submodule.badgeCount} />
+                        )}
                       </Button>
                     ))}
                   </div>

@@ -49,6 +49,79 @@ export class NotificationService {
     });
   }
 
+  // Create notification for new borrow request from mobile
+  static async notifyNewBorrowRequest(request: any, user: any, book: any) {
+    return this.createNotification({
+      type: 'reservation',
+      title: '📚 New Borrow Request',
+      message: `${user.firstName} ${user.lastName} requested to borrow "${book.title}"`,
+      module: 'borrow-requests',
+      data: { 
+        requestId: request.id, 
+        userId: user.id, 
+        bookId: book.id,
+        userName: `${user.firstName} ${user.lastName}`,
+        bookTitle: book.title
+      },
+      target: 'admin'
+    });
+  }
+
+  // Create notification for new renewal request from mobile
+  static async notifyNewRenewalRequest(request: any, user: any, book: any) {
+    return this.createNotification({
+      type: 'reservation',
+      title: '🔄 New Renewal Request',
+      message: `${user.firstName} ${user.lastName} requested to renew "${book.title}"`,
+      module: 'renewals',
+      data: { 
+        requestId: request.id, 
+        userId: user.id, 
+        bookId: book.id,
+        userName: `${user.firstName} ${user.lastName}`,
+        bookTitle: book.title
+      },
+      target: 'admin'
+    });
+  }
+
+  // Create notification for new teacher book request
+  static async notifyNewTeacherBookRequest(request: any, user: any, book: any) {
+    return this.createNotification({
+      type: 'reservation',
+      title: '👨‍🏫 New Teacher Book Request',
+      message: `${user.firstName} ${user.lastName} requested "${book.title}" for teaching`,
+      module: 'teacher-requests',
+      data: { 
+        requestId: request.id, 
+        userId: user.id, 
+        bookId: book.id,
+        userName: `${user.firstName} ${user.lastName}`,
+        bookTitle: book.title
+      },
+      target: 'admin'
+    });
+  }
+
+  // Create notification for new lost/damaged book report
+  static async notifyNewLostDamagedReport(report: any, user: any, book: any) {
+    return this.createNotification({
+      type: 'report',
+      title: '⚠️ New Lost/Damaged Book Report',
+      message: `${user.firstName} ${user.lastName} reported "${book.title}" as ${report.type}`,
+      module: 'lost-damaged',
+      data: { 
+        reportId: report.id, 
+        userId: user.id, 
+        bookId: book.id,
+        userName: `${user.firstName} ${user.lastName}`,
+        bookTitle: book.title,
+        reportType: report.type
+      },
+      target: 'admin'
+    });
+  }
+
   // Create notification for new book reservation
   static async notifyNewReservation(reservation: any, book: any, user: any) {
     return this.createNotification({

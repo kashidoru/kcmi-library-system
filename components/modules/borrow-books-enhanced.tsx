@@ -37,6 +37,7 @@ import { useUsers } from "@/hooks/use-users";
 import { useBookCopies } from "@/hooks/use-book-copies";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useBorrowTransactions } from "@/hooks/use-borrow-transactions";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { QRScanner } from "@/components/ui/qr-scanner";
 import {
   Dialog,
@@ -141,6 +142,16 @@ export function BorrowBooksEnhanced() {
     transactions,
     refreshTransactions: refreshBorrows,
   } = useBorrowTransactions();
+
+  // Auto-refresh data every 30 seconds
+  useAutoRefresh({
+    interval: 30000,
+    enabled: true,
+    onRefresh: async () => {
+      await refreshBorrows();
+      await fetchBorrowRequests();
+    },
+  });
 
   // Ensure transactions is always an array to prevent filter errors
   const safeTransactions = Array.isArray(transactions) ? transactions : [];

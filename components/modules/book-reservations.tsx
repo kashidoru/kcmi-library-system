@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -95,6 +96,16 @@ export function BookReservations() {
 
   // Debounced search for better performance
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  // Auto-refresh data every 30 seconds
+  useAutoRefresh({
+    interval: 30000,
+    enabled: true,
+    onRefresh: async () => {
+      await fetchReservations();
+      await fetchRenewalRequests();
+    },
+  });
 
   // Memoized filtered data for better performance
   const filteredReservations = useMemo(() => {

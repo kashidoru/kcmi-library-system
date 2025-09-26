@@ -2239,17 +2239,49 @@ export function UserManagement({ type }: UserManagementProps) {
                   </div>
                 )}
 
-                {(formData.academicLevelType === "elementary" ||
-                  formData.academicLevelType === "highschool") && (
+                {formData.academicLevelType === "elementary" && (
                   <div className="grid gap-2">
                     <Label>Grade Level</Label>
-                    <Input
+                    <Select
                       value={formData.gradeLevel}
-                      onChange={(e) =>
-                        handleInputChange("gradeLevel", e.target.value)
+                      onValueChange={(value) =>
+                        handleInputChange("gradeLevel", value)
                       }
-                      placeholder="Enter grade level"
-                    />
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select grade level" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Grade 1">Grade 1</SelectItem>
+                        <SelectItem value="Grade 2">Grade 2</SelectItem>
+                        <SelectItem value="Grade 3">Grade 3</SelectItem>
+                        <SelectItem value="Grade 4">Grade 4</SelectItem>
+                        <SelectItem value="Grade 5">Grade 5</SelectItem>
+                        <SelectItem value="Grade 6">Grade 6</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {formData.academicLevelType === "highschool" && (
+                  <div className="grid gap-2">
+                    <Label>Grade Level</Label>
+                    <Select
+                      value={formData.gradeLevel}
+                      onValueChange={(value) =>
+                        handleInputChange("gradeLevel", value)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select grade level" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Grade 7">Grade 7</SelectItem>
+                        <SelectItem value="Grade 8">Grade 8</SelectItem>
+                        <SelectItem value="Grade 9">Grade 9</SelectItem>
+                        <SelectItem value="Grade 10">Grade 10</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
 
@@ -2257,13 +2289,20 @@ export function UserManagement({ type }: UserManagementProps) {
                   <>
                     <div className="grid gap-2">
                       <Label>Grade Level</Label>
-                      <Input
+                      <Select
                         value={formData.gradeLevel}
-                        onChange={(e) =>
-                          handleInputChange("gradeLevel", e.target.value)
+                        onValueChange={(value) =>
+                          handleInputChange("gradeLevel", value)
                         }
-                        placeholder="Enter grade level"
-                      />
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select grade level" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Grade 11">Grade 11</SelectItem>
+                          <SelectItem value="Grade 12">Grade 12</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
 
                     <div className="grid gap-2">

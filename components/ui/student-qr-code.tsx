@@ -111,66 +111,66 @@ export function StudentQRCode({
     // Import jsPDF dynamically
     import("jspdf")
       .then(({ default: jsPDF }) => {
-        // Create ID card format (larger page size to fit content)
-        const doc = new jsPDF('p', 'mm', [100, 65]); // Larger ID card size (100mm x 65mm)
+        // Create ID card format (standard credit card size)
+        const doc = new jsPDF('p', 'mm', [85.6, 54]); // Standard credit card size (85.6mm x 54mm)
 
         // Set font
         doc.setFont("helvetica");
 
-        // Header
-        doc.setFontSize(9);
+        // Header - Compact
+        doc.setFontSize(8);
         doc.setFont("helvetica", "bold");
-        doc.text("KCMI Library System - Student ID", 50, 10, { align: "center" });
+        doc.text("KCMI Library System", 42.8, 6, { align: "center" });
         
-        doc.setFontSize(7);
+        doc.setFontSize(6);
         doc.setFont("helvetica", "normal");
-        doc.text("Student QR Code", 50, 15, { align: "center" });
+        doc.text("Student ID", 42.8, 9, { align: "center" });
 
-        // QR Code - Left side (smaller to leave more space for text)
+        // QR Code - Left side (compact size)
         try {
           const base64Data = qrCodeDataURL.split(",")[1];
-          doc.addImage(base64Data, "PNG", 8, 20, 20, 20); // Smaller QR code on left
+          doc.addImage(base64Data, "PNG", 5, 12, 18, 18); // Compact QR code
         } catch (error) {
           console.error("Error adding QR code image:", error);
         }
 
-        // Student Information - Right side (narrower text area)
-        let yPosition = 22;
-        doc.setFontSize(8);
+        // Student Information - Right side (compact layout)
+        let yPosition = 14;
+        doc.setFontSize(7);
         doc.setFont("helvetica", "bold");
-        doc.text("Student Information", 35, yPosition);
+        doc.text("Student Info", 30, yPosition);
         
-        yPosition += 7;
+        yPosition += 4;
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(6);
+        doc.setFontSize(5);
         
         // Truncate long text to fit in available space
         const truncateText = (text: string, maxLength: number) => {
           return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
         };
         
-        doc.text(`Name: ${truncateText(`${firstName} ${lastName}`, 15)}`, 35, yPosition);
+        doc.text(`Name: ${truncateText(`${firstName} ${lastName}`, 12)}`, 30, yPosition);
         
-        yPosition += 5;
-        doc.text(`ID: ${truncateText(studentId, 20)}`, 35, yPosition);
+        yPosition += 3;
+        doc.text(`ID: ${truncateText(studentId, 15)}`, 30, yPosition);
         
-        yPosition += 5;
-        doc.text(`Email: ${truncateText(email, 18)}`, 35, yPosition);
+        yPosition += 3;
+        doc.text(`Email: ${truncateText(email, 15)}`, 30, yPosition);
         
         if (academicLevelType) {
-          yPosition += 5;
-          doc.text(`Level: ${truncateText(academicLevelType, 12)}`, 35, yPosition);
+          yPosition += 3;
+          doc.text(`Level: ${truncateText(academicLevelType, 10)}`, 30, yPosition);
         }
         
         if (gradeLevel) {
-          yPosition += 5;
-          doc.text(`Grade: ${truncateText(gradeLevel, 12)}`, 35, yPosition);
+          yPosition += 3;
+          doc.text(`Grade: ${truncateText(gradeLevel, 10)}`, 30, yPosition);
         }
 
-        // Footer
-        yPosition += 8;
-        doc.setFontSize(5);
-        doc.text("Scan this QR code for quick student identification", 50, yPosition, { align: "center" });
+        // Footer - Compact
+        yPosition += 6;
+        doc.setFontSize(4);
+        doc.text("Scan QR for quick identification", 42.8, yPosition, { align: "center" });
 
         // Generate PDF blob and open in new tab
         const pdfBlob = doc.output("blob");

@@ -18,6 +18,12 @@ export async function GET(request: NextRequest) {
     console.log('Gmail User:', process.env.GMAIL_USER ? 'SET' : 'NOT SET');
     console.log('Gmail Pass:', process.env.GMAIL_APP_PASSWORD ? 'SET' : 'NOT SET');
     
+    // Log all environment variables that contain 'EMAIL' or 'GMAIL'
+    const emailEnvVars = Object.keys(process.env).filter(key => 
+      key.includes('EMAIL') || key.includes('GMAIL')
+    );
+    console.log('All email-related environment variables:', emailEnvVars);
+    
     // Test sending a sample email
     const emailSent = await sendUserApprovalEmail(
       testEmail,
@@ -38,7 +44,8 @@ export async function GET(request: NextRequest) {
           emailFrom: !!process.env.EMAIL_FROM,
           gmailUser: !!process.env.GMAIL_USER,
           gmailPass: !!process.env.GMAIL_APP_PASSWORD,
-          testEmail
+          testEmail,
+          allEmailEnvVars: emailEnvVars
         }
       }
     });

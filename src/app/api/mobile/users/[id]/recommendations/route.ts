@@ -134,6 +134,7 @@ export async function GET(
         totalCopies: book.totalCopies,
         isbn: book.isbn,
         recommendationScore: 1, // Low score but still recommended
+        matchPercentage: 3, // 3% match for general recommendations
         recommendationType: 'Popular Choice',
         recommendationReasons: ['Popular book in our collection', 'Currently available']
       }))
@@ -295,70 +296,75 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
     let score = 0
     const reasons = []
 
-    // Category match: +10 points
+    // Category match: +25 points (highest weight)
     const categoryMatch = preferences.topCategories.find((c: any) => c.category === book.category)
     if (categoryMatch) {
-      score += 10
+      score += 25
       reasons.push(`Similar to your favorite category: ${book.category}`)
     }
 
-    // Author match: +8 points
+    // Author match: +20 points
     const authorMatch = preferences.topAuthors.find((a: any) => a.author === book.author)
     if (authorMatch) {
-      score += 8
+      score += 20
       reasons.push(`From your preferred author: ${book.author}`)
     }
 
-    // Publisher match: +5 points
-    const publisherMatch = preferences.topPublishers.find((p: any) => p.publisher === book.publisher)
-    if (publisherMatch) {
-      score += 5
-      reasons.push(`From your preferred publisher: ${book.publisher}`)
-    }
-
-    // Course program match: +6 points
+    // Course program match: +15 points
     const courseProgramMatch = preferences.topCoursePrograms.find((s: any) => s.courseProgram === book.courseProgram)
     if (courseProgramMatch) {
-      score += 6
+      score += 15
       reasons.push(`Similar course program: ${book.courseProgram}`)
     }
 
-    // Shelf location match: +3 points
+    // Publisher match: +10 points
+    const publisherMatch = preferences.topPublishers.find((p: any) => p.publisher === book.publisher)
+    if (publisherMatch) {
+      score += 10
+      reasons.push(`From your preferred publisher: ${book.publisher}`)
+    }
+
+    // Shelf location match: +8 points
     const shelfMatch = preferences.topShelfLocations.find((l: any) => l.location === book.shelfLocation)
     if (shelfMatch) {
-      score += 3
+      score += 8
       reasons.push(`From your frequent shelf location: ${book.shelfLocation}`)
     }
 
-    // DDC classification match: +2 points
+    // DDC classification match: +5 points
     if (book.ddcClassification) {
       const ddcPrefix = book.ddcClassification.split('.')[0]
       const ddcMatch = preferences.topDdcPrefixes.find((d: any) => d.ddc === ddcPrefix)
       if (ddcMatch) {
-        score += 2
+        score += 5
         reasons.push(`Similar classification: ${ddcPrefix}`)
       }
     }
 
-    // Availability bonus: +1 point
+    // Availability bonus: +3 points
     if (book.availableCopies > 0) {
-      score += 1
+      score += 3
       reasons.push('Currently available')
     }
 
-    // Recency bonus: +1 point (books ≤5 years old)
+    // Recency bonus: +2 points (books ≤5 years old)
     const currentYear = new Date().getFullYear()
     const bookYear = parseInt(book.year)
     if (book.year && !isNaN(bookYear) && (currentYear - bookYear) <= 5) {
-      score += 1
+      score += 2
       reasons.push('Recent publication')
     }
 
+    // Calculate match percentage (0-100%)
+    // Maximum possible score is 25+20+15+10+8+5+3+2 = 88 points
+    const maxPossibleScore = 88
+    const matchPercentage = Math.min(100, Math.max(0, Math.round((score / maxPossibleScore) * 100)))
+    
     // Include ALL books as recommendations (more inclusive approach)
     let recommendationType = 'Suggested'
-    if (score >= 15) recommendationType = 'Highly Recommended'
-    else if (score >= 10) recommendationType = 'Strong Match'
-    else if (score >= 5) recommendationType = 'Good Match'
+    if (score >= 50) recommendationType = 'Highly Recommended'
+    else if (score >= 30) recommendationType = 'Strong Match'
+    else if (score >= 15) recommendationType = 'Good Match'
     else if (score > 0) recommendationType = 'Suggested'
     else recommendationType = 'General Recommendation'
 
@@ -391,6 +397,7 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
       totalCopies: book.totalCopies,
       isbn: book.isbn,
       recommendationScore: score,
+      matchPercentage: matchPercentage, // Add match percentage
       recommendationType,
       recommendationReasons: reasons
     })

@@ -9,11 +9,17 @@ export async function GET(request: Request) {
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '20')
     const search = searchParams.get('search') || ''
+    const userId = searchParams.get('userId') // Add userId filter
 
-    console.log('Borrow Requests API: Fetching requests with filters:', { status, page, limit, search })
+    console.log('Borrow Requests API: Fetching requests with filters:', { status, page, limit, search, userId })
 
     // Build where clause
     const whereClause: any = {}
+
+    // Filter by userId if provided (for mobile app)
+    if (userId) {
+      whereClause.userId = userId
+    }
 
     // Filter by status
     if (status !== 'all') {

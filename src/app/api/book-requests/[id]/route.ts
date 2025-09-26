@@ -113,3 +113,48 @@ export async function GET(
     );
   }
 }
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+
+    // Check if the book request exists
+    const existingRequest = await prisma.bookrequest.findUnique({
+      where: { id },
+    });
+
+    if (!existingRequest) {
+      return NextResponse.json(
+        { error: "Book request not found" },
+        { status: 404 }
+      );
+    }
+
+    // Check if the request can be cancelled (only pending requests can be cancelled)
+    if (existingRequest.status !== 'PENDING') {
+      return NextResponse.json(
+        { error: "Only pending book requests can be cancelled" },
+        { status: 400 }
+      );
+    }
+
+    // Delete the book request
+    await prisma.bookrequest.delete({
+      where: { id },
+    });
+
+    return NextResponse.json(
+      { message: "Book request cancelled successfully" },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("Error cancelling book request:", error);
+    return NextResponse.json(
+      { error: "Failed to cancel book request" },
+      { status: 500 }
+    );
+  }
+}

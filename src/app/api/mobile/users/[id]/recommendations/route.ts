@@ -72,7 +72,7 @@ export async function GET(
     // Analyze user preferences
     const preferences = analyzeUserPreferences(userHistory)
     
-    // Get available books (limit to 100 to avoid "too many" error)
+    // Get available books (increased limit to analyze more books)
     const allBooks = await prisma.book.findMany({
         where: {
         availabilityStatus: 'AVAILABLE', // Use 'availabilityStatus' instead of 'status'
@@ -94,7 +94,7 @@ export async function GET(
           isbn: true,
         availabilityStatus: true
       },
-      take: 100 // Limit to 100 books to avoid "too many" error
+      take: 1000 // Increased from 100 to 1000 to analyze more books
     })
 
     // Get books already borrowed by user
@@ -321,12 +321,22 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
       reasons.push('Recent publication')
     }
 
-    // Only include books with positive scores
-    if (score > 0) {
+    // Include books with positive scores or as general recommendations
+    if (score > 0 || reasons.length === 0) {
       let recommendationType = 'Suggested'
       if (score >= 15) recommendationType = 'Highly Recommended'
       else if (score >= 10) recommendationType = 'Strong Match'
       else if (score >= 5) recommendationType = 'Good Match'
+      else if (score > 0) recommendationType = 'Suggested'
+      else recommendationType = 'General Recommendation'
+
+      // Add general reasons for books with no specific matches
+      if (reasons.length === 0) {
+        reasons.push('Popular book in our collection')
+        if (book.availableCopies > 0) {
+          reasons.push('Currently available')
+        }
+      }
 
       recommendations.push({
         id: book.id,
@@ -348,8 +358,8 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
     }
   })
 
-  // Sort by score (highest first) and return top 20
+  // Sort by score (highest first) and return top 50 recommendations
   return recommendations
     .sort((a, b) => b.recommendationScore - a.recommendationScore)
-    .slice(0, 20)
+    .slice(0, 50)
 }

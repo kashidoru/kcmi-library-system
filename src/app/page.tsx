@@ -72,7 +72,7 @@ export default function LandingPage() {
                 className="bg-green-600 hover:bg-green-700 text-white px-6 md:px-8 py-3 text-base md:text-lg font-semibold w-full max-w-xs sm:w-auto"
                 onClick={() =>
                   window.open(
-                    "https://expo.dev/artifacts/eas/4t3EQp9eCxY2jbFV5vTcKE.apk",
+                    "/api/download/android",
                     "_blank"
                   )
                 }

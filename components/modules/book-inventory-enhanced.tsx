@@ -3146,6 +3146,8 @@ export function BookInventoryEnhanced() {
                               bookId={copy.bookId}
                               isbn={book?.isbn || ""}
                               bookCopyId={copy.id}
+                              title={book?.title}
+                              copyNumber={copy.copyNumber}
                               size={64}
                               showActions={false}
                               className="block"
@@ -4139,6 +4141,8 @@ export function BookInventoryEnhanced() {
                               bookId={selectedBook.id}
                               isbn={selectedBook.isbn}
                               bookCopyId={copy.id}
+                              title={selectedBook.title}
+                              copyNumber={copy.copyNumber}
                               size={96}
                               showActions={true}
                               variant="compact"

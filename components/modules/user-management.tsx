@@ -566,11 +566,16 @@ export function UserManagement({ type }: UserManagementProps) {
   };
 
   const handleInputChange = (field: string, value: string) => {
+    // Enforce name validation: letters, spaces, hyphens, apostrophes only
+    const sanitizeName = (input: string) =>
+      input.replace(/[^A-Za-z\s'\-]/g, "");
+
     if (field === "firstName" || field === "lastName") {
+      value = sanitizeName(value);
       value = toSentenceCase(value);
     }
     if (field === "middleInitial") {
-      value = value.toUpperCase();
+      value = sanitizeName(value).toUpperCase().slice(0, 1);
     }
     setFormData((prev) => ({ ...prev, [field]: value }));
     // Clear error when user starts typing
@@ -615,8 +620,11 @@ export function UserManagement({ type }: UserManagementProps) {
     if (isActionLoading("add")) return;
     // Basic validation
     const errors: Record<string, string> = {};
+    const nameRegex = /^[A-Za-z][A-Za-z'\-\s]*$/;
     if (!formData.firstName.trim()) errors.firstName = "First name is required";
+    else if (!nameRegex.test(formData.firstName.trim())) errors.firstName = "Letters only (A-Z), spaces, hyphens, apostrophes";
     if (!formData.lastName.trim()) errors.lastName = "Last name is required";
+    else if (!nameRegex.test(formData.lastName.trim())) errors.lastName = "Letters only (A-Z), spaces, hyphens, apostrophes";
     if (!formData.email.trim()) errors.email = "Email is required";
     if (!validateEmail(formData.email)) errors.email = "Invalid email format";
     if (!formData.password.trim()) errors.password = "Password is required";

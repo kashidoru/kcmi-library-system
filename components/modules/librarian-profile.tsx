@@ -123,11 +123,13 @@ export function LibrarianProfile() {
   }, [user]);
 
   const handleInputChange = (field: string, value: string) => {
+    const sanitizeName = (input: string) => input.replace(/[^A-Za-z\s'\-]/g, "");
     if (field === "firstName" || field === "lastName") {
+      value = sanitizeName(value);
       value = value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
     }
     if (field === "middleInitial") {
-      value = value.toUpperCase().slice(0, 1);
+      value = sanitizeName(value).toUpperCase().slice(0, 1);
     }
 
     setFormData((prev) => ({ ...prev, [field]: value }));

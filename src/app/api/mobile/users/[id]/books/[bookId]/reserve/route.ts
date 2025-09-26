@@ -196,45 +196,60 @@ export async function POST(
 
     console.log('Mobile Reserve API: Successfully created reservation', reservation.id, 'for user', userId)
 
-    // Get user details for notifications
-    const userDetails = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { firstName: true, lastName: true, email: true }
-    })
+    // Get user details for notifications (optional - don't fail if this fails)
+    let userDetails = null
+    try {
+      userDetails = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { firstName: true, lastName: true, email: true }
+      })
+    } catch (userError) {
+      console.warn('Warning: Could not fetch user details for notifications:', userError)
+    }
 
-    // Create notification for user (reservation created)
-    await NotificationService.createNotification({
-      type: 'reservation',
-      title: '📚 Reservation Created',
-      message: `Your reservation for "${reservation.book.title}" has been created and is pending librarian approval.`,
-      module: 'reservations',
-      submodule: 'reservation-created',
-      data: {
-        reservationId: reservation.id,
-        bookId: reservation.book.id,
-        userId: userId,
-        bookTitle: reservation.book.title,
-        bookAuthor: reservation.book.author
-      },
-      target: 'user' // Only for the user
-    })
+    // Create notification for user (reservation created) - don't fail if this fails
+    try {
+      await NotificationService.createNotification({
+        type: 'reservation',
+        title: '📚 Reservation Created',
+        message: `Your reservation for "${reservation.book.title}" has been created and is pending librarian approval.`,
+        module: 'reservations',
+        submodule: 'reservation-created',
+        data: {
+          reservationId: reservation.id,
+          bookId: reservation.book.id,
+          userId: userId,
+          bookTitle: reservation.book.title,
+          bookAuthor: reservation.book.author
+        },
+        target: 'user' // Only for the user
+      })
+      console.log('✅ User notification created successfully')
+    } catch (notificationError) {
+      console.warn('Warning: Could not create user notification:', notificationError)
+    }
 
-    // Create notification for librarians (new reservation)
-    await NotificationService.createNotification({
-      type: 'reservation',
-      title: 'New Book Reservation',
-      message: `${userDetails?.firstName} ${userDetails?.lastName} reserved "${reservation.book.title}"`,
-      module: 'reservations',
-      submodule: 'new-reservation',
-      data: {
-        reservationId: reservation.id,
-        bookId: reservation.book.id,
-        userId: userId,
-        bookTitle: reservation.book.title,
-        bookAuthor: reservation.book.author
-      },
-      target: 'admin' // Only for librarians
-    })
+    // Create notification for librarians (new reservation) - don't fail if this fails
+    try {
+      await NotificationService.createNotification({
+        type: 'reservation',
+        title: 'New Book Reservation',
+        message: `${userDetails?.firstName || 'User'} ${userDetails?.lastName || ''} reserved "${reservation.book.title}"`,
+        module: 'reservations',
+        submodule: 'new-reservation',
+        data: {
+          reservationId: reservation.id,
+          bookId: reservation.book.id,
+          userId: userId,
+          bookTitle: reservation.book.title,
+          bookAuthor: reservation.book.author
+        },
+        target: 'admin' // Only for librarians
+      })
+      console.log('✅ Admin notification created successfully')
+    } catch (notificationError) {
+      console.warn('Warning: Could not create admin notification:', notificationError)
+    }
 
     return NextResponse.json({
       success: true,
@@ -258,6 +273,29 @@ export async function POST(
       stack: error instanceof Error ? error.stack : undefined,
       name: error instanceof Error ? error.name : 'Unknown'
     })
+    
+    // Check if it's a known error type
+    if (error instanceof Error) {
+      if (error.message.includes('Unique constraint')) {
+        return NextResponse.json(
+          { success: false, error: { code: 'DUPLICATE_RESERVATION', message: 'You already have a reservation for this book' } },
+          { status: 400 }
+        )
+      }
+      if (error.message.includes('User not found')) {
+        return NextResponse.json(
+          { success: false, error: { code: 'USER_NOT_FOUND', message: 'User not found' } },
+          { status: 404 }
+        )
+      }
+      if (error.message.includes('Book not found')) {
+        return NextResponse.json(
+          { success: false, error: { code: 'BOOK_NOT_FOUND', message: 'Book not found' } },
+          { status: 404 }
+        )
+      }
+    }
+    
     return NextResponse.json(
       { success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
       { status: 500 }

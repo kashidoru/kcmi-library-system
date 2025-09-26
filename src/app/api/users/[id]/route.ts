@@ -73,9 +73,12 @@ export async function PATCH(
     if (data.lastName) updateData.lastName = data.lastName.trim()
     if (data.email) updateData.email = data.email.toLowerCase().trim()
     if (data.middleInitial !== undefined) updateData.middleInitial = data.middleInitial?.trim() || null
+    if (data.academicLevelType !== undefined) updateData.academicLevelType = data.academicLevelType || null
     if (data.gradeLevel !== undefined) updateData.gradeLevel = data.gradeLevel || null
     if (data.course !== undefined) updateData.course = data.course || null
     if (data.department !== undefined) updateData.department = data.department || null
+    if (data.shsDepartment !== undefined) updateData.shsDepartment = data.shsDepartment || null
+    if (data.shsStrand !== undefined) updateData.shsStrand = data.shsStrand || null
     if (data.librarianRole !== undefined) updateData.librarianRole = data.librarianRole || null
     
     // Handle photo fields

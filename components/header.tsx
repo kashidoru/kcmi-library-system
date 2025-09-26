@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { User, LogOut, Settings, BookOpen, ChevronRight } from "lucide-react";
+import { User, LogOut, BookOpen, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import {
   DropdownMenu,
@@ -110,18 +110,7 @@ export function Header({
                 </div>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="cursor-pointer">
-                <User className="w-4 h-4 mr-2" />
-                Profile
-              </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer">
-                <Settings className="w-4 h-4 mr-2" />
-                Settings
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
+            <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuItem
                 onClick={handleLogout}
                 className="cursor-pointer text-red-600"

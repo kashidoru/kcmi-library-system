@@ -122,8 +122,6 @@ interface User {
   gradeLevel?: string;
   course?: string;
   department?: string;
-  shsDepartment?: string;
-  shsStrand?: string;
   librarianRole?: string;
   studentPhoto?: string;
   idPhoto?: string;
@@ -265,8 +263,6 @@ export function UserManagement({ type }: UserManagementProps) {
     gradeLevel: "",
     course: "",
     department: "",
-    shsDepartment: "",
-    shsStrand: "",
     librarianRole: "",
     studentPhoto: null as File | string | null,
     idPhoto: null as File | string | null,
@@ -602,8 +598,6 @@ export function UserManagement({ type }: UserManagementProps) {
       gradeLevel: "",
       course: "",
       department: "",
-      shsDepartment: "",
-      shsStrand: "",
       librarianRole: "",
       studentPhoto: null,
       idPhoto: null,
@@ -649,12 +643,6 @@ export function UserManagement({ type }: UserManagementProps) {
         formDataToSend.append("academicLevelType", formData.academicLevelType);
         formDataToSend.append("gradeLevel", formData.gradeLevel);
         formDataToSend.append("course", formData.course);
-        if (formData.shsDepartment) {
-          formDataToSend.append("shsDepartment", formData.shsDepartment);
-        }
-        if (formData.shsStrand) {
-          formDataToSend.append("shsStrand", formData.shsStrand);
-        }
         if (formData.studentPhoto instanceof File) {
           formDataToSend.append("studentPhoto", formData.studentPhoto);
         }
@@ -759,8 +747,6 @@ export function UserManagement({ type }: UserManagementProps) {
       gradeLevel: user.gradeLevel || "",
       course: user.course || "",
       department: user.department || "",
-      shsDepartment: user.shsDepartment || "",
-      shsStrand: user.shsStrand || "",
       librarianRole: user.librarianRole || "",
       studentPhoto: user.studentPhoto || null,
       idPhoto: user.idPhoto || null,
@@ -823,8 +809,6 @@ export function UserManagement({ type }: UserManagementProps) {
         gradeLevel: formData.gradeLevel || null,
         course: formData.course || null,
         department: formData.department || null,
-        shsDepartment: formData.shsDepartment || null,
-        shsStrand: formData.shsStrand || null,
         librarianRole: formData.librarianRole || null,
       };
 
@@ -1335,69 +1319,6 @@ export function UserManagement({ type }: UserManagementProps) {
                           </Select>
                         </div>
 
-                        <div className="grid gap-2">
-                          <Label htmlFor="shsDepartment">SHS Department</Label>
-                          <Select
-                            value={formData.shsDepartment}
-                            onValueChange={(value) =>
-                              handleInputChange("shsDepartment", value)
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select SHS department" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Senior High School Department">
-                                Senior High School Department
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <div className="grid gap-2">
-                          <Label htmlFor="shsStrand">SHS Strand</Label>
-                          <Select
-                            value={formData.shsStrand}
-                            onValueChange={(value) =>
-                              handleInputChange("shsStrand", value)
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select SHS strand" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="STEM">
-                                STEM (Science, Technology, Engineering, and
-                                Mathematics)
-                              </SelectItem>
-                              <SelectItem value="ABM">
-                                ABM (Accountancy, Business, and Management)
-                              </SelectItem>
-                              <SelectItem value="HUMSS">
-                                HUMSS (Humanities and Social Sciences)
-                              </SelectItem>
-                              <SelectItem value="GAS">
-                                GAS (General Academic Strand)
-                              </SelectItem>
-                              <SelectItem value="TVL-ICT">
-                                TVL-ICT (Technical-Vocational-Livelihood -
-                                Information and Communications Technology)
-                              </SelectItem>
-                              <SelectItem value="TVL-HE">
-                                TVL-HE (Technical-Vocational-Livelihood - Home
-                                Economics)
-                              </SelectItem>
-                              <SelectItem value="TVL-IA">
-                                TVL-IA (Technical-Vocational-Livelihood -
-                                Industrial Arts)
-                              </SelectItem>
-                              <SelectItem value="Arts and Design">
-                                Arts and Design
-                              </SelectItem>
-                              <SelectItem value="Sports">Sports</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
                       </>
                     )}
 
@@ -2305,27 +2226,6 @@ export function UserManagement({ type }: UserManagementProps) {
                       </Select>
                     </div>
 
-                    <div className="grid gap-2">
-                      <Label>SHS Department</Label>
-                      <Input
-                        value={formData.shsDepartment}
-                        onChange={(e) =>
-                          handleInputChange("shsDepartment", e.target.value)
-                        }
-                        placeholder="Enter SHS department"
-                      />
-                    </div>
-
-                    <div className="grid gap-2">
-                      <Label>SHS Strand</Label>
-                      <Input
-                        value={formData.shsStrand}
-                        onChange={(e) =>
-                          handleInputChange("shsStrand", e.target.value)
-                        }
-                        placeholder="Enter SHS strand"
-                      />
-                    </div>
                   </>
                 )}
               </>

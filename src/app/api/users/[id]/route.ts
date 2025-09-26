@@ -73,13 +73,23 @@ export async function PATCH(
     if (data.lastName) updateData.lastName = data.lastName.trim()
     if (data.email) updateData.email = data.email.toLowerCase().trim()
     if (data.middleInitial !== undefined) updateData.middleInitial = data.middleInitial?.trim() || null
-    if (data.academicLevelType !== undefined) updateData.academicLevelType = data.academicLevelType || null
+    // Normalize academic level and clear incompatible fields (match create behavior)
+    if (data.academicLevelType !== undefined) {
+      const normalized = String(data.academicLevelType || '').toLowerCase() || null
+      updateData.academicLevelType = normalized
+      // When switching academic level, ensure mutually exclusive fields are consistent
+      if (normalized === 'college') {
+        updateData.gradeLevel = null
+      } else if (normalized === 'elementary' || normalized === 'highschool' || normalized === 'seniorhigh') {
+        updateData.course = null
+      }
+    }
     if (data.gradeLevel !== undefined) updateData.gradeLevel = data.gradeLevel || null
     if (data.course !== undefined) updateData.course = data.course || null
     if (data.department !== undefined) updateData.department = data.department || null
-    if (data.shsDepartment !== undefined) updateData.shsDepartment = data.shsDepartment || null
-    if (data.shsStrand !== undefined) updateData.shsStrand = data.shsStrand || null
     if (data.librarianRole !== undefined) updateData.librarianRole = data.librarianRole || null
+    
+    // Note: shsDepartment and shsStrand are not in the database schema, so we ignore them
     
     // Handle photo fields
     if (data.studentPhoto !== undefined) updateData.studentPhoto = data.studentPhoto

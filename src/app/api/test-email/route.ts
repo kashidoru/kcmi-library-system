@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
     console.log('Email User:', process.env.EMAIL_USER ? 'SET' : 'NOT SET');
     console.log('Email Pass:', process.env.EMAIL_PASS ? 'SET' : 'NOT SET');
     console.log('Email From:', process.env.EMAIL_FROM || 'NOT SET');
+    console.log('Gmail User:', process.env.GMAIL_USER ? 'SET' : 'NOT SET');
+    console.log('Gmail Pass:', process.env.GMAIL_APP_PASSWORD ? 'SET' : 'NOT SET');
     
     // Test sending a sample email
     const emailSent = await sendUserApprovalEmail(
@@ -34,6 +36,8 @@ export async function GET(request: NextRequest) {
           emailUser: !!process.env.EMAIL_USER,
           emailPass: !!process.env.EMAIL_PASS,
           emailFrom: !!process.env.EMAIL_FROM,
+          gmailUser: !!process.env.GMAIL_USER,
+          gmailPass: !!process.env.GMAIL_APP_PASSWORD,
           testEmail
         }
       }

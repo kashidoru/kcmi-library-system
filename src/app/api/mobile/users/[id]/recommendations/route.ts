@@ -109,7 +109,40 @@ export async function GET(
     const borrowedBookIdSet = new Set(borrowedBookIds.map(t => t.bookId))
 
     // Generate recommendations
-    const recommendations = generateRecommendations(allBooks, preferences, borrowedBookIdSet)
+    let recommendations = generateRecommendations(allBooks, preferences, borrowedBookIdSet)
+    
+    // If user has no borrowing history, add more general recommendations
+    if (userHistory.length === 0) {
+      console.log('User has no borrowing history, adding general recommendations')
+      // Add some popular books as general recommendations
+      const popularBooks = allBooks
+        .filter(book => book.availableCopies > 0)
+        .sort((a, b) => (b.totalCopies || 0) - (a.totalCopies || 0))
+        .slice(0, 50) // Top 50 most popular books
+      
+      const generalRecommendations = popularBooks.map(book => ({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        category: book.category,
+        publisher: book.publisher,
+        courseProgram: book.courseProgram,
+        shelfLocation: book.shelfLocation,
+        ddcClassification: book.ddcClassification,
+        year: book.year,
+        availableCopies: book.availableCopies,
+        totalCopies: book.totalCopies,
+        isbn: book.isbn,
+        recommendationScore: 1, // Low score but still recommended
+        recommendationType: 'Popular Choice',
+        recommendationReasons: ['Popular book in our collection', 'Currently available']
+      }))
+      
+      // Combine with existing recommendations and remove duplicates
+      const existingIds = new Set(recommendations.map(r => r.id))
+      const newGeneralRecs = generalRecommendations.filter(rec => !existingIds.has(rec.id))
+      recommendations = [...recommendations, ...newGeneralRecs]
+    }
 
     // Calculate analysis statistics
     const analysis = {
@@ -321,45 +354,52 @@ function generateRecommendations(allBooks: any[], preferences: any, borrowedBook
       reasons.push('Recent publication')
     }
 
-    // Include books with positive scores or as general recommendations
-    if (score > 0 || reasons.length === 0) {
-      let recommendationType = 'Suggested'
-      if (score >= 15) recommendationType = 'Highly Recommended'
-      else if (score >= 10) recommendationType = 'Strong Match'
-      else if (score >= 5) recommendationType = 'Good Match'
-      else if (score > 0) recommendationType = 'Suggested'
-      else recommendationType = 'General Recommendation'
+    // Include ALL books as recommendations (more inclusive approach)
+    let recommendationType = 'Suggested'
+    if (score >= 15) recommendationType = 'Highly Recommended'
+    else if (score >= 10) recommendationType = 'Strong Match'
+    else if (score >= 5) recommendationType = 'Good Match'
+    else if (score > 0) recommendationType = 'Suggested'
+    else recommendationType = 'General Recommendation'
 
-      // Add general reasons for books with no specific matches
-      if (reasons.length === 0) {
-        reasons.push('Popular book in our collection')
-        if (book.availableCopies > 0) {
-          reasons.push('Currently available')
+    // Add general reasons for books with no specific matches
+    if (reasons.length === 0) {
+      reasons.push('Popular book in our collection')
+      if (book.availableCopies > 0) {
+        reasons.push('Currently available')
+      }
+      if (book.year && !isNaN(parseInt(book.year))) {
+        const currentYear = new Date().getFullYear()
+        const bookYear = parseInt(book.year)
+        if (currentYear - bookYear <= 5) {
+          reasons.push('Recent publication')
         }
       }
-
-      recommendations.push({
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        category: book.category,
-        publisher: book.publisher,
-        courseProgram: book.courseProgram, // Use courseProgram instead of subject
-        shelfLocation: book.shelfLocation,
-        ddcClassification: book.ddcClassification,
-        year: book.year, // Use year instead of publicationYear
-        availableCopies: book.availableCopies,
-        totalCopies: book.totalCopies,
-        isbn: book.isbn,
-        recommendationScore: score,
-        recommendationType,
-        recommendationReasons: reasons
-      })
     }
+
+    recommendations.push({
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      category: book.category,
+      publisher: book.publisher,
+      courseProgram: book.courseProgram, // Use courseProgram instead of subject
+      shelfLocation: book.shelfLocation,
+      ddcClassification: book.ddcClassification,
+      year: book.year, // Use year instead of publicationYear
+      availableCopies: book.availableCopies,
+      totalCopies: book.totalCopies,
+      isbn: book.isbn,
+      recommendationScore: score,
+      recommendationType,
+      recommendationReasons: reasons
+    })
   })
 
-  // Sort by score (highest first) and return top 50 recommendations
-  return recommendations
+  // Sort by score (highest first) and return more recommendations
+  const sortedRecommendations = recommendations
     .sort((a, b) => b.recommendationScore - a.recommendationScore)
-    .slice(0, 50)
+  
+  // Return more recommendations - up to 200 or all available books
+  return sortedRecommendations.slice(0, Math.min(200, sortedRecommendations.length))
 }

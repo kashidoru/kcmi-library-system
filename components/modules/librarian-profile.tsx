@@ -68,7 +68,7 @@ export function LibrarianProfile() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
-  
+
   // Form states
   const [formData, setFormData] = useState({
     firstName: "",
@@ -90,7 +90,7 @@ export function LibrarianProfile() {
   // Fetch librarian profile
   const fetchProfile = async () => {
     if (!user) return;
-    
+
     try {
       setLoading(true);
       const response = await fetch(`/api/users/${user.id}`);
@@ -123,7 +123,8 @@ export function LibrarianProfile() {
   }, [user]);
 
   const handleInputChange = (field: string, value: string) => {
-    const sanitizeName = (input: string) => input.replace(/[^A-Za-z\s'\-]/g, "");
+    const sanitizeName = (input: string) =>
+      input.replace(/[^A-Za-z\s'\-]/g, "");
     if (field === "firstName" || field === "lastName") {
       value = sanitizeName(value);
       value = value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
@@ -231,7 +232,9 @@ export function LibrarianProfile() {
       <div className="p-6">
         <div className="bg-red-50 border border-red-200 rounded-lg p-4">
           <h3 className="text-red-800 font-medium">Profile Not Found</h3>
-          <p className="text-red-600 mt-1">Unable to load your profile information.</p>
+          <p className="text-red-600 mt-1">
+            Unable to load your profile information.
+          </p>
         </div>
       </div>
     );
@@ -241,8 +244,12 @@ export function LibrarianProfile() {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Librarian Profile</h1>
-          <p className="text-gray-600">View and manage your profile information</p>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Librarian Profile
+          </h1>
+          <p className="text-gray-600">
+            View and manage your profile information
+          </p>
         </div>
         <div className="flex space-x-2">
           {!isEditMode ? (
@@ -298,7 +305,9 @@ export function LibrarianProfile() {
                       </div>
                     )}
                     <p className="text-sm text-gray-500 mt-2">
-                      {profile.studentPhoto ? "Profile photo uploaded" : "No profile photo"}
+                      {profile.studentPhoto
+                        ? "Profile photo uploaded"
+                        : "No profile photo"}
                     </p>
                   </div>
                 </CardContent>
@@ -323,7 +332,9 @@ export function LibrarianProfile() {
                         <Input
                           id="firstName"
                           value={formData.firstName}
-                          onChange={(e) => handleInputChange("firstName", e.target.value)}
+                          onChange={(e) =>
+                            handleInputChange("firstName", e.target.value)
+                          }
                           className="mt-1"
                         />
                       ) : (
@@ -338,7 +349,9 @@ export function LibrarianProfile() {
                         <Input
                           id="middleInitial"
                           value={formData.middleInitial}
-                          onChange={(e) => handleInputChange("middleInitial", e.target.value)}
+                          onChange={(e) =>
+                            handleInputChange("middleInitial", e.target.value)
+                          }
                           maxLength={1}
                           className="mt-1"
                         />
@@ -354,7 +367,9 @@ export function LibrarianProfile() {
                         <Input
                           id="lastName"
                           value={formData.lastName}
-                          onChange={(e) => handleInputChange("lastName", e.target.value)}
+                          onChange={(e) =>
+                            handleInputChange("lastName", e.target.value)
+                          }
                           className="mt-1"
                         />
                       ) : (
@@ -373,7 +388,9 @@ export function LibrarianProfile() {
                         id="email"
                         type="email"
                         value={formData.email}
-                        onChange={(e) => handleInputChange("email", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("email", e.target.value)
+                        }
                         className="mt-1"
                       />
                     ) : (
@@ -390,16 +407,26 @@ export function LibrarianProfile() {
                     {isEditMode ? (
                       <Select
                         value={formData.librarianRole}
-                        onValueChange={(value) => handleInputChange("librarianRole", value)}
+                        onValueChange={(value) =>
+                          handleInputChange("librarianRole", value)
+                        }
                       >
                         <SelectTrigger className="mt-1">
                           <SelectValue placeholder="Select role" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Main Librarian">Main Librarian</SelectItem>
-                          <SelectItem value="Assistant Librarian">Assistant Librarian</SelectItem>
-                          <SelectItem value="Library Aide">Library Aide</SelectItem>
-                          <SelectItem value="Technical Services">Technical Services</SelectItem>
+                          <SelectItem value="Main Librarian">
+                            Main Librarian
+                          </SelectItem>
+                          <SelectItem value="Assistant Librarian">
+                            Assistant Librarian
+                          </SelectItem>
+                          <SelectItem value="Library Aide">
+                            Library Aide
+                          </SelectItem>
+                          <SelectItem value="Technical Services">
+                            Technical Services
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     ) : (
@@ -454,11 +481,12 @@ export function LibrarianProfile() {
                       Update your login password to keep your account secure
                     </p>
                   </div>
-                  <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+                  <Dialog
+                    open={isPasswordDialogOpen}
+                    onOpenChange={setIsPasswordDialogOpen}
+                  >
                     <DialogTrigger asChild>
-                      <Button variant="outline">
-                        Change Password
-                      </Button>
+                      <Button variant="outline">Change Password</Button>
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
@@ -469,13 +497,20 @@ export function LibrarianProfile() {
                       </DialogHeader>
                       <div className="space-y-4">
                         <div>
-                          <Label htmlFor="currentPassword">Current Password</Label>
+                          <Label htmlFor="currentPassword">
+                            Current Password
+                          </Label>
                           <div className="relative mt-1">
                             <Input
                               id="currentPassword"
                               type={showPassword ? "text" : "password"}
                               value={passwordForm.currentPassword}
-                              onChange={(e) => handlePasswordChange("currentPassword", e.target.value)}
+                              onChange={(e) =>
+                                handlePasswordChange(
+                                  "currentPassword",
+                                  e.target.value
+                                )
+                              }
                               placeholder="Enter current password"
                             />
                             <Button
@@ -500,7 +535,12 @@ export function LibrarianProfile() {
                               id="newPassword"
                               type={showPassword ? "text" : "password"}
                               value={passwordForm.newPassword}
-                              onChange={(e) => handlePasswordChange("newPassword", e.target.value)}
+                              onChange={(e) =>
+                                handlePasswordChange(
+                                  "newPassword",
+                                  e.target.value
+                                )
+                              }
                               placeholder="Enter new password"
                             />
                             <Button
@@ -519,13 +559,20 @@ export function LibrarianProfile() {
                           </div>
                         </div>
                         <div>
-                          <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                          <Label htmlFor="confirmPassword">
+                            Confirm New Password
+                          </Label>
                           <div className="relative mt-1">
                             <Input
                               id="confirmPassword"
                               type={showPassword ? "text" : "password"}
                               value={passwordForm.confirmPassword}
-                              onChange={(e) => handlePasswordChange("confirmPassword", e.target.value)}
+                              onChange={(e) =>
+                                handlePasswordChange(
+                                  "confirmPassword",
+                                  e.target.value
+                                )
+                              }
                               placeholder="Confirm new password"
                             />
                             <Button
@@ -545,7 +592,10 @@ export function LibrarianProfile() {
                         </div>
                       </div>
                       <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsPasswordDialogOpen(false)}>
+                        <Button
+                          variant="outline"
+                          onClick={() => setIsPasswordDialogOpen(false)}
+                        >
                           Cancel
                         </Button>
                         <Button onClick={handleChangePassword}>
@@ -555,9 +605,11 @@ export function LibrarianProfile() {
                     </DialogContent>
                   </Dialog>
                 </div>
-                
+
                 <div className="bg-blue-50 p-4 rounded-lg">
-                  <h4 className="text-sm font-medium text-blue-800 mb-2">Password Requirements</h4>
+                  <h4 className="text-sm font-medium text-blue-800 mb-2">
+                    Password Requirements
+                  </h4>
                   <ul className="text-sm text-blue-700 space-y-1">
                     <li>• Minimum 6 characters long</li>
                     <li>• Should include letters and numbers</li>
@@ -568,16 +620,22 @@ export function LibrarianProfile() {
 
               {/* Account Information */}
               <div className="border rounded-lg p-6">
-                <h3 className="text-lg font-medium mb-4">Account Information</h3>
+                <h3 className="text-lg font-medium mb-4">
+                  Account Information
+                </h3>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-sm font-medium text-gray-700">User ID</Label>
+                    <Label className="text-sm font-medium text-gray-700">
+                      User ID
+                    </Label>
                     <div className="mt-1 p-3 bg-gray-50 rounded border font-mono text-sm">
                       {profile.id}
                     </div>
                   </div>
                   <div>
-                    <Label className="text-sm font-medium text-gray-700">Role</Label>
+                    <Label className="text-sm font-medium text-gray-700">
+                      Role
+                    </Label>
                     <div className="mt-1">
                       <Badge variant="default">{profile.role}</Badge>
                     </div>
@@ -604,14 +662,18 @@ export function LibrarianProfile() {
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-sm font-medium text-gray-700">Account Created</Label>
+                    <Label className="text-sm font-medium text-gray-700">
+                      Account Created
+                    </Label>
                     <div className="mt-1 p-3 bg-gray-50 rounded border flex items-center">
                       <Calendar className="w-4 h-4 text-gray-400 mr-2" />
                       {new Date(profile.dateCreated).toLocaleDateString()}
                     </div>
                   </div>
                   <div>
-                    <Label className="text-sm font-medium text-gray-700">Last Login</Label>
+                    <Label className="text-sm font-medium text-gray-700">
+                      Last Login
+                    </Label>
                     <div className="mt-1 p-3 bg-gray-50 rounded border flex items-center">
                       <Clock className="w-4 h-4 text-gray-400 mr-2" />
                       {profile.lastLogin

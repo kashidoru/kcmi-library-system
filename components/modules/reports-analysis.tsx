@@ -62,6 +62,9 @@ export function ReportsAnalysis({
   const currentYear = new Date().getFullYear();
   const [fromYear, setFromYear] = useState<number | undefined>(undefined);
   const [toYear, setToYear] = useState<number | undefined>(undefined);
+  const [fromMonth, setFromMonth] = useState<number | undefined>(undefined);
+  const [toMonth, setToMonth] = useState<number | undefined>(undefined);
+  const [filtersApplied, setFiltersApplied] = useState(false);
   const [selectedLostDamagedReport, setSelectedLostDamagedReport] =
     useState<any>(null);
   const [fineAmount, setFineAmount] = useState("");
@@ -136,14 +139,31 @@ export function ReportsAnalysis({
     return null;
   };
 
-  // Apply client-side year range
+  // Apply client-side year and month range filtering (only when filters are applied)
   const filteredReportData = safeReportData.filter((row: any) => {
-    if (!fromYear && !toYear) return true;
+    if (!filtersApplied) return true; // Don't filter if filters haven't been applied
+    
     const d = extractDate(row);
     if (!d) return true;
+    
     const y = d.getFullYear();
+    const m = d.getMonth() + 1; // JavaScript months are 0-based
+    
+    // Year filtering
     if (fromYear && y < fromYear) return false;
     if (toYear && y > toYear) return false;
+    
+    // Month filtering (only if year range is specified or if we're filtering within the same year)
+    if (fromMonth && toMonth) {
+      if (fromYear && toYear && fromYear === toYear) {
+        // Same year, check month range
+        if (y === fromYear && (m < fromMonth || m > toMonth)) return false;
+      } else if (!fromYear && !toYear) {
+        // No year specified, check if current year and month range
+        if (y === currentYear && (m < fromMonth || m > toMonth)) return false;
+      }
+    }
+    
     return true;
   });
 
@@ -538,9 +558,27 @@ export function ReportsAnalysis({
     return diffDays > 14; // Assuming 14 days loan period
   };
 
-  useEffect(() => {
+  // Remove automatic data fetching - now manual only
+  // useEffect(() => {
+  //   fetchReportData();
+  // }, [selectedReport, dateRange]);
+
+  // Manual filter application
+  const applyFilters = () => {
+    setFiltersApplied(true);
     fetchReportData();
-  }, [selectedReport, dateRange]);
+  };
+
+  const clearFilters = () => {
+    setFiltersApplied(false);
+    setFromYear(undefined);
+    setToYear(undefined);
+    setFromMonth(undefined);
+    setToMonth(undefined);
+    setDateRange("current-semester");
+    setReportData([]);
+    setAnalyticsData(null);
+  };
 
   const handleProcessPayment = async () => {
     if (!fineAmount.trim()) {
@@ -588,13 +626,35 @@ export function ReportsAnalysis({
       const generatedBy = user
         ? `${user.firstName} ${user.lastName}`
         : "System";
+      
+      // Create a more descriptive date range string
+      let dateRangeString = "";
+      if (filtersApplied) {
+        if (fromYear || toYear) {
+          const fromYearStr = fromYear ? fromYear.toString() : "All";
+          const toYearStr = toYear ? toYear.toString() : "All";
+          dateRangeString = `Years: ${fromYearStr} - ${toYearStr}`;
+          
+          if (fromMonth && toMonth) {
+            const fromMonthStr = new Date(0, fromMonth - 1).toLocaleString('default', { month: 'long' });
+            const toMonthStr = new Date(0, toMonth - 1).toLocaleString('default', { month: 'long' });
+            if (fromYear === toYear) {
+              dateRangeString = `Year ${fromYearStr}: ${fromMonthStr} - ${toMonthStr}`;
+            } else {
+              dateRangeString += ` (Months: ${fromMonthStr} - ${toMonthStr})`;
+            }
+          }
+        } else {
+          dateRangeString = `Quick Range: ${dateRange}`;
+        }
+      } else {
+        dateRangeString = "All Data (No filters applied)";
+      }
+      
       generateReportsAnalysisPDF(selectedReport, {
         data: filteredReportData,
         analytics: analyticsData,
-        dateRange:
-          fromYear || toYear
-            ? `${fromYear ?? "All"} - ${toYear ?? "All"}`
-            : dateRange,
+        dateRange: dateRangeString,
         generatedBy,
       });
     } catch (err) {
@@ -1830,68 +1890,157 @@ export function ReportsAnalysis({
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-gray-800">
               <Calendar className="w-5 h-5" />
-              Date Range
+              Filter & Date Range
             </CardTitle>
+            <p className="text-sm text-gray-600">
+              Select your filters and click "Apply Filter" to load data
+            </p>
           </CardHeader>
           <CardContent>
-            <Select value={dateRange} onValueChange={setDateRange}>
-              <SelectTrigger className="w-64 border-gray-300">
-                <SelectValue placeholder="Select date range" />
-              </SelectTrigger>
-              <SelectContent>
-                {dateRanges.map((range) => (
-                  <SelectItem key={range.value} value={range.value}>
-                    {range.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="space-y-4">
+              {/* Basic Date Range */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Quick Date Range
+                </label>
+                <Select value={dateRange} onValueChange={setDateRange}>
+                  <SelectTrigger className="w-64 border-gray-300">
+                    <SelectValue placeholder="Select date range" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {dateRanges.map((range) => (
+                      <SelectItem key={range.value} value={range.value}>
+                        {range.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-            {/* Year range: optional from/to selection */}
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Year Range */}
               <div>
-                <label className="block text-sm text-gray-700 mb-1">
-                  From Year
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Year Range (Optional)
                 </label>
-                <Input
-                  type="number"
-                  placeholder={`${currentYear - 3}`}
-                  value={fromYear ?? ""}
-                  onChange={(e) =>
-                    setFromYear(
-                      e.target.value ? Number(e.target.value) : undefined
-                    )
-                  }
-                  className="w-40 border-gray-300"
-                />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      From Year
+                    </label>
+                    <Input
+                      type="number"
+                      placeholder={`${currentYear - 3}`}
+                      value={fromYear ?? ""}
+                      onChange={(e) =>
+                        setFromYear(
+                          e.target.value ? Number(e.target.value) : undefined
+                        )
+                      }
+                      className="w-40 border-gray-300"
+                      min="2020"
+                      max={currentYear}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      To Year
+                    </label>
+                    <Input
+                      type="number"
+                      placeholder={`${currentYear}`}
+                      value={toYear ?? ""}
+                      onChange={(e) =>
+                        setToYear(
+                          e.target.value ? Number(e.target.value) : undefined
+                        )
+                      }
+                      className="w-40 border-gray-300"
+                      min="2020"
+                      max={currentYear}
+                    />
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-sm text-gray-700 mb-1">
-                  To Year
-                </label>
-                <Input
-                  type="number"
-                  placeholder={`${currentYear}`}
-                  value={toYear ?? ""}
-                  onChange={(e) =>
-                    setToYear(
-                      e.target.value ? Number(e.target.value) : undefined
-                    )
-                  }
-                  className="w-40 border-gray-300"
-                />
-              </div>
-              <div className="flex items-end gap-2">
+
+              {/* Month Range (only if year range is specified) */}
+              {(fromYear || toYear) && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Month Range (Optional)
+                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">
+                        From Month
+                      </label>
+                      <Select
+                        value={fromMonth?.toString() ?? ""}
+                        onValueChange={(value) =>
+                          setFromMonth(value ? Number(value) : undefined)
+                        }
+                      >
+                        <SelectTrigger className="w-40 border-gray-300">
+                          <SelectValue placeholder="Select month" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 12 }, (_, i) => (
+                            <SelectItem key={i + 1} value={(i + 1).toString()}>
+                              {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">
+                        To Month
+                      </label>
+                      <Select
+                        value={toMonth?.toString() ?? ""}
+                        onValueChange={(value) =>
+                          setToMonth(value ? Number(value) : undefined)
+                        }
+                      >
+                        <SelectTrigger className="w-40 border-gray-300">
+                          <SelectValue placeholder="Select month" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 12 }, (_, i) => (
+                            <SelectItem key={i + 1} value={(i + 1).toString()}>
+                              {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3 pt-4 border-t border-gray-200">
+                <Button
+                  onClick={applyFilters}
+                  disabled={loading}
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  <Filter className="w-4 h-4 mr-2" />
+                  {loading ? "Loading..." : "Apply Filter"}
+                </Button>
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    setFromYear(undefined);
-                    setToYear(undefined);
-                  }}
+                  onClick={clearFilters}
+                  disabled={loading}
                   className="border-gray-300 text-gray-700 hover:bg-gray-50"
                 >
-                  Clear Years
+                  Clear All Filters
                 </Button>
+                {filtersApplied && (
+                  <div className="flex items-center text-sm text-green-600">
+                    <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
+                    Filters Applied
+                  </div>
+                )}
               </div>
             </div>
           </CardContent>

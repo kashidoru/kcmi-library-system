@@ -168,6 +168,7 @@ export function BookInventoryEnhanced() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCopyUpdating, setIsCopyUpdating] = useState(false);
+  const [isAddingCopy, setIsAddingCopy] = useState(false);
   const [selectedCopies, setSelectedCopies] = useState<string[]>([]);
   const [isBulkArchiveDialogOpen, setIsBulkArchiveDialogOpen] = useState(false);
   const [bulkArchiveReason, setBulkArchiveReason] = useState("");
@@ -1023,6 +1024,8 @@ export function BookInventoryEnhanced() {
   const handleAddCopy = async () => {
     if (!selectedBook) return;
 
+    if (isAddingCopy) return;
+
     // Validate required fields for borrowed/reserved status
     if (
       (copyFormData.status === "BORROWED" ||
@@ -1046,6 +1049,7 @@ export function BookInventoryEnhanced() {
       return;
     }
 
+    setIsAddingCopy(true);
     try {
       const response = await fetch(`/api/book-copies`, {
         method: "POST",
@@ -1109,6 +1113,8 @@ export function BookInventoryEnhanced() {
           error instanceof Error ? error.message : "Failed to add copy",
         variant: "destructive",
       });
+    } finally {
+      setIsAddingCopy(false);
     }
   };
 
@@ -1724,7 +1730,7 @@ export function BookInventoryEnhanced() {
     }
 
     try {
-      const archivePromises = selectedCopies.map(copyId => 
+      const archivePromises = selectedCopies.map((copyId) =>
         fetch(`/api/book-copies/${copyId}/archive`, {
           method: "PATCH",
           headers: {
@@ -1737,10 +1743,10 @@ export function BookInventoryEnhanced() {
       );
 
       const responses = await Promise.all(archivePromises);
-      
+
       // Check if all requests were successful
-      const failedRequests = responses.filter(response => !response.ok);
-      
+      const failedRequests = responses.filter((response) => !response.ok);
+
       if (failedRequests.length > 0) {
         throw new Error(`${failedRequests.length} copies failed to archive`);
       }
@@ -1775,16 +1781,16 @@ export function BookInventoryEnhanced() {
   // Handle copy selection
   const handleCopySelection = (copyId: string, isSelected: boolean) => {
     if (isSelected) {
-      setSelectedCopies(prev => [...prev, copyId]);
+      setSelectedCopies((prev) => [...prev, copyId]);
     } else {
-      setSelectedCopies(prev => prev.filter(id => id !== copyId));
+      setSelectedCopies((prev) => prev.filter((id) => id !== copyId));
     }
   };
 
   // Handle select all copies
   const handleSelectAllCopies = (isSelected: boolean) => {
     if (isSelected) {
-      setSelectedCopies(filteredCopies.map(copy => copy.id));
+      setSelectedCopies(filteredCopies.map((copy) => copy.id));
     } else {
       setSelectedCopies([]);
     }
@@ -3043,7 +3049,8 @@ export function BookInventoryEnhanced() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-4">
                     <span className="text-sm font-medium text-blue-700">
-                      {selectedCopies.length} copy{selectedCopies.length > 1 ? 'ies' : ''} selected
+                      {selectedCopies.length} copy
+                      {selectedCopies.length > 1 ? "ies" : ""} selected
                     </span>
                     <Button
                       onClick={() => setIsBulkArchiveDialogOpen(true)}
@@ -3070,7 +3077,10 @@ export function BookInventoryEnhanced() {
                 <TableRow>
                   <TableHead className="w-12">
                     <Checkbox
-                      checked={selectedCopies.length === filteredCopies.length && filteredCopies.length > 0}
+                      checked={
+                        selectedCopies.length === filteredCopies.length &&
+                        filteredCopies.length > 0
+                      }
                       onCheckedChange={handleSelectAllCopies}
                     />
                   </TableHead>
@@ -3090,11 +3100,16 @@ export function BookInventoryEnhanced() {
                   const book = books.find((b) => b.id === copy.bookId);
                   const isSelected = selectedCopies.includes(copy.id);
                   return (
-                    <TableRow key={copy.id} className={isSelected ? "bg-blue-50" : ""}>
+                    <TableRow
+                      key={copy.id}
+                      className={isSelected ? "bg-blue-50" : ""}
+                    >
                       <TableCell>
                         <Checkbox
                           checked={isSelected}
-                          onCheckedChange={(checked) => handleCopySelection(copy.id, checked as boolean)}
+                          onCheckedChange={(checked) =>
+                            handleCopySelection(copy.id, checked as boolean)
+                          }
                         />
                       </TableCell>
                       <TableCell className="font-medium">{copy.id}</TableCell>
@@ -4318,7 +4333,16 @@ export function BookInventoryEnhanced() {
             )}
           </div>
           <DialogFooter>
-            <Button onClick={handleAddCopy}>Add Copy</Button>
+            <Button onClick={handleAddCopy} disabled={isAddingCopy}>
+              {isAddingCopy ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Adding Copy...
+                </>
+              ) : (
+                "Add Copy"
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -4474,10 +4498,7 @@ export function BookInventoryEnhanced() {
               )}
           </div>
           <DialogFooter>
-            <Button 
-              onClick={handleEditCopy}
-              disabled={isCopyUpdating}
-            >
+            <Button onClick={handleEditCopy} disabled={isCopyUpdating}>
               {isCopyUpdating ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -4492,13 +4513,17 @@ export function BookInventoryEnhanced() {
       </Dialog>
 
       {/* Bulk Archive Dialog */}
-      <Dialog open={isBulkArchiveDialogOpen} onOpenChange={setIsBulkArchiveDialogOpen}>
+      <Dialog
+        open={isBulkArchiveDialogOpen}
+        onOpenChange={setIsBulkArchiveDialogOpen}
+      >
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Archive Multiple Book Copies</DialogTitle>
             <DialogDescription>
-              You are about to archive {selectedCopies.length} book copy{selectedCopies.length > 1 ? 'ies' : ''}. 
-              Please provide a reason for archiving these copies.
+              You are about to archive {selectedCopies.length} book copy
+              {selectedCopies.length > 1 ? "ies" : ""}. Please provide a reason
+              for archiving these copies.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -4519,9 +4544,7 @@ export function BookInventoryEnhanced() {
                   <SelectItem value="Outdated Information">
                     Outdated Information
                   </SelectItem>
-                  <SelectItem value="Duplicate Copy">
-                    Duplicate Copy
-                  </SelectItem>
+                  <SelectItem value="Duplicate Copy">Duplicate Copy</SelectItem>
                   <SelectItem value="Low Circulation">
                     Low Circulation
                   </SelectItem>
@@ -4540,11 +4563,9 @@ export function BookInventoryEnhanced() {
             >
               Cancel
             </Button>
-            <Button
-              onClick={handleBulkArchive}
-              variant="destructive"
-            >
-              Archive {selectedCopies.length} Cop{selectedCopies.length > 1 ? 'ies' : 'y'}
+            <Button onClick={handleBulkArchive} variant="destructive">
+              Archive {selectedCopies.length} Cop
+              {selectedCopies.length > 1 ? "ies" : "y"}
             </Button>
           </DialogFooter>
         </DialogContent>

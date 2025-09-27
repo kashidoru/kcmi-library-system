@@ -622,9 +622,11 @@ export function UserManagement({ type }: UserManagementProps) {
     const errors: Record<string, string> = {};
     const nameRegex = /^[A-Za-z][A-Za-z'\-\s]*$/;
     if (!formData.firstName.trim()) errors.firstName = "First name is required";
-    else if (!nameRegex.test(formData.firstName.trim())) errors.firstName = "Letters only (A-Z), spaces, hyphens, apostrophes";
+    else if (!nameRegex.test(formData.firstName.trim()))
+      errors.firstName = "Letters only (A-Z), spaces, hyphens, apostrophes";
     if (!formData.lastName.trim()) errors.lastName = "Last name is required";
-    else if (!nameRegex.test(formData.lastName.trim())) errors.lastName = "Letters only (A-Z), spaces, hyphens, apostrophes";
+    else if (!nameRegex.test(formData.lastName.trim()))
+      errors.lastName = "Letters only (A-Z), spaces, hyphens, apostrophes";
     if (!formData.email.trim()) errors.email = "Email is required";
     if (!validateEmail(formData.email)) errors.email = "Invalid email format";
     if (!formData.password.trim()) errors.password = "Password is required";
@@ -1326,7 +1328,6 @@ export function UserManagement({ type }: UserManagementProps) {
                             </SelectContent>
                           </Select>
                         </div>
-
                       </>
                     )}
 
@@ -2233,7 +2234,6 @@ export function UserManagement({ type }: UserManagementProps) {
                         </SelectContent>
                       </Select>
                     </div>
-
                   </>
                 )}
               </>

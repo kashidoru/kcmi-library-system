@@ -112,7 +112,7 @@ export function StudentQRCode({
     import("jspdf")
       .then(({ default: jsPDF }) => {
         // Create ID card format (standard credit card size)
-        const doc = new jsPDF('p', 'mm', [85.6, 54]); // Standard credit card size (85.6mm x 54mm)
+        const doc = new jsPDF("p", "mm", [85.6, 54]); // Standard credit card size (85.6mm x 54mm)
 
         // Set font
         doc.setFont("helvetica");
@@ -121,7 +121,7 @@ export function StudentQRCode({
         doc.setFontSize(8);
         doc.setFont("helvetica", "bold");
         doc.text("KCMI Library System", 42.8, 6, { align: "center" });
-        
+
         doc.setFontSize(6);
         doc.setFont("helvetica", "normal");
         doc.text("Student ID", 42.8, 9, { align: "center" });
@@ -139,29 +139,39 @@ export function StudentQRCode({
         doc.setFontSize(7);
         doc.setFont("helvetica", "bold");
         doc.text("Student Info", 30, yPosition);
-        
+
         yPosition += 4;
         doc.setFont("helvetica", "normal");
         doc.setFontSize(5);
-        
+
         // Truncate long text to fit in available space
         const truncateText = (text: string, maxLength: number) => {
-          return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+          return text.length > maxLength
+            ? text.substring(0, maxLength) + "..."
+            : text;
         };
-        
-        doc.text(`Name: ${truncateText(`${firstName} ${lastName}`, 12)}`, 30, yPosition);
-        
+
+        doc.text(
+          `Name: ${truncateText(`${firstName} ${lastName}`, 12)}`,
+          30,
+          yPosition
+        );
+
         yPosition += 3;
         doc.text(`ID: ${truncateText(studentId, 15)}`, 30, yPosition);
-        
+
         yPosition += 3;
         doc.text(`Email: ${truncateText(email, 15)}`, 30, yPosition);
-        
+
         if (academicLevelType) {
           yPosition += 3;
-          doc.text(`Level: ${truncateText(academicLevelType, 10)}`, 30, yPosition);
+          doc.text(
+            `Level: ${truncateText(academicLevelType, 10)}`,
+            30,
+            yPosition
+          );
         }
-        
+
         if (gradeLevel) {
           yPosition += 3;
           doc.text(`Grade: ${truncateText(gradeLevel, 10)}`, 30, yPosition);
@@ -170,7 +180,9 @@ export function StudentQRCode({
         // Footer - Compact
         yPosition += 6;
         doc.setFontSize(4);
-        doc.text("Scan QR for quick identification", 42.8, yPosition, { align: "center" });
+        doc.text("Scan QR for quick identification", 42.8, yPosition, {
+          align: "center",
+        });
 
         // Generate PDF blob and open in new tab
         const pdfBlob = doc.output("blob");

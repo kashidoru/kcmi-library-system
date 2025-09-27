@@ -46,6 +46,7 @@ import {
   RefreshCw,
   Clock,
   PieChart,
+  Filter,
 } from "lucide-react";
 
 import { Chart } from "@/components/ui/chart";

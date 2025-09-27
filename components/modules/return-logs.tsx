@@ -20,8 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Search, Filter, Eye, Calendar, Download } from "lucide-react";
-import { generateReturnLogsPDF } from "@/lib/pdf-utils";
+import { Search, Filter, Eye, Calendar } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -134,42 +133,6 @@ export function ReturnLogs() {
     setDateRange("all");
   };
 
-  const exportReturnLogs = () => {
-    try {
-      // Create a more descriptive date range string
-      let dateRangeString = "";
-      if (filtersApplied) {
-        if (fromYear || toYear) {
-          const fromYearStr = fromYear ? fromYear.toString() : "All";
-          const toYearStr = toYear ? toYear.toString() : "All";
-          dateRangeString = `Years: ${fromYearStr} - ${toYearStr}`;
-          
-          if (fromMonth && toMonth) {
-            const fromMonthStr = new Date(0, fromMonth - 1).toLocaleString('default', { month: 'long' });
-            const toMonthStr = new Date(0, toMonth - 1).toLocaleString('default', { month: 'long' });
-            if (fromYear === toYear) {
-              dateRangeString = `Year ${fromYearStr}: ${fromMonthStr} - ${toMonthStr}`;
-            } else {
-              dateRangeString += ` (Months: ${fromMonthStr} - ${toMonthStr})`;
-            }
-          }
-        } else {
-          dateRangeString = `Quick Range: ${dateRange}`;
-        }
-      } else {
-        dateRangeString = "All Data (No filters applied)";
-      }
-
-      generateReturnLogsPDF({
-        data: filteredLogs,
-        dateRange: dateRangeString,
-        generatedBy: "Library System",
-      });
-    } catch (err) {
-      console.error("Failed to export return logs:", err);
-      alert("Failed to export return logs. Please try again.");
-    }
-  };
 
   const viewTransaction = (transaction: ReturnTransaction) => {
     setSelectedTransaction(transaction);
@@ -289,14 +252,6 @@ export function ReturnLogs() {
         <div className="flex items-center space-x-2">
           <Button onClick={fetchReturnTransactions} variant="outline">
             Refresh Data
-          </Button>
-          <Button 
-            onClick={exportReturnLogs} 
-            className="bg-blue-600 hover:bg-blue-700 text-white"
-            disabled={!filtersApplied || filteredLogs.length === 0}
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Export PDF
           </Button>
           <span className="text-sm text-gray-600">
             Total: {returnLogs.length} | Filtered: {filteredLogs.length} | Loading: {loading ? "Yes" : "No"}

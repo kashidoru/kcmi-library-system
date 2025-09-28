@@ -478,7 +478,7 @@ export function ReportsAnalysis({
           ).length,
           totalReplacementCost: data.reduce(
             (acc: number, report: any) =>
-              acc + (Number(report.replacementCost) || 0),
+              acc + (Number(report.replacementCost || report.fineAmount) || 0),
             0
           ),
           monthlyTrend: getMonthlyTrend(data, "reportDate"),
@@ -490,7 +490,7 @@ export function ReportsAnalysis({
           totalFines: data.length,
           totalAmount: data.reduce(
             (acc: number, fine: any) =>
-              acc + (Number(fine.amountDue || fine.amount) || 0),
+              acc + (Number(fine.amount || fine.amountDue) || 0),
             0
           ),
           paidFines: data.filter((fine: any) => fine.status === "PAID").length,
@@ -559,10 +559,10 @@ export function ReportsAnalysis({
     return diffDays > 14; // Assuming 14 days loan period
   };
 
-  // Remove automatic data fetching - now manual only
-  // useEffect(() => {
-  //   fetchReportData();
-  // }, [selectedReport, dateRange]);
+  // Auto-fetch data when report type changes
+  useEffect(() => {
+    fetchReportData();
+  }, [selectedReport, dateRange]);
 
   // Manual filter application
   const applyFilters = () => {
@@ -1651,7 +1651,7 @@ export function ReportsAnalysis({
                         <TableCell className="text-gray-900 font-medium">
                           ₱
                           {(() => {
-                            const amount = fine.amountDue || fine.amount || 0;
+                            const amount = fine.amount || fine.amountDue || 0;
                             const numAmount = Number(amount);
                             return isNaN(numAmount)
                               ? "0.00"
@@ -1708,7 +1708,9 @@ export function ReportsAnalysis({
                     <TableHead className="text-gray-700">
                       Replacement Cost
                     </TableHead>
-                    <TableHead className="text-gray-700">Actions</TableHead>
+                    <TableHead className="text-gray-700">
+                      Fine Amount
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1751,23 +1753,10 @@ export function ReportsAnalysis({
                         </Badge>
                       </TableCell>
                       <TableCell className="text-gray-900 font-medium">
-                        ₱{Number(report.replacementCost).toFixed(2)}
+                        ₱{Number(report.replacementCost || report.fineAmount || 0).toFixed(2)}
                       </TableCell>
-                      <TableCell>
-                        {report.status === "PENDING" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedLostDamagedReport(report);
-                              setShowPaymentDialog(true);
-                            }}
-                            className="text-xs"
-                          >
-                            <DollarSign className="w-3 h-3 mr-1" />
-                            Set Fine
-                          </Button>
-                        )}
+                      <TableCell className="text-gray-900 font-medium">
+                        ₱{Number(report.fineAmount || 0).toFixed(2)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1928,37 +1917,51 @@ export function ReportsAnalysis({
                     <label className="block text-xs text-gray-600 mb-1">
                       From Year
                     </label>
-                    <Input
-                      type="number"
-                      placeholder={`${currentYear - 3}`}
-                      value={fromYear ?? ""}
-                      onChange={(e) =>
-                        setFromYear(
-                          e.target.value ? Number(e.target.value) : undefined
-                        )
+                    <Select
+                      value={fromYear?.toString() ?? ""}
+                      onValueChange={(value) =>
+                        setFromYear(value ? Number(value) : undefined)
                       }
-                      className="w-40 border-gray-300"
-                      min="2020"
-                      max={currentYear}
-                    />
+                    >
+                      <SelectTrigger className="w-40 border-gray-300">
+                        <SelectValue placeholder="Select year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: currentYear - 2019 }, (_, i) => {
+                          const year = currentYear - i;
+                          return (
+                            <SelectItem key={year} value={year.toString()}>
+                              {year}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div>
                     <label className="block text-xs text-gray-600 mb-1">
                       To Year
                     </label>
-                    <Input
-                      type="number"
-                      placeholder={`${currentYear}`}
-                      value={toYear ?? ""}
-                      onChange={(e) =>
-                        setToYear(
-                          e.target.value ? Number(e.target.value) : undefined
-                        )
+                    <Select
+                      value={toYear?.toString() ?? ""}
+                      onValueChange={(value) =>
+                        setToYear(value ? Number(value) : undefined)
                       }
-                      className="w-40 border-gray-300"
-                      min="2020"
-                      max={currentYear}
-                    />
+                    >
+                      <SelectTrigger className="w-40 border-gray-300">
+                        <SelectValue placeholder="Select year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: currentYear - 2019 }, (_, i) => {
+                          const year = currentYear - i;
+                          return (
+                            <SelectItem key={year} value={year.toString()}>
+                              {year}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </div>

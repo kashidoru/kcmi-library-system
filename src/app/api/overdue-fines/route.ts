@@ -89,8 +89,69 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    // Get lost/damaged reports with fines
+    const lostDamagedReports = await prisma.lost_damaged_report.findMany({
+      where: {
+        status: 'RESOLVED',
+        resolutionType: 'FINE_PAID',
+        fineAmount: {
+          gt: 0
+        }
+      },
+      orderBy: {
+        resolutionDate: 'desc'
+      }
+    });
+
+    // Fetch related data separately
+    const lostDamagedFines = await Promise.all(
+      lostDamagedReports.map(async (report) => {
+        const [user, book] = await Promise.all([
+          prisma.user.findUnique({
+            where: { id: report.userId },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+            },
+          }),
+          prisma.book.findUnique({
+            where: { id: report.bookId },
+            select: {
+              id: true,
+              title: true,
+              author: true,
+              isbn: true,
+            },
+          }),
+        ]);
+
+        return {
+          id: `lost-damaged-${report.id}`,
+          transactionId: report.transactionId,
+          userId: report.userId,
+          amount: Number(report.fineAmount) || 0,
+          amountPaid: Number(report.fineAmount) || 0,
+          amountDue: 0, // Already paid
+          fineType: `${report.reportType} book fine`,
+          status: 'PAID',
+          dateIssued: report.resolutionDate || report.reportDate,
+          daysOverdue: 0,
+          notes: `Lost/Damaged book: ${book?.title || 'Unknown'}`,
+          user,
+          book,
+          borrowDate: null,
+          dueDate: null
+        };
+      })
+    );
+
+    // Combine overdue fines and lost/damaged fines
+    const allFines = [...processedFines, ...lostDamagedFines];
+
     // Filter by status if specified and only include fines with amount due > 0
-    let filteredFines = processedFines.filter(fine => fine.amountDue > 0);
+    let filteredFines = allFines.filter(fine => fine.amountDue > 0);
     if (status) {
       filteredFines = filteredFines.filter(fine => fine.status === status.toUpperCase());
     }

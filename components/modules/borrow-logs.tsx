@@ -58,12 +58,6 @@ interface BorrowTransaction {
 export function BorrowLogs() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [dateRange, setDateRange] = useState("all");
-  const [fromYear, setFromYear] = useState<number | undefined>(undefined);
-  const [toYear, setToYear] = useState<number | undefined>(undefined);
-  const [fromMonth, setFromMonth] = useState<number | undefined>(undefined);
-  const [toMonth, setToMonth] = useState<number | undefined>(undefined);
-  const [filtersApplied, setFiltersApplied] = useState(false);
   const [transactions, setTransactions] = useState<BorrowTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTransaction, setSelectedTransaction] =
@@ -98,26 +92,14 @@ export function BorrowLogs() {
     }
   };
 
-  // Remove automatic data fetching - now manual only
-  // useEffect(() => {
-  //   fetchTransactions();
-  // }, []);
-
-  // Manual filter application
-  const applyFilters = () => {
-    setFiltersApplied(true);
+  // Auto-fetch data on component mount
+  useEffect(() => {
     fetchTransactions();
-  };
+  }, []);
 
   const clearFilters = () => {
-    setFiltersApplied(false);
-    setFromYear(undefined);
-    setToYear(undefined);
-    setFromMonth(undefined);
-    setToMonth(undefined);
     setSearchTerm("");
     setStatusFilter("all");
-    setDateRange("all");
   };
 
 
@@ -157,31 +139,7 @@ export function BorrowLogs() {
     const matchesStatus =
       statusFilter === "all" || log.status.toLowerCase() === statusFilter;
 
-    // Date filtering (only when filters are applied)
-    let matchesDate = true;
-    if (filtersApplied) {
-      const borrowDate = new Date(log.borrowDate);
-      const year = borrowDate.getFullYear();
-      const month = borrowDate.getMonth() + 1;
-
-      // Year filtering
-      if (fromYear && year < fromYear) matchesDate = false;
-      if (toYear && year > toYear) matchesDate = false;
-
-      // Month filtering
-      if (fromMonth && toMonth) {
-        if (fromYear && toYear && fromYear === toYear) {
-          // Same year, check month range
-          if (year === fromYear && (month < fromMonth || month > toMonth)) matchesDate = false;
-        } else if (!fromYear && !toYear) {
-          // No year specified, check if current year and month range
-          const currentYear = new Date().getFullYear();
-          if (year === currentYear && (month < fromMonth || month > toMonth)) matchesDate = false;
-        }
-      }
-    }
-
-    return matchesSearch && matchesStatus && matchesDate;
+    return matchesSearch && matchesStatus;
   });
 
   const getStatusBadge = (status: string) => {
@@ -302,192 +260,42 @@ export function BorrowLogs() {
         </Card>
       </div>
 
-      {/* Filters and Search */}
+      {/* Simple Filters */}
       <Card className="mb-6">
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Filter className="w-5 h-5 mr-2" />
-            Filter & Search Logs
+            <Search className="w-5 h-5 mr-2" />
+            Search & Filter
           </CardTitle>
-          <p className="text-sm text-gray-600">
-            Set your filters and click "Apply Filter" to load data
-          </p>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
-            {/* Basic Filters */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Search
-                </label>
-                <Input
-                  placeholder="Search by borrower, book, or transaction ID..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Status
-                </label>
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Filter by status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="returned">Returned</SelectItem>
-                    <SelectItem value="overdue">Overdue</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Quick Date Range
-                </label>
-                <Select value={dateRange} onValueChange={setDateRange}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Date range" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Time</SelectItem>
-                    <SelectItem value="today">Today</SelectItem>
-                    <SelectItem value="week">This Week</SelectItem>
-                    <SelectItem value="month">This Month</SelectItem>
-                    <SelectItem value="custom">Custom Range</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Year Range */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Year Range (Optional)
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Search
               </label>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs text-gray-600 mb-1">
-                    From Year
-                  </label>
-                  <Input
-                    type="number"
-                    placeholder="2020"
-                    value={fromYear ?? ""}
-                    onChange={(e) =>
-                      setFromYear(
-                        e.target.value ? Number(e.target.value) : undefined
-                      )
-                    }
-                    className="w-40"
-                    min="2020"
-                    max={new Date().getFullYear()}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-600 mb-1">
-                    To Year
-                  </label>
-                  <Input
-                    type="number"
-                    placeholder={new Date().getFullYear().toString()}
-                    value={toYear ?? ""}
-                    onChange={(e) =>
-                      setToYear(
-                        e.target.value ? Number(e.target.value) : undefined
-                      )
-                    }
-                    className="w-40"
-                    min="2020"
-                    max={new Date().getFullYear()}
-                  />
-                </div>
-              </div>
+              <Input
+                placeholder="Search by borrower, book, or transaction ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
             </div>
 
-            {/* Month Range (only if year range is specified) */}
-            {(fromYear || toYear) && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Month Range (Optional)
-                </label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">
-                      From Month
-                    </label>
-                    <Select
-                      value={fromMonth?.toString() ?? ""}
-                      onValueChange={(value) =>
-                        setFromMonth(value ? Number(value) : undefined)
-                      }
-                    >
-                      <SelectTrigger className="w-40">
-                        <SelectValue placeholder="Select month" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from({ length: 12 }, (_, i) => (
-                          <SelectItem key={i + 1} value={(i + 1).toString()}>
-                            {new Date(0, i).toLocaleString('default', { month: 'long' })}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">
-                      To Month
-                    </label>
-                    <Select
-                      value={toMonth?.toString() ?? ""}
-                      onValueChange={(value) =>
-                        setToMonth(value ? Number(value) : undefined)
-                      }
-                    >
-                      <SelectTrigger className="w-40">
-                        <SelectValue placeholder="Select month" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from({ length: 12 }, (_, i) => (
-                          <SelectItem key={i + 1} value={(i + 1).toString()}>
-                            {new Date(0, i).toLocaleString('default', { month: 'long' })}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="flex items-center gap-3 pt-4 border-t border-gray-200">
-              <Button
-                onClick={applyFilters}
-                disabled={loading}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
-              >
-                <Filter className="w-4 h-4 mr-2" />
-                {loading ? "Loading..." : "Apply Filter"}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={clearFilters}
-                disabled={loading}
-                className="border-gray-300 text-gray-700 hover:bg-gray-50"
-              >
-                Clear All Filters
-              </Button>
-              {filtersApplied && (
-                <div className="flex items-center text-sm text-green-600">
-                  <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
-                  Filters Applied
-                </div>
-              )}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Status
+              </label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="returned">Returned</SelectItem>
+                  <SelectItem value="overdue">Overdue</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </CardContent>

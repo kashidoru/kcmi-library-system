@@ -115,7 +115,6 @@ export function ReturnLogs() {
     setStatusFilter("all");
   };
 
-
   const viewTransaction = (transaction: ReturnTransaction) => {
     setSelectedTransaction(transaction);
     setIsViewDialogOpen(true);
@@ -212,7 +211,8 @@ export function ReturnLogs() {
             Refresh Data
           </Button>
           <span className="text-sm text-gray-600">
-            Total: {returnLogs.length} | Filtered: {filteredLogs.length} | Loading: {loading ? "Yes" : "No"}
+            Total: {returnLogs.length} | Filtered: {filteredLogs.length} |
+            Loading: {loading ? "Yes" : "No"}
           </span>
         </div>
       </div>
@@ -272,7 +272,10 @@ export function ReturnLogs() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-red-600">
-              {returnLogs.filter((log) => log.returnCondition === "Damaged").length}
+              {
+                returnLogs.filter((log) => log.returnCondition === "Damaged")
+                  .length
+              }
             </div>
             <p className="text-xs text-muted-foreground">Need replacement</p>
           </CardContent>
@@ -440,7 +443,9 @@ export function ReturnLogs() {
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold">Return Transaction Details</DialogTitle>
+            <DialogTitle className="text-xl font-bold">
+              Return Transaction Details
+            </DialogTitle>
             <DialogDescription>
               Transaction ID: {selectedTransaction?.id}
             </DialogDescription>

@@ -1,5 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { borrowrequest_status } from '@prisma/client'
 
 // Get all borrow requests (for librarians)
 export async function GET(request: Request) {
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
 
     // Filter by status
     if (status !== 'all') {
-      whereClause.status = status.toUpperCase()
+      whereClause.status = status.toUpperCase() as borrowrequest_status
     }
 
     // Add search functionality

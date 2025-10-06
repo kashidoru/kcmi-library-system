@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { borrowrequest_status } from '@prisma/client'
 
 export async function GET(
   request: Request,
@@ -31,7 +32,7 @@ export async function GET(
 
     // Filter by status
     if (status !== 'all') {
-      whereClause.status = status.toUpperCase()
+      whereClause.status = status.toUpperCase() as borrowrequest_status
     }
 
     const borrowRequests = await prisma.borrowrequest.findMany({

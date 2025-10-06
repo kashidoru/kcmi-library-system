@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { BookConditionService } from '../../../../lib/services/book-condition-service'
+import { borrowrequest_status } from '@prisma/client'
 
 // Get specific borrow request
 export async function GET(
@@ -120,7 +121,7 @@ export async function PATCH(
   try {
     const { id: requestId } = await params
     const body = await request.json()
-    const { action, copyId, librarianId, rejectionReason, conditionNotes } = body
+    const { action, copyId, librarianId, rejectionReason, conditionNotes, initialCondition, expectedReturnDate } = body
 
     console.log('Borrow Request API: Processing request:', requestId, 'action:', action)
 
@@ -137,13 +138,13 @@ export async function PATCH(
       )
     }
 
-    if (!['APPROVE', 'REJECT'].includes(action.toUpperCase())) {
+    if (!['APPROVE', 'REJECT', 'PROCESS'].includes(action.toUpperCase())) {
       return NextResponse.json(
         { 
           success: false, 
           error: { 
             code: 'INVALID_ACTION', 
-            message: 'action must be either APPROVE or REJECT' 
+            message: 'action must be APPROVE, REJECT, or PROCESS' 
           } 
         },
         { status: 400 }
@@ -166,18 +167,7 @@ export async function PATCH(
       )
     }
 
-    if (borrowRequest.status !== 'PENDING') {
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: { 
-            code: 'REQUEST_ALREADY_PROCESSED', 
-            message: 'This request has already been processed' 
-          } 
-        },
-        { status: 400 }
-      )
-    }
+    // Status validation will be handled per action below
 
     // Validate librarian exists unless using system automation
     let processedById = librarianId || 'system'
@@ -195,12 +185,24 @@ export async function PATCH(
     }
 
     if (action.toUpperCase() === 'APPROVE') {
+      if (borrowRequest.status !== borrowrequest_status.PENDING) {
+        return NextResponse.json(
+          { 
+            success: false, 
+            error: { 
+              code: 'REQUEST_NOT_PENDING', 
+              message: 'Only PENDING requests can be approved' 
+            } 
+          },
+          { status: 400 }
+        )
+      }
       // New behavior: only mark request as APPROVED; do NOT auto-borrow
       try {
         await prisma.borrowrequest.update({
           where: { id: requestId },
           data: {
-            status: 'APPROVED',
+            status: borrowrequest_status.APPROVED,
             processedDate: new Date(),
             processedBy: processedById === 'system' ? null : processedById
           }
@@ -213,7 +215,7 @@ export async function PATCH(
           message: 'Borrow request approved. Complete the borrowing in the Borrow Books tab.',
           data: {
             requestId: requestId,
-            status: 'APPROVED'
+            status: borrowrequest_status.APPROVED
           }
         })
       } catch (e: any) {
@@ -227,12 +229,24 @@ export async function PATCH(
         }, { status: 500 })
       }
 
-    } else {
+    } else if (action.toUpperCase() === 'REJECT') {
+      if (borrowRequest.status !== borrowrequest_status.PENDING) {
+        return NextResponse.json(
+          { 
+            success: false, 
+            error: { 
+              code: 'REQUEST_NOT_PENDING', 
+              message: 'Only PENDING requests can be rejected' 
+            } 
+          },
+          { status: 400 }
+        )
+      }
       // Reject the request
       await prisma.borrowrequest.update({
         where: { id: requestId },
         data: {
-          status: 'REJECTED',
+          status: borrowrequest_status.REJECTED,
           processedDate: new Date(),
           processedBy: (librarianId || 'system') === 'system' ? null : librarianId,
           rejectionReason: rejectionReason || 'Request rejected by librarian'
@@ -246,8 +260,124 @@ export async function PATCH(
         message: 'Borrow request rejected successfully',
         data: {
           requestId: requestId,
-          status: 'REJECTED',
+          status: borrowrequest_status.REJECTED,
           rejectionReason: rejectionReason || 'Request rejected by librarian'
+        }
+      })
+    } else if (action.toUpperCase() === 'PROCESS') {
+      // Process approved request into a borrow transaction
+      // Validate request status
+      if (borrowRequest.status !== borrowrequest_status.APPROVED) {
+        return NextResponse.json(
+          { 
+            success: false, 
+            error: { 
+              code: 'REQUEST_NOT_APPROVED', 
+              message: 'Request must be APPROVED before processing' 
+            } 
+          },
+          { status: 400 }
+        )
+      }
+
+      if (!copyId) {
+        return NextResponse.json(
+          { success: false, error: { code: 'MISSING_COPY_ID', message: 'copyId is required to process' } },
+          { status: 400 }
+        )
+      }
+
+      // Find copy and ensure available
+      const bookCopy = await prisma.bookcopy.findFirst({
+        where: { id: copyId, bookId: borrowRequest.bookId }
+      })
+
+      if (!bookCopy) {
+        return NextResponse.json(
+          { success: false, error: { code: 'COPY_NOT_FOUND', message: 'Book copy not found for this book' } },
+          { status: 404 }
+        )
+      }
+
+      if (bookCopy.status !== 'AVAILABLE') {
+        return NextResponse.json(
+          { success: false, error: { code: 'COPY_UNAVAILABLE', message: 'Selected copy is not available' } },
+          { status: 409 }
+        )
+      }
+
+      // Determine due date
+      let dueDate: Date
+      if (expectedReturnDate) {
+        dueDate = new Date(expectedReturnDate)
+      } else if (borrowRequest.expectedReturnDate) {
+        dueDate = new Date(borrowRequest.expectedReturnDate)
+      } else {
+        const now = new Date()
+        // default 14 days if none provided
+        dueDate = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
+      }
+
+      // Determine initial condition (librarian assessment input wins, fallback to current copy condition)
+      const finalInitialCondition = initialCondition || (bookCopy as any).condition || 'GOOD'
+
+      // Transaction: create borrowtransaction, update copy, update request
+      const borrowTransaction = await prisma.$transaction(async (tx) => {
+        const created = await tx.borrowtransaction.create({
+          data: {
+            id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            userId: borrowRequest.userId,
+            bookId: borrowRequest.bookId,
+            bookCopyId: bookCopy.id,
+            borrowDate: new Date(),
+            dueDate: dueDate,
+            initialCondition: finalInitialCondition,
+            librarianId: processedById === 'system' ? null : processedById
+          },
+          include: {
+            book: { select: { id: true, title: true, author: true, isbn: true } },
+            bookcopy: { select: { id: true, copyNumber: true, condition: true } }
+          }
+        })
+
+        await tx.bookcopy.update({ where: { id: bookCopy.id }, data: { status: 'BORROWED' } })
+
+        await tx.borrowrequest.update({
+          where: { id: requestId },
+          data: {
+            processedDate: new Date(),
+            processedBy: processedById === 'system' ? null : processedById
+          }
+        })
+
+        return created
+      })
+
+      // Update condition and record history using the centralized service
+      try {
+        await BookConditionService.updateConditionOnBorrow({
+          bookCopyId: bookCopy.id,
+          initialCondition: finalInitialCondition,
+          librarianId: processedById === 'system' ? (borrowRequest.userId || 'system') : processedById,
+          notes: conditionNotes || 'Assessed during processing of approved borrow request'
+        })
+      } catch (e) {
+        console.warn('Borrow Request API: Condition update failed post-process:', e)
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Borrow request processed into a borrow transaction',
+        data: {
+          requestId,
+          status: 'APPROVED',
+          transaction: {
+            id: borrowTransaction.id,
+            bookId: borrowTransaction.bookId,
+            bookCopyId: borrowTransaction.bookCopyId,
+            borrowDate: borrowTransaction.borrowDate,
+            dueDate: borrowTransaction.dueDate
+          }
         }
       })
     }

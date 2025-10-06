@@ -102,7 +102,6 @@ export function BorrowLogs() {
     setStatusFilter("all");
   };
 
-
   // Ensure transactions is always an array to prevent map errors
   const safeTransactions = Array.isArray(transactions) ? transactions : [];
 
@@ -191,7 +190,8 @@ export function BorrowLogs() {
             Refresh Data
           </Button>
           <span className="text-sm text-gray-600">
-            Total: {safeTransactions.length} | Filtered: {filteredLogs.length} | Loading: {loading ? "Yes" : "No"}
+            Total: {safeTransactions.length} | Filtered: {filteredLogs.length} |
+            Loading: {loading ? "Yes" : "No"}
           </span>
         </div>
       </div>

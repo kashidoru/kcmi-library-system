@@ -459,7 +459,7 @@ export const generateReportsAnalysisPDF = (
           safe(r.bookTitle),
           safe(r.borrowerName),
           safe(r.status === 'RESOLVED' && r.resolutionType === 'FINE_PAID' ? 'On Process' : r.status),
-          `P${Number(r.replacementCost || 0) > 0 ? Number(r.replacementCost || 0).toFixed(2) : '-'}`,
+          `P${Number(r.replacementCost || r.fineAmount || 0) > 0 ? Number(r.replacementCost || r.fineAmount || 0).toFixed(2) : '-'}`,
           `P${Number(r.fineAmount || 0) > 0 ? Number(r.fineAmount || 0).toFixed(2) : '-'}`,
         ]);
       });

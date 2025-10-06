@@ -452,7 +452,7 @@ export const generateReportsAnalysisPDF = (
       break;
     }
     case 'lost-damaged': {
-      head.push(['Type', 'Book Title', 'Borrower', 'Status', 'Replacement Cost']);
+      head.push(['Type', 'Book Title', 'Borrower', 'Status', 'Replacement Cost', 'Fine Amount']);
       rows.forEach((r: any) => {
         body.push([
           safe(r.reportType),
@@ -460,6 +460,7 @@ export const generateReportsAnalysisPDF = (
           safe(r.borrowerName),
           safe(r.status === 'RESOLVED' && r.resolutionType === 'FINE_PAID' ? 'On Process' : r.status),
           `P${Number(r.replacementCost || 0) > 0 ? Number(r.replacementCost || 0).toFixed(2) : '-'}`,
+          `P${Number(r.fineAmount || 0) > 0 ? Number(r.fineAmount || 0).toFixed(2) : '-'}`,
         ]);
       });
       break;
@@ -484,9 +485,12 @@ export const generateReportsAnalysisPDF = (
       head,
       body,
       startY: y + 6,
-      theme: 'plain',
-      styles: { font: 'Times', fontSize: 9, cellPadding: 4 },
-      headStyles: { fontStyle: 'bold' },
+      theme: 'grid',
+      styles: { font: 'Times', fontSize: 9, cellPadding: 6, lineColor: [50,50,50], lineWidth: 0.2 },
+      headStyles: { fontStyle: 'bold', fillColor: [240,240,240], textColor: [20,20,20], lineColor: [50,50,50], lineWidth: 0.2 },
+      bodyStyles: { lineColor: [50,50,50], lineWidth: 0.2 },
+      tableLineColor: [50,50,50],
+      tableLineWidth: 0.2,
     });
   }
 

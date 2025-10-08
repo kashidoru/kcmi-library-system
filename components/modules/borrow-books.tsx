@@ -1060,10 +1060,10 @@ export function BorrowBooks() {
     <div className="p-6">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">
-          Book Borrowing Management
+          Book Borrowing
         </h1>
         <p className="text-gray-600">
-          Process book borrowing transactions via QR scanning or manual search
+          Follow the steps below: 1) Select borrower, 2) Scan or find a book, 3) Assess condition, 4) Review & process.
         </p>
       </div>
 
@@ -1093,18 +1093,157 @@ export function BorrowBooks() {
         </TabsList>
 
         <TabsContent value="borrow" className="mt-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Left Side - QR Scanner and Book Selection */}
-            <div className="space-y-6">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            {/* Column A - Step 1: Borrower */}
+            <div className="space-y-6 xl:col-span-1 order-1">
+              {/* Borrower Selection (Step 1) */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <div className="flex items-center">
+                      <span className="mr-2 inline-flex items-center justify-center w-5 h-5 text-xs rounded-full bg-gray-900 text-white">1</span>
+                      <User className="w-5 h-5 mr-2" />
+                      Borrower Information
+                      {fromReservation && (
+                        <Badge
+                          variant="secondary"
+                          className="ml-2 bg-green-100 text-green-800"
+                        >
+                          From Reservation
+                        </Badge>
+                      )}
+                    </div>
+                    {selectedBorrower && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedBorrower(null);
+                          setBorrowerSearch("");
+                        }}
+                      >
+                        Clear User
+                      </Button>
+                    )}
+                  </CardTitle>
+                  <CardDescription>
+                    {fromReservation
+                      ? `Pre-filled from reservation: ${reservationData?.bookTitle}`
+                      : "Scan a user QR or search by name/ID"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                      <Input
+                        placeholder="Search by name or ID..."
+                        value={borrowerSearch}
+                        onChange={(e) => setBorrowerSearch(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+
+                    {borrowerSearch && !selectedBorrower && (
+                      <div className="space-y-2 max-h-40 overflow-y-auto">
+                        {filteredUsers.map((user) => {
+                          const borrowingStatus = getUserBorrowingStatus(
+                            user.id
+                          );
+                          return (
+                            <div
+                              key={user.id}
+                              className="p-3 border rounded-lg cursor-pointer hover:border-gray-300 transition-colors"
+                              onClick={() => {
+                                const userData: UserType = {
+                                  ...user,
+                                  ...borrowingStatus,
+                                };
+                                setSelectedBorrower(userData);
+                                setBorrowerSearch(
+                                  `${user.firstName} ${user.lastName}`
+                                );
+                              }}
+                            >
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <div className="font-medium">
+                                    {user.firstName} {user.middleInitial} {user.lastName}
+                                  </div>
+                                  <div className="text-sm text-gray-600">
+                                    {user.id} - {user.role}
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    Books: {borrowingStatus.currentBorrows}/{borrowingStatus.maxBorrows}
+                                  </div>
+                                </div>
+                                <Badge
+                                  variant={user.status === "ACTIVE" ? "default" : "secondary"}
+                                >
+                                  {user.status}
+                                </Badge>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {selectedBorrower && (
+                      <div className="space-y-3">
+                        <div className="p-4 border rounded-lg">
+                          <div className="flex justify-between items-start mb-3">
+                            <div>
+                              <div className="font-medium text-lg">
+                                {selectedBorrower.firstName} {selectedBorrower.middleInitial} {selectedBorrower.lastName}
+                              </div>
+                              <div className="text-gray-600">{selectedBorrower.id}</div>
+                              <div className="text-sm text-gray-500">{selectedBorrower.email}</div>
+                            </div>
+                            <Badge variant={selectedBorrower.status === "ACTIVE" ? "default" : "secondary"}>
+                              {selectedBorrower.status}
+                            </Badge>
+                          </div>
+                          <div className="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                              <span className="text-gray-500">Current Books:</span>
+                              <span className="ml-2 font-medium">{selectedBorrower.currentBorrows}/{selectedBorrower.maxBorrows}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Role:</span>
+                              <span className="ml-2 font-medium capitalize">{selectedBorrower.role}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedBorrower(null);
+                            setBorrowerSearch("");
+                          }}
+                        >
+                          Clear Selection
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Column B - Step 2: Scan/Search Book */}
+            <div className="space-y-6 xl:col-span-1 order-2">
               {/* QR Scanner */}
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
+                    <span className="mr-2 inline-flex items-center justify-center w-5 h-5 text-xs rounded-full bg-gray-900 text-white">2</span>
                     <Camera className="w-5 h-5 mr-2" />
-                    QR Code Scanner
+                    Scan Book or User
                   </CardTitle>
                   <CardDescription>
-                    Scan book or borrower QR codes
+                    Use the camera to scan a book copy QR or a user QR
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -1251,205 +1390,17 @@ export function BorrowBooks() {
               </Card>
             </div>
 
-            {/* Right Side - Borrower Selection and Transaction Details */}
-            <div className="space-y-6">
-              {/* Borrower Selection */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <div className="flex items-center">
-                      <User className="w-5 h-5 mr-2" />
-                      Borrower Information
-                      {fromReservation && (
-                        <Badge
-                          variant="secondary"
-                          className="ml-2 bg-green-100 text-green-800"
-                        >
-                          From Reservation
-                        </Badge>
-                      )}
-                    </div>
-                    {selectedBorrower && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedBorrower(null);
-                          setBorrowerSearch("");
-                        }}
-                      >
-                        Clear User
-                      </Button>
-                    )}
-                  </CardTitle>
-                  <CardDescription>
-                    {fromReservation
-                      ? `Pre-filled from reservation: ${reservationData?.bookTitle}`
-                      : "Scan or search for the borrower"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                      <Input
-                        placeholder="Search by name or ID..."
-                        value={borrowerSearch}
-                        onChange={(e) => setBorrowerSearch(e.target.value)}
-                        className="pl-10"
-                      />
-                    </div>
-
-                    {borrowerSearch && !selectedBorrower && (
-                      <div className="space-y-2 max-h-40 overflow-y-auto">
-                        {filteredUsers.map((user) => {
-                          const borrowingStatus = getUserBorrowingStatus(
-                            user.id
-                          );
-                          return (
-                            <div
-                              key={user.id}
-                              className="p-3 border rounded-lg cursor-pointer hover:border-gray-300 transition-colors"
-                              onClick={() => {
-                                const userData: UserType = {
-                                  ...user,
-                                  ...borrowingStatus,
-                                };
-                                setSelectedBorrower(userData);
-                                setBorrowerSearch(
-                                  `${user.firstName} ${user.lastName}`
-                                );
-                              }}
-                            >
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <div className="font-medium">
-                                    {user.firstName} {user.middleInitial}{" "}
-                                    {user.lastName}
-                                  </div>
-                                  <div className="text-sm text-gray-600">
-                                    {user.id} - {user.role}
-                                  </div>
-                                  <div className="text-xs text-gray-500">
-                                    Books: {borrowingStatus.currentBorrows}/
-                                    {borrowingStatus.maxBorrows}
-                                  </div>
-                                </div>
-                                <Badge
-                                  variant={
-                                    user.status === "ACTIVE"
-                                      ? "default"
-                                      : "secondary"
-                                  }
-                                >
-                                  {user.status}
-                                </Badge>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {selectedBorrower && (
-                      <div className="space-y-3">
-                        <div className="p-4 border rounded-lg">
-                          <div className="flex justify-between items-start mb-3">
-                            <div>
-                              <div className="font-medium text-lg">
-                                {selectedBorrower.firstName}{" "}
-                                {selectedBorrower.middleInitial}{" "}
-                                {selectedBorrower.lastName}
-                              </div>
-                              <div className="text-gray-600">
-                                {selectedBorrower.id}
-                              </div>
-                              <div className="text-sm text-gray-500">
-                                {selectedBorrower.email}
-                              </div>
-                            </div>
-                            <Badge
-                              variant={
-                                selectedBorrower.status === "ACTIVE"
-                                  ? "default"
-                                  : "secondary"
-                              }
-                            >
-                              {selectedBorrower.status}
-                            </Badge>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                              <span className="text-gray-500">
-                                Current Books:
-                              </span>
-                              <span className="ml-2 font-medium">
-                                {selectedBorrower.currentBorrows}/
-                                {selectedBorrower.maxBorrows}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-gray-500">Role:</span>
-                              <span className="ml-2 font-medium capitalize">
-                                {selectedBorrower.role}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Borrowing Status Validation */}
-                          <div className="mt-3 pt-3 border-t">
-                            {(() => {
-                              const validation =
-                                validateBorrower(selectedBorrower);
-                              return validation.canBorrow ? (
-                                <div className="flex items-center text-green-700">
-                                  <CheckCircle className="w-4 h-4 mr-2" />
-                                  <span className="text-sm font-medium">
-                                    Can borrow books
-                                  </span>
-                                </div>
-                              ) : (
-                                <div className="space-y-1">
-                                  {validation.errors.map((error, index) => (
-                                    <div
-                                      key={index}
-                                      className="flex items-center text-red-700"
-                                    >
-                                      <AlertCircle className="w-4 h-4 mr-2" />
-                                      <span className="text-sm font-medium">
-                                        {error}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        </div>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedBorrower(null);
-                            setBorrowerSearch("");
-                          }}
-                        >
-                          Clear Selection
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Book Condition Assessment */}
+            {/* Column C - Step 3 & 4 */}
+            <div className="space-y-6 xl:col-span-1 order-3">
+              {/* Book Condition Assessment (Step 3) */}
               {scannedBook && (
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center justify-between">
-                      Book Condition Assessment
+                      <div className="flex items-center">
+                        <span className="mr-2 inline-flex items-center justify-center w-5 h-5 text-xs rounded-full bg-gray-900 text-white">3</span>
+                        Book Condition Assessment
+                      </div>
                       <Button
                         variant="outline"
                         size="sm"
@@ -1555,11 +1506,14 @@ export function BorrowBooks() {
                 </Card>
               )}
 
-              {/* Process Borrowing */}
+              {/* Process Borrowing (Step 4) */}
               {selectedBorrower && scannedBook && conditionAssessment && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Process Borrowing Transaction</CardTitle>
+                    <CardTitle className="flex items-center">
+                      <span className="mr-2 inline-flex items-center justify-center w-5 h-5 text-xs rounded-full bg-gray-900 text-white">4</span>
+                      Review & Process
+                    </CardTitle>
                     <CardDescription>
                       Review and confirm the borrowing transaction
                     </CardDescription>

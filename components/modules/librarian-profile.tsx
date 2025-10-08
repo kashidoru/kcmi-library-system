@@ -281,41 +281,9 @@ export function LibrarianProfile() {
 
         {/* Profile Information Tab */}
         <TabsContent value="profile">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Profile Photo Section */}
-            <div className="lg:col-span-1">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <User className="w-5 h-5 mr-2" />
-                    Profile Photo
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-center">
-                    {profile.studentPhoto ? (
-                      <img
-                        src={profile.studentPhoto}
-                        alt="Profile Photo"
-                        className="w-32 h-32 object-cover rounded-full mx-auto border-4 border-gray-200"
-                      />
-                    ) : (
-                      <div className="w-32 h-32 bg-gray-100 rounded-full mx-auto border-4 border-gray-200 flex items-center justify-center">
-                        <Camera className="w-16 h-16 text-gray-400" />
-                      </div>
-                    )}
-                    <p className="text-sm text-gray-500 mt-2">
-                      {profile.studentPhoto
-                        ? "Profile photo uploaded"
-                        : "No profile photo"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Profile Details Section */}
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 gap-6">
+            {/* Profile Details Section (photo section removed for librarians) */}
+            <div className="col-span-1">
               <Card>
                 <CardHeader>
                   <CardTitle>Personal Information</CardTitle>

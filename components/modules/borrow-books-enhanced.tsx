@@ -90,7 +90,9 @@ interface BorrowItem {
 }
 
 export function BorrowBooksEnhanced() {
-  const [selectedBorrower, setSelectedBorrower] = useState<UserType | null>(null);
+  const [selectedBorrower, setSelectedBorrower] = useState<UserType | null>(
+    null
+  );
   const [borrowerSearch, setBorrowerSearch] = useState("");
   const [bookSearch, setBookSearch] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -103,7 +105,8 @@ export function BorrowBooksEnhanced() {
   const [borrowItems, setBorrowItems] = useState<BorrowItem[]>([]);
   const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
   const [showConditionDialog, setShowConditionDialog] = useState(false);
-  const [currentBookForCondition, setCurrentBookForCondition] = useState<BookCopy | null>(null);
+  const [currentBookForCondition, setCurrentBookForCondition] =
+    useState<BookCopy | null>(null);
 
   // Use hooks for real data
   const {
@@ -226,7 +229,10 @@ export function BorrowBooksEnhanced() {
     console.log("QR Scan Data:", scanData);
 
     // Handle user QR codes
-    if (scanData.type === "LIBRARY_USER" && (scanData.userId || scanData.studentId)) {
+    if (
+      scanData.type === "LIBRARY_USER" &&
+      (scanData.userId || scanData.studentId)
+    ) {
       const scannedId = scanData.userId || scanData.studentId;
       const foundUser = allUsers.find((user) => user.id === scannedId);
 
@@ -348,7 +354,11 @@ export function BorrowBooksEnhanced() {
   };
 
   // Update book condition
-  const updateBookCondition = (index: number, condition: BookCopy["condition"], notes?: string) => {
+  const updateBookCondition = (
+    index: number,
+    condition: BookCopy["condition"],
+    notes?: string
+  ) => {
     const updatedItems = [...borrowItems];
     updatedItems[index] = {
       ...updatedItems[index],
@@ -389,7 +399,9 @@ export function BorrowBooksEnhanced() {
     if (currentBorrows + borrowItems.length > 3) {
       toast({
         title: "Borrowing Limit Exceeded",
-        description: `${selectedBorrower.firstName} ${selectedBorrower.lastName} can only borrow ${3 - currentBorrows} more book(s).`,
+        description: `${selectedBorrower.firstName} ${
+          selectedBorrower.lastName
+        } can only borrow ${3 - currentBorrows} more book(s).`,
         variant: "destructive",
       });
       return;
@@ -427,7 +439,11 @@ export function BorrowBooksEnhanced() {
           await updateCopyStatus(item.bookCopy.id, "BORROWED");
           results.push(item.bookCopy.book.title);
         } catch (error) {
-          errors.push(`${item.bookCopy.book.title} - ${error instanceof Error ? error.message : "Unknown error"}`);
+          errors.push(
+            `${item.bookCopy.book.title} - ${
+              error instanceof Error ? error.message : "Unknown error"
+            }`
+          );
         }
       }
 
@@ -460,7 +476,10 @@ export function BorrowBooksEnhanced() {
     } catch (error) {
       toast({
         title: "Borrowing Error",
-        description: error instanceof Error ? error.message : "An error occurred during borrowing",
+        description:
+          error instanceof Error
+            ? error.message
+            : "An error occurred during borrowing",
         variant: "destructive",
       });
     } finally {
@@ -503,7 +522,9 @@ export function BorrowBooksEnhanced() {
             Error Loading Data
           </h3>
           <p className="text-gray-600">
-            {usersError || copiesError || "An error occurred while loading data"}
+            {usersError ||
+              copiesError ||
+              "An error occurred while loading data"}
           </p>
         </div>
       </div>
@@ -557,24 +578,37 @@ export function BorrowBooksEnhanced() {
                           key={user.id}
                           className="p-3 border rounded-lg cursor-pointer hover:border-slate-300 transition-colors bg-white"
                           onClick={() => {
-                            const userData: UserType = { ...user, ...borrowingStatus };
+                            const userData: UserType = {
+                              ...user,
+                              ...borrowingStatus,
+                            };
                             setSelectedBorrower(userData);
-                            setBorrowerSearch(`${user.firstName} ${user.lastName}`);
+                            setBorrowerSearch(
+                              `${user.firstName} ${user.lastName}`
+                            );
                           }}
                         >
                           <div className="flex justify-between items-start">
                             <div>
                               <div className="font-medium">
-                                {user.firstName} {user.middleInitial} {user.lastName}
+                                {user.firstName} {user.middleInitial}{" "}
+                                {user.lastName}
                               </div>
                               <div className="text-sm text-slate-600">
                                 {user.id} - {user.role}
                               </div>
                               <div className="text-xs text-slate-500">
-                                Books: {borrowingStatus.currentBorrows}/{borrowingStatus.maxBorrows}
+                                Books: {borrowingStatus.currentBorrows}/
+                                {borrowingStatus.maxBorrows}
                               </div>
                             </div>
-                            <Badge variant={user.status === "ACTIVE" ? "default" : "secondary"}>
+                            <Badge
+                              variant={
+                                user.status === "ACTIVE"
+                                  ? "default"
+                                  : "secondary"
+                              }
+                            >
                               {user.status}
                             </Badge>
                           </div>
@@ -589,10 +623,16 @@ export function BorrowBooksEnhanced() {
                     <div className="flex justify-between items-start mb-3">
                       <div>
                         <div className="font-medium text-lg">
-                          {selectedBorrower.firstName} {selectedBorrower.middleInitial} {selectedBorrower.lastName}
+                          {selectedBorrower.firstName}{" "}
+                          {selectedBorrower.middleInitial}{" "}
+                          {selectedBorrower.lastName}
                         </div>
-                        <div className="text-slate-600">{selectedBorrower.id}</div>
-                        <div className="text-sm text-slate-500">{selectedBorrower.email}</div>
+                        <div className="text-slate-600">
+                          {selectedBorrower.id}
+                        </div>
+                        <div className="text-sm text-slate-500">
+                          {selectedBorrower.email}
+                        </div>
                       </div>
                       <Button
                         variant="outline"
@@ -609,12 +649,15 @@ export function BorrowBooksEnhanced() {
                       <div>
                         <span className="text-slate-500">Current Books:</span>
                         <span className="ml-2 font-medium">
-                          {selectedBorrower.currentBorrows}/{selectedBorrower.maxBorrows}
+                          {selectedBorrower.currentBorrows}/
+                          {selectedBorrower.maxBorrows}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-500">Role:</span>
-                        <span className="ml-2 font-medium capitalize">{selectedBorrower.role}</span>
+                        <span className="ml-2 font-medium capitalize">
+                          {selectedBorrower.role}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -685,7 +728,9 @@ export function BorrowBooksEnhanced() {
                       <div
                         key={copy.id}
                         className={`p-3 border rounded-lg cursor-pointer hover:border-slate-300 transition-colors bg-white ${
-                          selectedBooks.has(copy.id) ? "border-blue-500 bg-blue-50" : "border-slate-200"
+                          selectedBooks.has(copy.id)
+                            ? "border-blue-500 bg-blue-50"
+                            : "border-slate-200"
                         }`}
                         onClick={() => toggleBookSelection(copy.id)}
                       >
@@ -697,11 +742,15 @@ export function BorrowBooksEnhanced() {
                                 : "border-slate-300"
                             }`}
                           >
-                            {selectedBooks.has(copy.id) && <div className="w-2 h-2 bg-white rounded-full"></div>}
+                            {selectedBooks.has(copy.id) && (
+                              <div className="w-2 h-2 bg-white rounded-full"></div>
+                            )}
                           </div>
                           <div className="flex-1">
                             <div className="font-medium">{copy.book.title}</div>
-                            <div className="text-sm text-slate-600 mb-2">{copy.book.author}</div>
+                            <div className="text-sm text-slate-600 mb-2">
+                              {copy.book.author}
+                            </div>
                             <div className="flex justify-between items-center">
                               <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
                                 Copy #{copy.copyNumber}
@@ -710,7 +759,10 @@ export function BorrowBooksEnhanced() {
                                 <Badge variant="outline" className="text-xs">
                                   {copy.condition}
                                 </Badge>
-                                <Badge variant="default" className="text-xs bg-slate-100 text-slate-800">
+                                <Badge
+                                  variant="default"
+                                  className="text-xs bg-slate-100 text-slate-800"
+                                >
                                   Available
                                 </Badge>
                               </div>
@@ -729,7 +781,8 @@ export function BorrowBooksEnhanced() {
                       className="w-full bg-blue-600 hover:bg-blue-700"
                     >
                       <Plus className="h-4 w-4 mr-2" />
-                      Add {selectedBooks.size} Selected Book{selectedBooks.size > 1 ? "s" : ""} to Borrow List
+                      Add {selectedBooks.size} Selected Book
+                      {selectedBooks.size > 1 ? "s" : ""} to Borrow List
                     </Button>
                   </div>
                 )}
@@ -760,16 +813,25 @@ export function BorrowBooksEnhanced() {
                   <div className="text-center py-8 text-slate-500">
                     <BookOpen className="w-12 h-12 mx-auto mb-4 text-slate-300" />
                     <p>No books in borrow list</p>
-                    <p className="text-sm">Add books by searching or scanning QR codes</p>
+                    <p className="text-sm">
+                      Add books by searching or scanning QR codes
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {borrowItems.map((item, index) => (
-                      <div key={`${item.bookCopy.id}-${index}`} className="p-4 border rounded-lg bg-slate-50">
+                      <div
+                        key={`${item.bookCopy.id}-${index}`}
+                        className="p-4 border rounded-lg bg-slate-50"
+                      >
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
-                            <div className="font-semibold text-slate-900 mb-1">{item.bookCopy.book.title}</div>
-                            <div className="text-sm text-slate-600 mb-2">{item.bookCopy.book.author}</div>
+                            <div className="font-semibold text-slate-900 mb-1">
+                              {item.bookCopy.book.title}
+                            </div>
+                            <div className="text-sm text-slate-600 mb-2">
+                              {item.bookCopy.book.author}
+                            </div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
                                 Copy #{item.bookCopy.copyNumber}
@@ -841,7 +903,7 @@ export function BorrowBooksEnhanced() {
 
       {/* Condition Assessment Dialog */}
       <Dialog open={showConditionDialog} onOpenChange={setShowConditionDialog}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Assess Book Condition</DialogTitle>
             <DialogDescription>
@@ -852,21 +914,35 @@ export function BorrowBooksEnhanced() {
           {currentBookForCondition && (
             <div className="space-y-4">
               <div className="p-3 bg-slate-50 rounded-lg">
-                <div className="font-medium">{currentBookForCondition.book.title}</div>
-                <div className="text-sm text-slate-600">{currentBookForCondition.book.author}</div>
+                <div className="font-medium">
+                  {currentBookForCondition.book.title}
+                </div>
                 <div className="text-sm text-slate-600">
-                  Copy #{currentBookForCondition.copyNumber} • Previous condition: {currentBookForCondition.condition}
+                  {currentBookForCondition.book.author}
+                </div>
+                <div className="text-sm text-slate-600">
+                  Copy #{currentBookForCondition.copyNumber} • Previous
+                  condition: {currentBookForCondition.condition}
                 </div>
               </div>
 
               <div>
                 <Label htmlFor="condition">Current Condition Assessment</Label>
                 <Select
-                  value={borrowItems.find(item => item.bookCopy.id === currentBookForCondition.id)?.condition || currentBookForCondition.condition}
+                  value={
+                    borrowItems.find(
+                      (item) => item.bookCopy.id === currentBookForCondition.id
+                    )?.condition || currentBookForCondition.condition
+                  }
                   onValueChange={(value) => {
-                    const index = borrowItems.findIndex(item => item.bookCopy.id === currentBookForCondition.id);
+                    const index = borrowItems.findIndex(
+                      (item) => item.bookCopy.id === currentBookForCondition.id
+                    );
                     if (index !== -1) {
-                      updateBookCondition(index, value as BookCopy["condition"]);
+                      updateBookCondition(
+                        index,
+                        value as BookCopy["condition"]
+                      );
                     }
                   }}
                 >
@@ -886,7 +962,10 @@ export function BorrowBooksEnhanced() {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowConditionDialog(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setShowConditionDialog(false)}
+            >
               Cancel
             </Button>
             <Button onClick={() => setShowConditionDialog(false)}>
@@ -897,8 +976,11 @@ export function BorrowBooksEnhanced() {
       </Dialog>
 
       {/* Transaction Details Dialog */}
-      <Dialog open={showTransactionDialog} onOpenChange={setShowTransactionDialog}>
-        <DialogContent className="sm:max-w-[600px]">
+      <Dialog
+        open={showTransactionDialog}
+        onOpenChange={setShowTransactionDialog}
+      >
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Transaction Details</DialogTitle>
             <DialogDescription>
@@ -910,22 +992,29 @@ export function BorrowBooksEnhanced() {
             <div className="space-y-6">
               {/* Borrower Information */}
               <div className="p-4 bg-blue-50 rounded-lg">
-                <h4 className="font-medium text-blue-900 mb-2">Borrower Information</h4>
+                <h4 className="font-medium text-blue-900 mb-2">
+                  Borrower Information
+                </h4>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <span className="text-blue-700">Name:</span>
                     <span className="ml-2 font-medium">
-                      {transactionDetails.borrower.firstName} {transactionDetails.borrower.middleInitial} {transactionDetails.borrower.lastName}
+                      {transactionDetails.borrower.firstName}{" "}
+                      {transactionDetails.borrower.middleInitial}{" "}
+                      {transactionDetails.borrower.lastName}
                     </span>
                   </div>
                   <div>
                     <span className="text-blue-700">Role:</span>
-                    <span className="ml-2 font-medium capitalize">{transactionDetails.borrower.role}</span>
+                    <span className="ml-2 font-medium capitalize">
+                      {transactionDetails.borrower.role}
+                    </span>
                   </div>
                   <div>
                     <span className="text-blue-700">Current Books:</span>
                     <span className="ml-2 font-medium">
-                      {transactionDetails.borrower.currentBorrows}/{transactionDetails.borrower.maxBorrows}
+                      {transactionDetails.borrower.currentBorrows}/
+                      {transactionDetails.borrower.maxBorrows}
                     </span>
                   </div>
                   <div>
@@ -939,24 +1028,38 @@ export function BorrowBooksEnhanced() {
 
               {/* Books Information */}
               <div className="p-4 bg-green-50 rounded-lg">
-                <h4 className="font-medium text-green-900 mb-2">Books to Borrow ({transactionDetails.books.length})</h4>
+                <h4 className="font-medium text-green-900 mb-2">
+                  Books to Borrow ({transactionDetails.books.length})
+                </h4>
                 <div className="space-y-2">
-                  {transactionDetails.books.map((item: BorrowItem, index: number) => (
-                    <div key={index} className="flex justify-between items-center text-sm">
-                      <div>
-                        <span className="font-medium">{item.bookCopy.book.title}</span>
-                        <span className="text-slate-600 ml-2">(Copy #{item.bookCopy.copyNumber})</span>
+                  {transactionDetails.books.map(
+                    (item: BorrowItem, index: number) => (
+                      <div
+                        key={index}
+                        className="flex justify-between items-center text-sm"
+                      >
+                        <div>
+                          <span className="font-medium">
+                            {item.bookCopy.book.title}
+                          </span>
+                          <span className="text-slate-600 ml-2">
+                            (Copy #{item.bookCopy.copyNumber})
+                          </span>
+                        </div>
+                        <Badge variant="outline">{item.condition}</Badge>
                       </div>
-                      <Badge variant="outline">{item.condition}</Badge>
-                    </div>
-                  ))}
+                    )
+                  )}
                 </div>
               </div>
             </div>
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowTransactionDialog(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setShowTransactionDialog(false)}
+            >
               Cancel
             </Button>
             <Button onClick={completeBorrowing} disabled={isProcessing}>

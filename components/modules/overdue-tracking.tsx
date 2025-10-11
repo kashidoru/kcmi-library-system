@@ -680,7 +680,7 @@ export function OverdueTracking() {
           setNotificationDialog((prev) => ({ ...prev, isOpen: open }))
         }
       >
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center">
               <Mail className="w-5 h-5 mr-2 text-gray-600" />

@@ -376,7 +376,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
 
       {/* Details Dialog */}
       <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Borrow Request Details</DialogTitle>
             <DialogDescription>
@@ -385,9 +385,9 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
           </DialogHeader>
 
           {selectedRequest && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {/* User Info */}
-              <div className="flex items-center gap-4 p-4 bg-slate-50 rounded-lg">
+              <div className="flex items-center gap-4 p-3 bg-slate-50 rounded-lg">
                 <Avatar className="w-12 h-12">
                   <AvatarImage src={selectedRequest.userPhoto} />
                   <AvatarFallback>
@@ -410,7 +410,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               </div>
 
               {/* Book Info */}
-              <div className="p-4 bg-slate-50 rounded-lg">
+              <div className="p-3 bg-slate-50 rounded-lg">
                 <h4 className="font-medium text-slate-900 mb-2">
                   Book Details
                 </h4>
@@ -427,8 +427,8 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               </div>
 
               {/* Progress Indicator */}
-              <div className="mt-6">
-                <label className="text-sm font-medium text-slate-700 mb-3 block">
+              <div className="mt-4">
+                <label className="text-sm font-medium text-slate-700 mb-2 block">
                   Request Progress
                 </label>
                 <ProgressIndicator
@@ -438,7 +438,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                     ] || BORROW_REQUEST_PROGRESS_STEPS.PENDING
                   }
                   orientation="horizontal"
-                  className="mb-4"
+                  className="mb-3"
                 />
               </div>
 

@@ -143,17 +143,17 @@ export function ReportsAnalysis({
   // Apply client-side year and month range filtering (only when filters are applied)
   const filteredReportData = safeReportData.filter((row: any) => {
     if (!filtersApplied) return true; // Don't filter if filters haven't been applied
-    
+
     const d = extractDate(row);
     if (!d) return true;
-    
+
     const y = d.getFullYear();
     const m = d.getMonth() + 1; // JavaScript months are 0-based
-    
+
     // Year filtering
     if (fromYear && y < fromYear) return false;
     if (toYear && y > toYear) return false;
-    
+
     // Month filtering (only if year range is specified or if we're filtering within the same year)
     if (fromMonth && toMonth) {
       if (fromYear && toYear && fromYear === toYear) {
@@ -164,7 +164,7 @@ export function ReportsAnalysis({
         if (y === currentYear && (m < fromMonth || m > toMonth)) return false;
       }
     }
-    
+
     return true;
   });
 
@@ -627,7 +627,7 @@ export function ReportsAnalysis({
       const generatedBy = user
         ? `${user.firstName} ${user.lastName}`
         : "System";
-      
+
       // Create a more descriptive date range string
       let dateRangeString = "";
       if (filtersApplied) {
@@ -635,10 +635,16 @@ export function ReportsAnalysis({
           const fromYearStr = fromYear ? fromYear.toString() : "All";
           const toYearStr = toYear ? toYear.toString() : "All";
           dateRangeString = `Years: ${fromYearStr} - ${toYearStr}`;
-          
+
           if (fromMonth && toMonth) {
-            const fromMonthStr = new Date(0, fromMonth - 1).toLocaleString('default', { month: 'long' });
-            const toMonthStr = new Date(0, toMonth - 1).toLocaleString('default', { month: 'long' });
+            const fromMonthStr = new Date(0, fromMonth - 1).toLocaleString(
+              "default",
+              { month: "long" }
+            );
+            const toMonthStr = new Date(0, toMonth - 1).toLocaleString(
+              "default",
+              { month: "long" }
+            );
             if (fromYear === toYear) {
               dateRangeString = `Year ${fromYearStr}: ${fromMonthStr} - ${toMonthStr}`;
             } else {
@@ -651,7 +657,7 @@ export function ReportsAnalysis({
       } else {
         dateRangeString = "All Data (No filters applied)";
       }
-      
+
       generateReportsAnalysisPDF(selectedReport, {
         data: filteredReportData,
         analytics: analyticsData,
@@ -1708,9 +1714,7 @@ export function ReportsAnalysis({
                     <TableHead className="text-gray-700">
                       Replacement Cost
                     </TableHead>
-                    <TableHead className="text-gray-700">
-                      Fine Amount
-                    </TableHead>
+                    <TableHead className="text-gray-700">Fine Amount</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1753,7 +1757,10 @@ export function ReportsAnalysis({
                         </Badge>
                       </TableCell>
                       <TableCell className="text-gray-900 font-medium">
-                        ₱{Number(report.replacementCost || report.fineAmount || 0).toFixed(2)}
+                        ₱
+                        {Number(
+                          report.replacementCost || report.fineAmount || 0
+                        ).toFixed(2)}
                       </TableCell>
                       <TableCell className="text-gray-900 font-medium">
                         ₱{Number(report.fineAmount || 0).toFixed(2)}
@@ -1989,7 +1996,9 @@ export function ReportsAnalysis({
                         <SelectContent>
                           {Array.from({ length: 12 }, (_, i) => (
                             <SelectItem key={i + 1} value={(i + 1).toString()}>
-                              {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                              {new Date(0, i).toLocaleString("default", {
+                                month: "long",
+                              })}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -2011,7 +2020,9 @@ export function ReportsAnalysis({
                         <SelectContent>
                           {Array.from({ length: 12 }, (_, i) => (
                             <SelectItem key={i + 1} value={(i + 1).toString()}>
-                              {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                              {new Date(0, i).toLocaleString("default", {
+                                month: "long",
+                              })}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -2070,7 +2081,7 @@ export function ReportsAnalysis({
 
         {/* Payment Dialog */}
         <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
-          <DialogContent className="sm:max-w-[500px]">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Set Fine for Lost/Damaged Book</DialogTitle>
               <DialogDescription>
@@ -2169,7 +2180,7 @@ export function ReportsAnalysis({
           open={errorDialog.open}
           onOpenChange={(o) => setErrorDialog({ open: o, message: "" })}
         >
-          <DialogContent className="sm:max-w-[420px]">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Export Error</DialogTitle>
               <DialogDescription>

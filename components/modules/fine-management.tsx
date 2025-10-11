@@ -1693,7 +1693,7 @@ export function FineManagement() {
 
       {/* Edit Fine Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={handleEditDialogClose}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {selectedFine?.id?.startsWith("pending_")
@@ -1975,7 +1975,7 @@ export function FineManagement() {
         open={isConfirmPaymentDialogOpen}
         onOpenChange={setIsConfirmPaymentDialogOpen}
       >
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Confirm Payment</DialogTitle>
             <DialogDescription>

@@ -20,6 +20,9 @@ model book {
   ddcClassification   String
   callNumber          String
   shelfLocation       String
+  shelfLocationPrefix String                  @default("Fi")
+  courseProgram       String?
+  isBorrowable        Boolean                 @default(true)
   pages               Int
   condition           book_condition
   availabilityStatus  book_availabilityStatus
@@ -208,6 +211,16 @@ model user {
   librarianRole                                             String?
   studentPhoto                                              String?
   idPhoto                                                   String?
+  idPhotoApproved                                           Boolean              @default(false)
+  idPhotoApprovedAt                                         DateTime?
+  idPhotoApprovedBy                                         String?
+  idPhotoRejected                                           Boolean              @default(false)
+  idPhotoRejectionReason                                    String?
+  studentPhotoApproved                                      Boolean              @default(false)
+  studentPhotoApprovedAt                                    DateTime?
+  studentPhotoApprovedBy                                    String?
+  studentPhotoRejected                                      Boolean              @default(false)
+  studentPhotoRejectionReason                               String?
   deactivationReason                                        String?
   deactivationDate                                          DateTime?
   passwordHash                                              String?              @db.VarChar(255)

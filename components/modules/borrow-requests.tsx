@@ -81,7 +81,9 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedRequest, setSelectedRequest] = useState<BorrowRequest | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<BorrowRequest | null>(
+    null
+  );
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [processing, setProcessing] = useState(false);
 
@@ -123,10 +125,14 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
     fetchRequests();
   }, [statusFilter, searchTerm]);
 
-  const handleProcessRequest = async (requestId: string, action: string, copyId?: string) => {
+  const handleProcessRequest = async (
+    requestId: string,
+    action: string,
+    copyId?: string
+  ) => {
     try {
       setProcessing(true);
-      
+
       const response = await fetch(`/api/borrow-requests/${requestId}`, {
         method: "PATCH",
         headers: {
@@ -170,26 +176,46 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "PENDING":
-        return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" />Pending</Badge>;
+        return (
+          <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">
+            <Clock className="w-3 h-3 mr-1" />
+            Pending
+          </Badge>
+        );
       case "APPROVED":
-        return <Badge variant="secondary" className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" />Approved</Badge>;
+        return (
+          <Badge variant="secondary" className="bg-green-100 text-green-800">
+            <CheckCircle className="w-3 h-3 mr-1" />
+            Approved
+          </Badge>
+        );
       case "REJECTED":
-        return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" />Rejected</Badge>;
+        return (
+          <Badge variant="destructive">
+            <XCircle className="w-3 h-3 mr-1" />
+            Rejected
+          </Badge>
+        );
       case "CANCELLED":
-        return <Badge variant="outline"><X className="w-3 h-3 mr-1" />Cancelled</Badge>;
+        return (
+          <Badge variant="outline">
+            <X className="w-3 h-3 mr-1" />
+            Cancelled
+          </Badge>
+        );
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
   };
 
   const filteredRequests = requests.filter((request) => {
-    const matchesSearch = 
+    const matchesSearch =
       request.userFirstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       request.userLastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       request.userEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
       request.book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       request.book.author.toLowerCase().includes(searchTerm.toLowerCase());
-    
+
     return matchesSearch;
   });
 
@@ -198,8 +224,12 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-semibold text-slate-900">Borrow Requests</h2>
-          <p className="text-sm text-slate-600">Manage student and teacher borrow requests</p>
+          <h2 className="text-2xl font-semibold text-slate-900">
+            Borrow Requests
+          </h2>
+          <p className="text-sm text-slate-600">
+            Manage student and teacher borrow requests
+          </p>
         </div>
         <Button onClick={fetchRequests} variant="outline" size="sm">
           <RefreshCw className="w-4 h-4 mr-2" />
@@ -250,14 +280,21 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
         <Card>
           <CardContent className="p-6 text-center">
             <BookOpen className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No borrow requests found</h3>
-            <p className="text-gray-600">No requests match your current filters.</p>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              No borrow requests found
+            </h3>
+            <p className="text-gray-600">
+              No requests match your current filters.
+            </p>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-4">
           {filteredRequests.map((request) => (
-            <Card key={request.id} className="hover:shadow-md transition-shadow">
+            <Card
+              key={request.id}
+              className="hover:shadow-md transition-shadow"
+            >
               <CardContent className="p-6">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
@@ -265,28 +302,38 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                       <Avatar className="w-10 h-10">
                         <AvatarImage src={request.userPhoto} />
                         <AvatarFallback>
-                          {request.userFirstName[0]}{request.userLastName[0]}
+                          {request.userFirstName[0]}
+                          {request.userLastName[0]}
                         </AvatarFallback>
                       </Avatar>
                       <div>
                         <h3 className="font-medium text-slate-900">
                           {request.userFirstName} {request.userLastName}
                         </h3>
-                        <p className="text-sm text-slate-600">{request.userEmail}</p>
-                        <p className="text-xs text-slate-500 capitalize">{request.userRole}</p>
+                        <p className="text-sm text-slate-600">
+                          {request.userEmail}
+                        </p>
+                        <p className="text-xs text-slate-500 capitalize">
+                          {request.userRole}
+                        </p>
                       </div>
                     </div>
 
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
                         <BookOpen className="w-4 h-4 text-slate-500" />
-                        <span className="font-medium">{request.book.title}</span>
+                        <span className="font-medium">
+                          {request.book.title}
+                        </span>
                       </div>
-                      <p className="text-sm text-slate-600 ml-6">by {request.book.author}</p>
+                      <p className="text-sm text-slate-600 ml-6">
+                        by {request.book.author}
+                      </p>
                       <div className="flex items-center gap-4 text-sm text-slate-500 ml-6">
                         <div className="flex items-center gap-1">
                           <Calendar className="w-4 h-4" />
-                          Requested {new Date(request.requestDate).toLocaleDateString()}
+                          Requested{" "}
+                          {new Date(request.requestDate).toLocaleDateString()}
                         </div>
                         <div className="flex items-center gap-1">
                           <Clock className="w-4 h-4" />
@@ -340,24 +387,36 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 <Avatar className="w-12 h-12">
                   <AvatarImage src={selectedRequest.userPhoto} />
                   <AvatarFallback>
-                    {selectedRequest.userFirstName[0]}{selectedRequest.userLastName[0]}
+                    {selectedRequest.userFirstName[0]}
+                    {selectedRequest.userLastName[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div>
                   <h3 className="font-medium text-slate-900">
-                    {selectedRequest.userFirstName} {selectedRequest.userLastName}
+                    {selectedRequest.userFirstName}{" "}
+                    {selectedRequest.userLastName}
                   </h3>
-                  <p className="text-sm text-slate-600">{selectedRequest.userEmail}</p>
-                  <p className="text-xs text-slate-500 capitalize">{selectedRequest.userRole}</p>
+                  <p className="text-sm text-slate-600">
+                    {selectedRequest.userEmail}
+                  </p>
+                  <p className="text-xs text-slate-500 capitalize">
+                    {selectedRequest.userRole}
+                  </p>
                 </div>
               </div>
 
               {/* Book Info */}
               <div className="p-4 bg-slate-50 rounded-lg">
-                <h4 className="font-medium text-slate-900 mb-2">Book Details</h4>
+                <h4 className="font-medium text-slate-900 mb-2">
+                  Book Details
+                </h4>
                 <p className="font-medium">{selectedRequest.book.title}</p>
-                <p className="text-sm text-slate-600">by {selectedRequest.book.author}</p>
-                <p className="text-sm text-slate-500">ISBN: {selectedRequest.book.isbn}</p>
+                <p className="text-sm text-slate-600">
+                  by {selectedRequest.book.author}
+                </p>
+                <p className="text-sm text-slate-500">
+                  ISBN: {selectedRequest.book.isbn}
+                </p>
                 <div className="mt-2">
                   {getStatusBadge(selectedRequest.status)}
                 </div>
@@ -366,39 +425,56 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               {/* Request Info */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-medium text-slate-700">Request Date</label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Request Date
+                  </label>
                   <p className="text-sm text-slate-600">
                     {new Date(selectedRequest.requestDate).toLocaleDateString()}
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-slate-700">Days Since Request</label>
-                  <p className="text-sm text-slate-600">{selectedRequest.daysSinceRequest} days</p>
+                  <label className="text-sm font-medium text-slate-700">
+                    Days Since Request
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {selectedRequest.daysSinceRequest} days
+                  </p>
                 </div>
                 {selectedRequest.expectedReturnDate && (
                   <div>
-                    <label className="text-sm font-medium text-slate-700">Expected Return</label>
+                    <label className="text-sm font-medium text-slate-700">
+                      Expected Return
+                    </label>
                     <p className="text-sm text-slate-600">
-                      {new Date(selectedRequest.expectedReturnDate).toLocaleDateString()}
+                      {new Date(
+                        selectedRequest.expectedReturnDate
+                      ).toLocaleDateString()}
                     </p>
                   </div>
                 )}
                 {selectedRequest.processedDate && (
                   <div>
-                    <label className="text-sm font-medium text-slate-700">Processed Date</label>
+                    <label className="text-sm font-medium text-slate-700">
+                      Processed Date
+                    </label>
                     <p className="text-sm text-slate-600">
-                      {new Date(selectedRequest.processedDate).toLocaleDateString()}
+                      {new Date(
+                        selectedRequest.processedDate
+                      ).toLocaleDateString()}
                     </p>
                   </div>
                 )}
               </div>
 
               {/* Notes */}
-              {(selectedRequest.requestNotes || selectedRequest.conditionNotes) && (
+              {(selectedRequest.requestNotes ||
+                selectedRequest.conditionNotes) && (
                 <div className="space-y-3">
                   {selectedRequest.requestNotes && (
                     <div>
-                      <label className="text-sm font-medium text-slate-700">Request Notes</label>
+                      <label className="text-sm font-medium text-slate-700">
+                        Request Notes
+                      </label>
                       <p className="text-sm text-slate-600 p-2 bg-slate-50 rounded">
                         {selectedRequest.requestNotes}
                       </p>
@@ -406,7 +482,9 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                   )}
                   {selectedRequest.conditionNotes && (
                     <div>
-                      <label className="text-sm font-medium text-slate-700">Condition Notes</label>
+                      <label className="text-sm font-medium text-slate-700">
+                        Condition Notes
+                      </label>
                       <p className="text-sm text-slate-600 p-2 bg-slate-50 rounded">
                         {selectedRequest.conditionNotes}
                       </p>
@@ -418,8 +496,12 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               {/* Rejection Reason */}
               {selectedRequest.rejectionReason && (
                 <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <label className="text-sm font-medium text-red-700">Rejection Reason</label>
-                  <p className="text-sm text-red-600">{selectedRequest.rejectionReason}</p>
+                  <label className="text-sm font-medium text-red-700">
+                    Rejection Reason
+                  </label>
+                  <p className="text-sm text-red-600">
+                    {selectedRequest.rejectionReason}
+                  </p>
                 </div>
               )}
             </div>
@@ -436,14 +518,18 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               <>
                 <Button
                   variant="destructive"
-                  onClick={() => handleProcessRequest(selectedRequest.id, "REJECT")}
+                  onClick={() =>
+                    handleProcessRequest(selectedRequest.id, "REJECT")
+                  }
                   disabled={processing}
                 >
                   <X className="w-4 h-4 mr-2" />
                   Reject
                 </Button>
                 <Button
-                  onClick={() => handleProcessRequest(selectedRequest.id, "APPROVE")}
+                  onClick={() =>
+                    handleProcessRequest(selectedRequest.id, "APPROVE")
+                  }
                   disabled={processing}
                 >
                   <Check className="w-4 h-4 mr-2" />

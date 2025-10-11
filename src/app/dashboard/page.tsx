@@ -110,6 +110,8 @@ function DashboardContent() {
       // Other modules
       case "book-requests":
         return <RequestsHub initialTab="requests" />;
+      case "borrow-requests":
+        return <RequestsHub initialTab="borrow-requests" />;
 
       case "lost-damaged-books":
         return <LostDamagedBooks />;

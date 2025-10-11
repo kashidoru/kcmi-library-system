@@ -4,16 +4,26 @@ import { useState, useMemo } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { BookRequests } from "@/components/modules/book-requests";
 import { BookReservations } from "@/components/modules/book-reservations";
+import { BorrowRequests } from "@/components/modules/borrow-requests";
 
 interface RequestsHubProps {
-  initialTab?: "reservations" | "requests";
+  initialTab?: "reservations" | "requests" | "borrow-requests";
 }
 
 export function RequestsHub({ initialTab = "reservations" }: RequestsHubProps) {
-  const [tab, setTab] = useState<"reservations" | "requests">(initialTab);
+  const [tab, setTab] = useState<"reservations" | "requests" | "borrow-requests">(initialTab);
 
   const title = useMemo(() => {
-    return tab === "reservations" ? "Reservations & Renewals" : "Book Requests";
+    switch (tab) {
+      case "reservations":
+        return "Reservations & Renewals";
+      case "requests":
+        return "Book Requests";
+      case "borrow-requests":
+        return "Borrow Requests";
+      default:
+        return "Requests Hub";
+    }
   }, [tab]);
 
   return (
@@ -30,6 +40,7 @@ export function RequestsHub({ initialTab = "reservations" }: RequestsHubProps) {
           <TabsList className="mb-3 bg-slate-100/60">
             <TabsTrigger value="reservations" className="data-[state=active]:bg-white data-[state=active]:shadow">Reservations</TabsTrigger>
             <TabsTrigger value="requests" className="data-[state=active]:bg-white data-[state=active]:shadow">Book Requests</TabsTrigger>
+            <TabsTrigger value="borrow-requests" className="data-[state=active]:bg-white data-[state=active]:shadow">Borrow Requests</TabsTrigger>
         </TabsList>
 
           <TabsContent value="reservations" className="mt-0">
@@ -37,6 +48,9 @@ export function RequestsHub({ initialTab = "reservations" }: RequestsHubProps) {
           </TabsContent>
           <TabsContent value="requests" className="mt-0">
             <BookRequests />
+          </TabsContent>
+          <TabsContent value="borrow-requests" className="mt-0">
+            <BorrowRequests />
           </TabsContent>
         </Tabs>
       </div>

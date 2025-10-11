@@ -1,0 +1,461 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertCircle,
+  CheckCircle,
+  XCircle,
+  Clock,
+  User,
+  BookOpen,
+  Calendar,
+  Search,
+  RefreshCw,
+  Eye,
+  Check,
+  X,
+} from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+interface BorrowRequest {
+  id: string;
+  bookId: string;
+  userId: string;
+  book: {
+    id: string;
+    title: string;
+    author: string;
+    isbn: string;
+    availableCopies: number;
+  };
+  userFirstName: string;
+  userLastName: string;
+  userEmail: string;
+  userRole: string;
+  userPhoto?: string;
+  status: string;
+  requestDate: string;
+  expectedReturnDate?: string;
+  processedDate?: string;
+  initialCondition?: string;
+  conditionNotes?: string;
+  requestNotes?: string;
+  processedBy?: string;
+  processedByName?: string;
+  rejectionReason?: string;
+  daysSinceRequest: number;
+}
+
+interface BorrowRequestsProps {
+  className?: string;
+}
+
+export function BorrowRequests({ className }: BorrowRequestsProps) {
+  const [requests, setRequests] = useState<BorrowRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedRequest, setSelectedRequest] = useState<BorrowRequest | null>(null);
+  const [showDetailsDialog, setShowDetailsDialog] = useState(false);
+  const [processing, setProcessing] = useState(false);
+
+  const fetchRequests = async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams({
+        status: statusFilter,
+        search: searchTerm,
+        page: "1",
+        limit: "50",
+      });
+
+      const response = await fetch(`/api/borrow-requests?${params}`);
+      const data = await response.json();
+
+      if (data.success) {
+        setRequests(data.data.requests);
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to fetch borrow requests",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching borrow requests:", error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch borrow requests",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRequests();
+  }, [statusFilter, searchTerm]);
+
+  const handleProcessRequest = async (requestId: string, action: string, copyId?: string) => {
+    try {
+      setProcessing(true);
+      
+      const response = await fetch(`/api/borrow-requests/${requestId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action,
+          copyId,
+          librarianId: "system", // You can get this from auth context
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast({
+          title: "Success",
+          description: data.message,
+        });
+        fetchRequests();
+        setShowDetailsDialog(false);
+      } else {
+        toast({
+          title: "Error",
+          description: data.error?.message || "Failed to process request",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error("Error processing request:", error);
+      toast({
+        title: "Error",
+        description: "Failed to process request",
+        variant: "destructive",
+      });
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "PENDING":
+        return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" />Pending</Badge>;
+      case "APPROVED":
+        return <Badge variant="secondary" className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" />Approved</Badge>;
+      case "REJECTED":
+        return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" />Rejected</Badge>;
+      case "CANCELLED":
+        return <Badge variant="outline"><X className="w-3 h-3 mr-1" />Cancelled</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  const filteredRequests = requests.filter((request) => {
+    const matchesSearch = 
+      request.userFirstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.userLastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.userEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.book.author.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    return matchesSearch;
+  });
+
+  return (
+    <div className={`space-y-6 ${className}`}>
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold text-slate-900">Borrow Requests</h2>
+          <p className="text-sm text-slate-600">Manage student and teacher borrow requests</p>
+        </div>
+        <Button onClick={fetchRequests} variant="outline" size="sm">
+          <RefreshCw className="w-4 h-4 mr-2" />
+          Refresh
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-4">
+        <div className="flex-1">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+            <Input
+              placeholder="Search by user name, email, or book title..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-48">
+            <SelectValue placeholder="Filter by status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="approved">Approved</SelectItem>
+            <SelectItem value="rejected">Rejected</SelectItem>
+            <SelectItem value="cancelled">Cancelled</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Requests List */}
+      {loading ? (
+        <div className="space-y-4">
+          {[...Array(3)].map((_, i) => (
+            <Card key={i} className="animate-pulse">
+              <CardContent className="p-6">
+                <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : filteredRequests.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-center">
+            <BookOpen className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No borrow requests found</h3>
+            <p className="text-gray-600">No requests match your current filters.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {filteredRequests.map((request) => (
+            <Card key={request.id} className="hover:shadow-md transition-shadow">
+              <CardContent className="p-6">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Avatar className="w-10 h-10">
+                        <AvatarImage src={request.userPhoto} />
+                        <AvatarFallback>
+                          {request.userFirstName[0]}{request.userLastName[0]}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <h3 className="font-medium text-slate-900">
+                          {request.userFirstName} {request.userLastName}
+                        </h3>
+                        <p className="text-sm text-slate-600">{request.userEmail}</p>
+                        <p className="text-xs text-slate-500 capitalize">{request.userRole}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-slate-500" />
+                        <span className="font-medium">{request.book.title}</span>
+                      </div>
+                      <p className="text-sm text-slate-600 ml-6">by {request.book.author}</p>
+                      <div className="flex items-center gap-4 text-sm text-slate-500 ml-6">
+                        <div className="flex items-center gap-1">
+                          <Calendar className="w-4 h-4" />
+                          Requested {new Date(request.requestDate).toLocaleDateString()}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Clock className="w-4 h-4" />
+                          {request.daysSinceRequest} days ago
+                        </div>
+                        {request.book.availableCopies > 0 && (
+                          <div className="flex items-center gap-1 text-green-600">
+                            <CheckCircle className="w-4 h-4" />
+                            {request.book.availableCopies} copies available
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {getStatusBadge(request.status)}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedRequest(request);
+                        setShowDetailsDialog(true);
+                      }}
+                    >
+                      <Eye className="w-4 h-4 mr-2" />
+                      View Details
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Details Dialog */}
+      <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Borrow Request Details</DialogTitle>
+            <DialogDescription>
+              Review and process this borrow request
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedRequest && (
+            <div className="space-y-6">
+              {/* User Info */}
+              <div className="flex items-center gap-4 p-4 bg-slate-50 rounded-lg">
+                <Avatar className="w-12 h-12">
+                  <AvatarImage src={selectedRequest.userPhoto} />
+                  <AvatarFallback>
+                    {selectedRequest.userFirstName[0]}{selectedRequest.userLastName[0]}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <h3 className="font-medium text-slate-900">
+                    {selectedRequest.userFirstName} {selectedRequest.userLastName}
+                  </h3>
+                  <p className="text-sm text-slate-600">{selectedRequest.userEmail}</p>
+                  <p className="text-xs text-slate-500 capitalize">{selectedRequest.userRole}</p>
+                </div>
+              </div>
+
+              {/* Book Info */}
+              <div className="p-4 bg-slate-50 rounded-lg">
+                <h4 className="font-medium text-slate-900 mb-2">Book Details</h4>
+                <p className="font-medium">{selectedRequest.book.title}</p>
+                <p className="text-sm text-slate-600">by {selectedRequest.book.author}</p>
+                <p className="text-sm text-slate-500">ISBN: {selectedRequest.book.isbn}</p>
+                <div className="mt-2">
+                  {getStatusBadge(selectedRequest.status)}
+                </div>
+              </div>
+
+              {/* Request Info */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-slate-700">Request Date</label>
+                  <p className="text-sm text-slate-600">
+                    {new Date(selectedRequest.requestDate).toLocaleDateString()}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-700">Days Since Request</label>
+                  <p className="text-sm text-slate-600">{selectedRequest.daysSinceRequest} days</p>
+                </div>
+                {selectedRequest.expectedReturnDate && (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">Expected Return</label>
+                    <p className="text-sm text-slate-600">
+                      {new Date(selectedRequest.expectedReturnDate).toLocaleDateString()}
+                    </p>
+                  </div>
+                )}
+                {selectedRequest.processedDate && (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">Processed Date</label>
+                    <p className="text-sm text-slate-600">
+                      {new Date(selectedRequest.processedDate).toLocaleDateString()}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Notes */}
+              {(selectedRequest.requestNotes || selectedRequest.conditionNotes) && (
+                <div className="space-y-3">
+                  {selectedRequest.requestNotes && (
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">Request Notes</label>
+                      <p className="text-sm text-slate-600 p-2 bg-slate-50 rounded">
+                        {selectedRequest.requestNotes}
+                      </p>
+                    </div>
+                  )}
+                  {selectedRequest.conditionNotes && (
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">Condition Notes</label>
+                      <p className="text-sm text-slate-600 p-2 bg-slate-50 rounded">
+                        {selectedRequest.conditionNotes}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Rejection Reason */}
+              {selectedRequest.rejectionReason && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <label className="text-sm font-medium text-red-700">Rejection Reason</label>
+                  <p className="text-sm text-red-600">{selectedRequest.rejectionReason}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowDetailsDialog(false)}
+            >
+              Close
+            </Button>
+            {selectedRequest?.status === "PENDING" && (
+              <>
+                <Button
+                  variant="destructive"
+                  onClick={() => handleProcessRequest(selectedRequest.id, "REJECT")}
+                  disabled={processing}
+                >
+                  <X className="w-4 h-4 mr-2" />
+                  Reject
+                </Button>
+                <Button
+                  onClick={() => handleProcessRequest(selectedRequest.id, "APPROVE")}
+                  disabled={processing}
+                >
+                  <Check className="w-4 h-4 mr-2" />
+                  Approve
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default BorrowRequests;

@@ -42,7 +42,10 @@ import {
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ProgressIndicator, BORROW_REQUEST_PROGRESS_STEPS } from "@/components/ui/progress-indicator";
+import {
+  ProgressIndicator,
+  BORROW_REQUEST_PROGRESS_STEPS,
+} from "@/components/ui/progress-indicator";
 
 interface BorrowRequest {
   id: string;
@@ -428,8 +431,12 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 <label className="text-sm font-medium text-slate-700 mb-3 block">
                   Request Progress
                 </label>
-                <ProgressIndicator 
-                  steps={BORROW_REQUEST_PROGRESS_STEPS[selectedRequest.status as keyof typeof BORROW_REQUEST_PROGRESS_STEPS] || BORROW_REQUEST_PROGRESS_STEPS.PENDING}
+                <ProgressIndicator
+                  steps={
+                    BORROW_REQUEST_PROGRESS_STEPS[
+                      selectedRequest.status as keyof typeof BORROW_REQUEST_PROGRESS_STEPS
+                    ] || BORROW_REQUEST_PROGRESS_STEPS.PENDING
+                  }
                   orientation="horizontal"
                   className="mb-4"
                 />

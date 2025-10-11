@@ -30,38 +30,31 @@ model book {
   deletionDate        DateTime?
   deletionReason      String?
   isArchived          Boolean                 @default(false)
-  shelfLocationPrefix String                  @default("Fi")
-  courseProgram       String?
-  isBorrowable        Boolean                 @default(true)
   bookcopy            bookcopy[]
   bookreservation     bookreservation[]
   borrowrequest       borrowrequest[]
   borrowtransaction   borrowtransaction[]
+  lost_damaged_report lost_damaged_report[]
   return_transaction  return_transaction[]
 }
 
 model bookcopy {
-  id                 String               @id
-  bookId             String
-  copyNumber         Int
-  condition          bookcopy_condition
-  status             bookcopy_status
-  location           String
-  qr                 String?              @unique(map: "BookCopy_qr_key")
-  dateAcquired       DateTime             @default(now())
-  lastUpdated        DateTime
-  reservedBy         String?
-  reservationId      String?
-  reservationDate    DateTime?
-  book               book                 @relation(fields: [bookId], references: [id], map: "BookCopy_bookId_fkey")
-  bookreservation    bookreservation[]
-  borrowtransaction  borrowtransaction[]
-  conditionchange    conditionchange[]
-  return_transaction return_transaction[]
+  id                  String                @id
+  bookId              String
+  copyNumber          Int
+  condition           bookcopy_condition
+  status              bookcopy_status
+  location            String
+  qr                  String?               @unique(map: "BookCopy_qr_key")
+  dateAcquired        DateTime              @default(now())
+  lastUpdated         DateTime
+  book                book                  @relation(fields: [bookId], references: [id], map: "BookCopy_bookId_fkey")
+  borrowtransaction   borrowtransaction[]
+  conditionchange     conditionchange[]
+  lost_damaged_report lost_damaged_report[]
+  return_transaction  return_transaction[]
 
   @@index([bookId], map: "BookCopy_bookId_fkey")
-  @@index([reservedBy], map: "idx_book_copy_reserved_by")
-  @@index([reservationId], map: "idx_book_copy_reservation")
 }
 
 model bookrequest {
@@ -85,6 +78,25 @@ model bookrequest {
 
   @@index([userId], map: "BookRequest_userId_fkey")
   @@index([userId], map: "idx_book_request_user")
+}
+
+model bookreservation {
+  id                String                 @id
+  bookId            String
+  userId            String
+  reservationDate   DateTime               @default(now())
+  expiryDate        DateTime
+  status            bookreservation_status
+  priority          Int
+  notificationsSent Int                    @default(0)
+  notes             String?
+  book              book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
+  user              user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
+
+  @@index([bookId], map: "BookReservation_bookId_fkey")
+  @@index([userId], map: "BookReservation_userId_fkey")
+  @@index([bookId], map: "idx_book_reservation_book")
+  @@index([userId], map: "idx_book_reservation_user")
 }
 
 model borrowrequest {
@@ -111,63 +123,26 @@ model borrowrequest {
   @@index([processedBy], map: "borrowrequest_processedBy_fkey")
 }
 
-model bookreservation {
-  id                 String                 @id
-  bookId             String
-  userId             String
-  reservationDate    DateTime               @default(now())
-  expiryDate         DateTime?
-  status             bookreservation_status @default(PENDING)
-  priority           Int                    @default(1)
-  notificationsSent  Int                    @default(0)
-  notes              String?
-  bookCopyId         String?
-  expectedReturnDate DateTime               @default(dbgenerated("(curdate() + interval 14 day)"))
-  initialCondition   book_condition?
-  conditionNotes     String?
-  fulfilledDate      DateTime?
-  cancelledDate      DateTime?
-  created_at         DateTime               @default(now())
-  updated_at         DateTime               @updatedAt
-  librarianId        String?
-  librarianNotes     String?
-  book               book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
-  user               user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
-  bookcopy           bookcopy?              @relation(fields: [bookCopyId], references: [id])
-
-  @@index([bookId], map: "BookReservation_bookId_fkey")
-  @@index([userId], map: "BookReservation_userId_fkey")
-  @@index([status], map: "idx_book_reservation_status")
-  @@index([reservationDate], map: "idx_book_reservation_date")
-  @@index([priority], map: "idx_book_reservation_priority")
-  @@index([bookId, status], map: "idx_book_reservation_book_status")
-  @@index([userId, status], map: "idx_book_reservation_user_status")
-  @@index([bookCopyId], map: "bookreservation_bookCopyId_fkey")
-  @@index([bookId], map: "idx_book_reservation_book")
-  @@index([userId], map: "idx_book_reservation_user")
-}
-
 model borrowtransaction {
-  id                 String                   @id
-  userId             String
-  bookId             String
-  bookCopyId         String
-  borrowDate         DateTime                 @default(now())
-  dueDate            DateTime
-  returnDate         DateTime?
-  initialCondition   book_condition           @default(GOOD)
-  returnCondition    book_condition?
-  status             borrowtransaction_status @default(ACTIVE)
-  librarianId        String?
-  notes              String?
-  created_at         DateTime                 @default(now())
-  updated_at         DateTime?                @updatedAt
-  bookcopy           bookcopy                 @relation(fields: [bookCopyId], references: [id], map: "BorrowTransaction_bookCopyId_fkey")
-  book               book                     @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
-  user               user                     @relation(fields: [userId], references: [id], map: "BorrowTransaction_userId_fkey")
-  librarian          user?                    @relation("LibrarianBorrows", fields: [librarianId], references: [id])
-  fine               fine?
-  return_transaction return_transaction?
+  id                  String                   @id
+  userId              String
+  bookId              String
+  bookCopyId          String
+  borrowDate          DateTime                 @default(now())
+  dueDate             DateTime
+  returnDate          DateTime?
+  initialCondition    book_condition
+  returnCondition     book_condition?
+  status              borrowtransaction_status @default(ACTIVE)
+  librarianId         String?
+  notes               String?
+  bookcopy            bookcopy                 @relation(fields: [bookCopyId], references: [id], map: "BorrowTransaction_bookCopyId_fkey")
+  book                book                     @relation(fields: [bookId], references: [id], map: "BorrowTransaction_bookId_fkey")
+  user                user                     @relation(fields: [userId], references: [id], map: "BorrowTransaction_userId_fkey")
+  librarian           user?                    @relation("LibrarianBorrows", fields: [librarianId], references: [id])
+  fine                fine?
+  lost_damaged_report lost_damaged_report[]
+  return_transaction  return_transaction?
 
   @@index([bookCopyId], map: "BorrowTransaction_bookCopyId_fkey")
   @@index([bookId], map: "BorrowTransaction_bookId_fkey")
@@ -176,9 +151,6 @@ model borrowtransaction {
   @@index([userId], map: "idx_borrow_transaction_user")
   @@index([status], map: "idx_borrow_transaction_status")
   @@index([librarianId], map: "borrowtransaction_librarianId_fkey")
-  @@index([dueDate], map: "idx_borrow_transaction_due_date")
-  @@index([status, dueDate], map: "idx_borrow_transaction_status_due")
-  @@index([userId, status], map: "idx_borrow_transaction_user_status")
 }
 
 model conditionchange {
@@ -220,78 +192,43 @@ model fine {
 }
 
 model user {
-  id                          String               @id
-  firstName                   String
-  middleInitial               String?
-  lastName                    String
-  email                       String               @unique(map: "User_email_key")
-  role                        user_role
-  status                      user_status
-  dateCreated                 DateTime             @default(now())
-  lastLogin                   DateTime?
-  academicLevelType           String?
-  gradeLevel                  String?
-  course                      String?
-  department                  String?
-  librarianRole               String?
-  studentPhoto                String?
-  idPhoto                     String?
-  deactivationReason          String?
-  deactivationDate            DateTime?
-  passwordHash                String?              @db.VarChar(255)
-  resetToken                  String?              @db.VarChar(255)
-  resetTokenExpiry            DateTime?            @db.DateTime(0)
-  qrCode                      String?
-  idPhotoApproved             Boolean              @default(false)
-  idPhotoApprovedAt           DateTime?
-  idPhotoApprovedBy           String?
-  idPhotoRejected             Boolean              @default(false)
-  idPhotoRejectionReason      String?
-  studentPhotoApproved        Boolean              @default(false)
-  studentPhotoApprovedAt      DateTime?
-  studentPhotoApprovedBy      String?
-  studentPhotoRejected        Boolean              @default(false)
-  studentPhotoRejectionReason String?
-  rejectionDate               DateTime?
-  rejectionReason             String?
-  deactivationNotes           String?
-  bookrequest                 bookrequest[]
-  bookreservation             bookreservation[]
-  processedBorrowRequests     borrowrequest[]      @relation("ProcessedBorrowRequests")
-  borrowrequest               borrowrequest[]
-  borrowtransaction           borrowtransaction[]
-  librarianBorrows            borrowtransaction[]  @relation("LibrarianBorrows")
-  fine                        fine[]
-  librarianReturns            return_transaction[] @relation("LibrarianReturns")
-  returnTransaction           return_transaction[]
-  librarianTransactions       transaction_log[]    @relation("LibrarianTransactions")
-  transactionLogs             transaction_log[]
-  userSessions                userSession[]
-
-  @@index([role], map: "idx_user_role")
-  @@index([status], map: "idx_user_status")
-  @@index([academicLevelType], map: "idx_user_academic_level")
-  @@index([firstName, lastName], map: "idx_user_name")
-  @@index([email], map: "idx_user_email")
-  @@index([role, status], map: "idx_user_role_status")
-  @@index([academicLevelType, status], map: "idx_user_academic_status")
-}
-
-model userSession {
-  id           String    @id @default(cuid())
-  sessionId    String    @unique
-  userId       String
-  deviceInfo   String
-  loginTime    DateTime  @default(now())
-  logoutTime   DateTime?
-  lastActivity DateTime  @default(now())
-  isActive     Boolean   @default(true)
-  user         user      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId], map: "idx_user_session_user")
-  @@index([sessionId], map: "idx_user_session_id")
-  @@index([isActive], map: "idx_user_session_active")
-  @@index([lastActivity], map: "idx_user_session_activity")
+  id                                                        String                @id
+  firstName                                                 String
+  middleInitial                                             String?
+  lastName                                                  String
+  email                                                     String                @unique(map: "User_email_key")
+  role                                                      user_role
+  status                                                    user_status
+  dateCreated                                               DateTime              @default(now())
+  lastLogin                                                 DateTime?
+  academicLevelType                                         String?
+  gradeLevel                                                String?
+  course                                                    String?
+  department                                                String?
+  librarianRole                                             String?
+  studentPhoto                                              String?
+  idPhoto                                                   String?
+  deactivationReason                                        String?
+  deactivationDate                                          DateTime?
+  passwordHash                                              String?              @db.VarChar(255)
+  resetToken                                                String?              @db.VarChar(255)
+  resetTokenExpiry                                          DateTime?            @db.DateTime(0)
+  rejectionReason                                           String?
+  rejectionDate                                             DateTime?
+  bookrequest                                               bookrequest[]
+  bookreservation                                           bookreservation[]
+  borrowrequest                                             borrowrequest[]
+  processedBorrowRequests                                   borrowrequest[]      @relation("ProcessedBorrowRequests")
+  borrowtransaction                                         borrowtransaction[]
+  librarianBorrows                                          borrowtransaction[]   @relation("LibrarianBorrows")
+  fine                                                      fine[]
+  lost_damaged_report_lost_damaged_report_librarianIdTouser lost_damaged_report[] @relation("lost_damaged_report_librarianIdTouser")
+  lost_damaged_report_lost_damaged_report_userIdTouser      lost_damaged_report[] @relation("lost_damaged_report_userIdTouser")
+  librarianReturns                                          return_transaction[]  @relation("LibrarianReturns")
+  returnTransaction                                         return_transaction[]
+  librarianTransactions                                     transaction_log[]     @relation("LibrarianTransactions")
+  transactionLogs                                           transaction_log[]
+  userSessions                                              userSession[]
 }
 
 model return_transaction {
@@ -342,29 +279,37 @@ model transaction_log {
 }
 
 model lost_damaged_report {
-  id              String                              @id
-  reportType      lost_damaged_reportType
-  bookId          String
-  bookCopyId      String
-  userId          String
-  transactionId   String
-  reportDate      DateTime?                           @default(now())
-  reportedBy      lost_damaged_reportedBy
-  description     String                              @db.Text
-  replacementCost Decimal?                            @default(0.00) @db.Decimal(10, 2)
-  fineAmount      Decimal?                            @default(0.00) @db.Decimal(10, 2)
-  status          lost_damaged_report_status?         @default(PENDING)
-  resolutionDate  DateTime?
-  resolutionType  lost_damaged_report_resolutionType?
-  resolutionNotes String?                             @db.Text
-  librarianId     String?
-  createdAt       DateTime?                           @default(now())
-  updatedAt       DateTime?                           @default(now()) @updatedAt
+  id                                         String                              @id
+  reportType                                 lost_damaged_reportType
+  bookId                                     String
+  bookCopyId                                 String
+  userId                                     String
+  transactionId                              String
+  reportDate                                 DateTime                            @default(now())
+  reportedBy                                 lost_damaged_reportedBy
+  description                                String
+  replacementCost                            Float                               @default(0)
+  fineAmount                                 Float                               @default(0)
+  status                                     lost_damaged_report_status          @default(PENDING)
+  resolutionDate                             DateTime?
+  resolutionType                             lost_damaged_report_resolutionType?
+  resolutionNotes                            String?
+  librarianId                                String?
+  createdAt                                  DateTime                            @default(now())
+  updatedAt                                  DateTime                            @updatedAt
+  bookcopy                                   bookcopy                            @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
+  book                                       book                                @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user_lost_damaged_report_librarianIdTouser user?                               @relation("lost_damaged_report_librarianIdTouser", fields: [librarianId], references: [id])
+  borrowtransaction                          borrowtransaction                   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  user_lost_damaged_report_userIdTouser      user                                @relation("lost_damaged_report_userIdTouser", fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([bookId], map: "idx_lost_damaged_book")
-  @@index([reportDate], map: "idx_lost_damaged_date")
-  @@index([status], map: "idx_lost_damaged_status")
-  @@index([userId], map: "idx_lost_damaged_user")
+  @@index([bookId], map: "bookId")
+  @@index([bookCopyId], map: "lost_damaged_report_bookCopyId_fkey")
+  @@index([librarianId], map: "lost_damaged_report_librarianId_fkey")
+  @@index([transactionId], map: "lost_damaged_report_transactionId_fkey")
+  @@index([reportDate], map: "reportDate")
+  @@index([status], map: "status")
+  @@index([userId], map: "userId")
 }
 
 model notification {
@@ -375,7 +320,7 @@ model notification {
   module    String
   submodule String?
   data      String?
-  target    String   @default("both") // 'user', 'admin', or 'both'
+  target    String   @default("both")
   timestamp DateTime @default(now())
   read      Boolean  @default(false)
 
@@ -406,6 +351,23 @@ model renewal_request {
   @@index([requestDate], map: "idx_renewal_date")
   @@index([status], map: "idx_renewal_status")
   @@index([userId], map: "idx_renewal_user")
+}
+
+model userSession {
+  id           String    @id @default(cuid())
+  sessionId    String    @unique
+  userId       String
+  deviceInfo   String
+  loginTime    DateTime  @default(now())
+  logoutTime   DateTime?
+  lastActivity DateTime  @default(now())
+  isActive     Boolean   @default(true)
+  user         user      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_user_session_user")
+  @@index([sessionId], map: "idx_user_session_id")
+  @@index([isActive], map: "idx_user_session_active")
+  @@index([lastActivity], map: "idx_user_session_activity")
 }
 
 enum bookcopy_condition {
@@ -445,13 +407,6 @@ enum fine_status {
   PARTIAL
   PAID
   WAIVED
-}
-
-enum user_role {
-  STUDENT
-  TEACHER
-  LIBRARIAN
-  ADMIN
 }
 
 enum user_status {
@@ -533,21 +488,27 @@ enum lost_damaged_report_status {
   CANCELLED
 }
 
-enum lost_damaged_report_resolutionType {
-  REPLACEMENT
-  FINE_PAID
-  FINE_PAID_COMPLETE
-  WAIVED
-  PARTIAL_PAYMENT
-}
-
 enum bookreservation_status {
-  PENDING
   ACTIVE
   READY
   EXPIRED
   FULFILLED
   CANCELLED
+}
+
+enum user_role {
+  STUDENT
+  TEACHER
+  LIBRARIAN
+  ADMIN
+}
+
+enum lost_damaged_report_resolutionType {
+  REPLACEMENT
+  FINE_SET
+  FINE_PAID
+  WAIVED
+  PARTIAL_PAYMENT
 }
 
 enum borrowrequest_status {

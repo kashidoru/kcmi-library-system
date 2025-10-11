@@ -32,6 +32,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProgressIndicator, RESERVATION_PROGRESS_STEPS } from "@/components/ui/progress-indicator";
 import {
   Search,
   Filter,
@@ -1158,6 +1159,16 @@ export function BookReservations() {
                 </p>
               </div>
             </div>
+            {/* Progress Indicator */}
+            <div className="mt-6">
+              <label className="text-sm font-medium mb-3 block">Reservation Progress</label>
+              <ProgressIndicator 
+                steps={RESERVATION_PROGRESS_STEPS[selectedReservation?.status as keyof typeof RESERVATION_PROGRESS_STEPS] || RESERVATION_PROGRESS_STEPS.ACTIVE}
+                orientation="horizontal"
+                className="mb-4"
+              />
+            </div>
+            
             <div>
               <label className="text-sm font-medium">Review Notes</label>
               <textarea

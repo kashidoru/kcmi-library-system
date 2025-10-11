@@ -139,8 +139,7 @@ export async function POST(request: Request) {
 
     // Get the book to check if it exists
     const book = await prisma.book.findUnique({
-      where: { id: bookId },
-      select: { shelfLocationPrefix: true }
+      where: { id: bookId }
     })
 
     if (!book) {
@@ -161,19 +160,33 @@ export async function POST(request: Request) {
       nextCopyNumber = existingCopies.length > 0 ? existingCopies[0].copyNumber + 1 : 1
     }
 
-    // Compose location from selected base (location) or book prefix, plus optional specification
+    // Compose location from selected base (location) or default prefix, plus optional specification
     const baseLocation = (typeof location === 'string' && location.trim().length > 0)
       ? String(location)
-      : (book.shelfLocationPrefix || 'Fi')
+      : 'Fi'
     const spec = (typeof locationSpec === 'string' && locationSpec.trim().length > 0)
       ? ` ${locationSpec.trim()}`
       : ''
     const derivedLocation = `${baseLocation}${spec}`
 
+    // Generate sequential copy ID
+    const lastCopy = await prisma.bookcopy.findFirst({
+      orderBy: { id: 'desc' },
+      select: { id: true }
+    });
+    
+    let nextCopyId = 'cp001';
+    if (lastCopy && lastCopy.id.startsWith('cp')) {
+      // Extract number from existing ID (e.g., "cp014" -> 14)
+      const lastNumber = parseInt(lastCopy.id.replace('cp', ''));
+      const nextNumber = lastNumber + 1;
+      nextCopyId = `cp${String(nextNumber).padStart(3, '0')}`;
+    }
+
     // Create new book copy
     const newCopy = await prisma.bookcopy.create({
       data: {
-        id: `cp_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+        id: nextCopyId,
         bookId,
         copyNumber: nextCopyNumber,
         condition: condition.toUpperCase() as any,

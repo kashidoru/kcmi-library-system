@@ -92,30 +92,7 @@ export async function GET(request: Request) {
     // Use aggregation query to avoid duplicates and get copy counts
     const booksWithCounts = await prisma.book.findMany({
       where: whereClause,
-      select: {
-        id: true,
-        isbn: true,
-        title: true,
-        subtitle: true,
-        author: true,
-        publisher: true,
-        year: true,
-        edition: true,
-        category: true,
-        ddcClassification: true,
-        callNumber: true,
-        shelfLocation: true,
-        shelfLocationPrefix: true,
-        courseProgram: true,
-        isBorrowable: true,
-        pages: true,
-        condition: true,
-        availabilityStatus: true,
-        qrCode: true,
-        totalCopies: true,
-        availableCopies: true,
-        isArchived: true,
-        dateAdded: true,
+      include: {
         bookcopy: {
           where: {
             status: { not: 'LOST' } // Exclude lost copies
@@ -293,8 +270,25 @@ export async function POST(request: Request) {
       )
     }
 
-    // Generate ID if not provided
-    const id = data.id || `bk_${Date.now()}_${Math.random().toString(36).slice(2,8)}`
+    // Generate sequential ID if not provided
+    let id = data.id;
+    if (!id) {
+      // Get the highest existing book ID and increment it
+      const lastBook = await prisma.book.findFirst({
+        orderBy: { id: 'desc' },
+        select: { id: true }
+      });
+      
+      if (lastBook && lastBook.id.startsWith('bk')) {
+        // Extract number from existing ID (e.g., "bk007" -> 7)
+        const lastNumber = parseInt(lastBook.id.replace('bk', ''));
+        const nextNumber = lastNumber + 1;
+        id = `bk${String(nextNumber).padStart(3, '0')}`;
+      } else {
+        // Start from bk001 if no existing books
+        id = 'bk001';
+      }
+    }
 
     // Get number of copies to create
     const numberOfCopies = Number.isFinite(Number(data.copies)) ? Number(data.copies) : 1
@@ -341,8 +335,21 @@ export async function POST(request: Request) {
       // Compose copy location from base prefix + optional specification
       const composedCopyLocation = `${bookData.shelfLocationPrefix}${bookData.shelfLocation ? ' ' + bookData.shelfLocation : ''}`
 
+      // Generate sequential copy IDs
+      const lastCopy = await prisma.bookcopy.findFirst({
+        orderBy: { id: 'desc' },
+        select: { id: true }
+      });
+      
+      let nextCopyNumber = 1;
+      if (lastCopy && lastCopy.id.startsWith('cp')) {
+        // Extract number from existing ID (e.g., "cp014" -> 14)
+        const lastNumber = parseInt(lastCopy.id.replace('cp', ''));
+        nextCopyNumber = lastNumber + 1;
+      }
+
       const copiesToCreate = Array.from({ length: numberOfCopies }, (_, index) => ({
-        id: `cp_${Date.now()}_${index}_${Math.random().toString(36).slice(2,6)}`,
+        id: `cp${String(nextCopyNumber + index).padStart(3, '0')}`,
         bookId: createdBook.id,
         copyNumber: index + 1,
         condition: (data.condition || 'GOOD') as any,

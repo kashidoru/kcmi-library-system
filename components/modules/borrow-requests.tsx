@@ -90,6 +90,11 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
   );
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [showProcessDialog, setShowProcessDialog] = useState(false);
+  const [selectedCopyId, setSelectedCopyId] = useState<string>("");
+  const [bookCondition, setBookCondition] = useState<string>("");
+  const [conditionNotes, setConditionNotes] = useState<string>("");
+  const [availableCopies, setAvailableCopies] = useState<any[]>([]);
 
   const fetchRequests = async () => {
     try {
@@ -170,6 +175,93 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
       toast({
         title: "Error",
         description: "Failed to process request",
+        variant: "destructive",
+      });
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const fetchAvailableCopies = async (bookId: string) => {
+    try {
+      const response = await fetch(`/api/books/${bookId}/copies`);
+      if (response.ok) {
+        const data = await response.json();
+        const available = data.filter(
+          (copy: any) => copy.status === "AVAILABLE"
+        );
+        setAvailableCopies(available);
+      }
+    } catch (error) {
+      console.error("Error fetching available copies:", error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch available copies",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleProcessBorrow = async () => {
+    if (!selectedRequest || !selectedCopyId || !bookCondition) {
+      toast({
+        title: "Missing Information",
+        description: "Please select a book copy and assess its condition.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setProcessing(true);
+
+      const response = await fetch(
+        `/api/borrow-requests/${selectedRequest.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            action: "PROCESS",
+            copyId: selectedCopyId,
+            initialCondition: bookCondition,
+            conditionNotes: conditionNotes,
+            librarianId: "system", // You can get this from auth context
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast({
+          title: "Borrow Processed Successfully",
+          description:
+            "Book has been borrowed and the transaction is complete.",
+        });
+
+        // Reset form
+        setSelectedCopyId("");
+        setBookCondition("");
+        setConditionNotes("");
+        setShowProcessDialog(false);
+        setShowDetailsDialog(false);
+        setSelectedRequest(null);
+
+        await fetchRequests();
+      } else {
+        toast({
+          title: "Error",
+          description: data.error?.message || "Failed to process borrow",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error("Error processing borrow:", error);
+      toast({
+        title: "Error",
+        description: "Failed to process borrow",
         variant: "destructive",
       });
     } finally {
@@ -557,6 +649,224 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 </Button>
               </>
             )}
+            {selectedRequest?.status === "APPROVED" && (
+              <Button
+                onClick={() => {
+                  setShowProcessDialog(true);
+                  fetchAvailableCopies(selectedRequest.bookId);
+                }}
+                disabled={processing}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                <BookOpen className="w-4 h-4 mr-2" />
+                Process Borrow
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Process Borrow Dialog */}
+      <Dialog open={showProcessDialog} onOpenChange={setShowProcessDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Process Borrow - Ready for Pickup</DialogTitle>
+            <DialogDescription>
+              Complete the borrowing process for{" "}
+              {selectedRequest?.userFirstName} {selectedRequest?.userLastName}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedRequest && (
+            <div className="space-y-6">
+              {/* Book Information */}
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <h3 className="font-semibold text-blue-900 mb-2">
+                  Book Information
+                </h3>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="font-medium text-blue-700">Title:</span>
+                    <span className="ml-2">{selectedRequest.book.title}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-blue-700">Author:</span>
+                    <span className="ml-2">{selectedRequest.book.author}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-blue-700">ISBN:</span>
+                    <span className="ml-2">{selectedRequest.book.isbn}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-blue-700">
+                      Available Copies:
+                    </span>
+                    <span className="ml-2">
+                      {selectedRequest.book.availableCopies}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Borrower Information */}
+              <div className="p-4 bg-green-50 rounded-lg">
+                <h3 className="font-semibold text-green-900 mb-2">
+                  Borrower Information
+                </h3>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="font-medium text-green-700">Name:</span>
+                    <span className="ml-2">
+                      {selectedRequest.userFirstName}{" "}
+                      {selectedRequest.userLastName}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-green-700">Email:</span>
+                    <span className="ml-2">{selectedRequest.userEmail}</span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-green-700">Role:</span>
+                    <span className="ml-2 capitalize">
+                      {selectedRequest.userRole}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-medium text-green-700">
+                      Request Date:
+                    </span>
+                    <span className="ml-2">
+                      {new Date(
+                        selectedRequest.requestDate
+                      ).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Book Copy Selection */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Select Book Copy *
+                </label>
+                <Select
+                  value={selectedCopyId}
+                  onValueChange={setSelectedCopyId}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose a book copy to borrow" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableCopies.length > 0 ? (
+                      availableCopies.map((copy) => (
+                        <SelectItem key={copy.id} value={copy.id}>
+                          Copy #{copy.copyNumber} - {copy.condition} -{" "}
+                          {copy.location}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="no-copies" disabled>
+                        No available copies found
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Book Condition Assessment */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Book Condition Assessment *
+                </label>
+                <Select value={bookCondition} onValueChange={setBookCondition}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Assess the book's condition" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EXCELLENT">
+                      🟢 Excellent - Like new
+                    </SelectItem>
+                    <SelectItem value="GOOD">🟡 Good - Minor wear</SelectItem>
+                    <SelectItem value="FAIR">
+                      🟠 Fair - Moderate wear
+                    </SelectItem>
+                    <SelectItem value="POOR">
+                      🔴 Poor - Significant wear
+                    </SelectItem>
+                    <SelectItem value="DAMAGED">
+                      ⚫ Damaged - Needs repair
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Condition Notes */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Condition Notes (Optional)
+                </label>
+                <textarea
+                  className="w-full p-3 border border-gray-300 rounded-md resize-none"
+                  rows={3}
+                  placeholder="Add any notes about the book's condition..."
+                  value={conditionNotes}
+                  onChange={(e) => setConditionNotes(e.target.value)}
+                />
+              </div>
+
+              {/* Expected Return Date */}
+              <div className="p-4 bg-yellow-50 rounded-lg">
+                <h3 className="font-semibold text-yellow-900 mb-2">
+                  Borrowing Details
+                </h3>
+                <div className="text-sm text-yellow-700">
+                  <p>
+                    <strong>Expected Return Date:</strong>{" "}
+                    {selectedRequest.expectedReturnDate
+                      ? new Date(
+                          selectedRequest.expectedReturnDate
+                        ).toLocaleDateString()
+                      : "Not specified"}
+                  </p>
+                  <p className="mt-1">
+                    <strong>Note:</strong> The book will be marked as borrowed
+                    and the user will be responsible for returning it by the due
+                    date.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowProcessDialog(false);
+                setSelectedCopyId("");
+                setBookCondition("");
+                setConditionNotes("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleProcessBorrow}
+              disabled={processing || !selectedCopyId || !bookCondition}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {processing ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <BookOpen className="w-4 h-4 mr-2" />
+                  Complete Borrow
+                </>
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

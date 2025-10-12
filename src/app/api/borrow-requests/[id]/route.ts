@@ -280,30 +280,43 @@ export async function PATCH(
         )
       }
 
-      if (!copyId) {
-        return NextResponse.json(
-          { success: false, error: { code: 'MISSING_COPY_ID', message: 'copyId is required to process' } },
-          { status: 400 }
-        )
-      }
+      // Find available copy - either the specified one or auto-select
+      let bookCopy
+      if (copyId) {
+        // Use specified copy
+        bookCopy = await prisma.bookcopy.findFirst({
+          where: { id: copyId, bookId: borrowRequest.bookId }
+        })
 
-      // Find copy and ensure available
-      const bookCopy = await prisma.bookcopy.findFirst({
-        where: { id: copyId, bookId: borrowRequest.bookId }
-      })
+        if (!bookCopy) {
+          return NextResponse.json(
+            { success: false, error: { code: 'COPY_NOT_FOUND', message: 'Book copy not found for this book' } },
+            { status: 404 }
+          )
+        }
 
-      if (!bookCopy) {
-        return NextResponse.json(
-          { success: false, error: { code: 'COPY_NOT_FOUND', message: 'Book copy not found for this book' } },
-          { status: 404 }
-        )
-      }
+        if (bookCopy.status !== 'AVAILABLE') {
+          return NextResponse.json(
+            { success: false, error: { code: 'COPY_UNAVAILABLE', message: 'Selected copy is not available' } },
+            { status: 409 }
+          )
+        }
+      } else {
+        // Auto-select first available copy
+        bookCopy = await prisma.bookcopy.findFirst({
+          where: { 
+            bookId: borrowRequest.bookId,
+            status: 'AVAILABLE'
+          },
+          orderBy: { copyNumber: 'asc' } // Select the lowest copy number
+        })
 
-      if (bookCopy.status !== 'AVAILABLE') {
-        return NextResponse.json(
-          { success: false, error: { code: 'COPY_UNAVAILABLE', message: 'Selected copy is not available' } },
-          { status: 409 }
-        )
+        if (!bookCopy) {
+          return NextResponse.json(
+            { success: false, error: { code: 'NO_AVAILABLE_COPIES', message: 'No available copies found for this book' } },
+            { status: 409 }
+          )
+        }
       }
 
       // Determine due date

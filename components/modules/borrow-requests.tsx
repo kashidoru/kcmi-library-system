@@ -91,10 +91,8 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [showProcessDialog, setShowProcessDialog] = useState(false);
-  const [selectedCopyId, setSelectedCopyId] = useState<string>("");
   const [bookCondition, setBookCondition] = useState<string>("");
   const [conditionNotes, setConditionNotes] = useState<string>("");
-  const [availableCopies, setAvailableCopies] = useState<any[]>([]);
 
   const fetchRequests = async () => {
     try {
@@ -182,31 +180,12 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
     }
   };
 
-  const fetchAvailableCopies = async (bookId: string) => {
-    try {
-      const response = await fetch(`/api/books/${bookId}/copies`);
-      if (response.ok) {
-        const data = await response.json();
-        const available = data.filter(
-          (copy: any) => copy.status === "AVAILABLE"
-        );
-        setAvailableCopies(available);
-      }
-    } catch (error) {
-      console.error("Error fetching available copies:", error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch available copies",
-        variant: "destructive",
-      });
-    }
-  };
 
   const handleProcessBorrow = async () => {
-    if (!selectedRequest || !selectedCopyId || !bookCondition) {
+    if (!selectedRequest || !bookCondition) {
       toast({
         title: "Missing Information",
-        description: "Please select a book copy and assess its condition.",
+        description: "Please assess the book's condition.",
         variant: "destructive",
       });
       return;
@@ -224,7 +203,6 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
           },
           body: JSON.stringify({
             action: "PROCESS",
-            copyId: selectedCopyId,
             initialCondition: bookCondition,
             conditionNotes: conditionNotes,
             librarianId: "system", // You can get this from auth context
@@ -242,7 +220,6 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
         });
 
         // Reset form
-        setSelectedCopyId("");
         setBookCondition("");
         setConditionNotes("");
         setShowProcessDialog(false);
@@ -651,10 +628,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
             )}
             {selectedRequest?.status === "APPROVED" && (
               <Button
-                onClick={() => {
-                  setShowProcessDialog(true);
-                  fetchAvailableCopies(selectedRequest.bookId);
-                }}
+                onClick={() => setShowProcessDialog(true)}
                 disabled={processing}
                 className="bg-green-600 hover:bg-green-700"
               >
@@ -744,33 +718,19 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 </div>
               </div>
 
-              {/* Book Copy Selection */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Select Book Copy *
-                </label>
-                <Select
-                  value={selectedCopyId}
-                  onValueChange={setSelectedCopyId}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a book copy to borrow" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableCopies.length > 0 ? (
-                      availableCopies.map((copy) => (
-                        <SelectItem key={copy.id} value={copy.id}>
-                          Copy #{copy.copyNumber} - {copy.condition} -{" "}
-                          {copy.location}
-                        </SelectItem>
-                      ))
-                    ) : (
-                      <SelectItem value="no-copies" disabled>
-                        No available copies found
-                      </SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
+              {/* Book Copy Information */}
+              <div className="p-4 bg-gray-50 rounded-lg">
+                <h3 className="font-semibold text-gray-900 mb-2">
+                  Book Copy Information
+                </h3>
+                <div className="text-sm text-gray-700">
+                  <p>
+                    <strong>Note:</strong> The system will automatically select an available copy of this book for borrowing.
+                  </p>
+                  <p className="mt-1">
+                    Available copies: {selectedRequest.book.availableCopies}
+                  </p>
+                </div>
               </div>
 
               {/* Book Condition Assessment */}
@@ -843,7 +803,6 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               variant="outline"
               onClick={() => {
                 setShowProcessDialog(false);
-                setSelectedCopyId("");
                 setBookCondition("");
                 setConditionNotes("");
               }}
@@ -852,7 +811,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
             </Button>
             <Button
               onClick={handleProcessBorrow}
-              disabled={processing || !selectedCopyId || !bookCondition}
+              disabled={processing || !bookCondition}
               className="bg-green-600 hover:bg-green-700"
             >
               {processing ? (

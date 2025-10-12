@@ -105,15 +105,31 @@ export class BookConditionService {
     librarianId: string
     notes?: string
   }): Promise<boolean> {
-    return this.updateBookCondition({
-      bookId: '', // Will be fetched from copy
-      bookCopyId: data.bookCopyId,
-      newCondition: data.initialCondition,
-      reason: 'Condition assessed during borrowing',
-      librarianId: data.librarianId,
-      operation: 'borrow',
-      notes: data.notes
-    })
+    try {
+      // First get the book ID from the copy
+      const bookCopy = await prisma.bookcopy.findUnique({
+        where: { id: data.bookCopyId },
+        select: { bookId: true }
+      })
+
+      if (!bookCopy) {
+        console.error('BookConditionService: Book copy not found:', data.bookCopyId)
+        return false
+      }
+
+      return this.updateBookCondition({
+        bookId: bookCopy.bookId,
+        bookCopyId: data.bookCopyId,
+        newCondition: data.initialCondition,
+        reason: 'Condition assessed during borrowing',
+        librarianId: data.librarianId,
+        operation: 'borrow',
+        notes: data.notes
+      })
+    } catch (error) {
+      console.error('BookConditionService: Error in updateConditionOnBorrow:', error)
+      return false
+    }
   }
 
   /**
@@ -125,15 +141,31 @@ export class BookConditionService {
     librarianId: string
     notes?: string
   }): Promise<boolean> {
-    return this.updateBookCondition({
-      bookId: '', // Will be fetched from copy
-      bookCopyId: data.bookCopyId,
-      newCondition: data.returnCondition,
-      reason: 'Condition assessed during return',
-      librarianId: data.librarianId,
-      operation: 'return',
-      notes: data.notes
-    })
+    try {
+      // First get the book ID from the copy
+      const bookCopy = await prisma.bookcopy.findUnique({
+        where: { id: data.bookCopyId },
+        select: { bookId: true }
+      })
+
+      if (!bookCopy) {
+        console.error('BookConditionService: Book copy not found:', data.bookCopyId)
+        return false
+      }
+
+      return this.updateBookCondition({
+        bookId: bookCopy.bookId,
+        bookCopyId: data.bookCopyId,
+        newCondition: data.returnCondition,
+        reason: 'Condition assessed during return',
+        librarianId: data.librarianId,
+        operation: 'return',
+        notes: data.notes
+      })
+    } catch (error) {
+      console.error('BookConditionService: Error in updateConditionOnReturn:', error)
+      return false
+    }
   }
 
   /**
@@ -146,15 +178,31 @@ export class BookConditionService {
     librarianId: string
     notes?: string
   }): Promise<boolean> {
-    return this.updateBookCondition({
-      bookId: '', // Will be fetched from copy
-      bookCopyId: data.bookCopyId,
-      newCondition: data.newCondition,
-      reason: data.reason,
-      librarianId: data.librarianId,
-      operation: 'manual',
-      notes: data.notes
-    })
+    try {
+      // First get the book ID from the copy
+      const bookCopy = await prisma.bookcopy.findUnique({
+        where: { id: data.bookCopyId },
+        select: { bookId: true }
+      })
+
+      if (!bookCopy) {
+        console.error('BookConditionService: Book copy not found:', data.bookCopyId)
+        return false
+      }
+
+      return this.updateBookCondition({
+        bookId: bookCopy.bookId,
+        bookCopyId: data.bookCopyId,
+        newCondition: data.newCondition,
+        reason: data.reason,
+        librarianId: data.librarianId,
+        operation: 'manual',
+        notes: data.notes
+      })
+    } catch (error) {
+      console.error('BookConditionService: Error in manualConditionUpdate:', error)
+      return false
+    }
   }
 
   /**

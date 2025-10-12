@@ -358,6 +358,7 @@ export async function PATCH(
         await tx.borrowrequest.update({
           where: { id: requestId },
           data: {
+            status: borrowrequest_status.COMPLETED, // Mark as completed since transaction was created
             processedDate: new Date(),
             processedBy: processedById === 'system' ? null : processedById
           }
@@ -383,7 +384,7 @@ export async function PATCH(
         message: 'Borrow request processed into a borrow transaction',
         data: {
           requestId,
-          status: 'APPROVED',
+          status: borrowrequest_status.COMPLETED,
           transaction: {
             id: borrowTransaction.id,
             bookId: borrowTransaction.bookId,

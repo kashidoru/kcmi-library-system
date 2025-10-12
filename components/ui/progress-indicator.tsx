@@ -18,14 +18,14 @@ interface ProgressIndicatorProps {
   orientation?: "horizontal" | "vertical";
 }
 
-export function ProgressIndicator({ 
-  steps, 
+export function ProgressIndicator({
+  steps,
   className,
-  orientation = "horizontal" 
+  orientation = "horizontal",
 }: ProgressIndicatorProps) {
   const getStepIcon = (step: ProgressStep) => {
     if (step.icon) return step.icon;
-    
+
     switch (step.status) {
       case "completed":
         return <CheckCircle className="w-5 h-5 text-green-600" />;
@@ -34,7 +34,9 @@ export function ProgressIndicator({
       case "error":
         return <XCircle className="w-5 h-5 text-red-600" />;
       default:
-        return <div className="w-5 h-5 rounded-full border-2 border-gray-300" />;
+        return (
+          <div className="w-5 h-5 rounded-full border-2 border-gray-300" />
+        );
     }
   };
 
@@ -56,17 +58,17 @@ export function ProgressIndicator({
       <div className={cn("space-y-4", className)}>
         {steps.map((step, index) => (
           <div key={step.id} className="flex items-start space-x-3">
-            <div className="flex-shrink-0">
-              {getStepIcon(step)}
-            </div>
+            <div className="flex-shrink-0">{getStepIcon(step)}</div>
             <div className="flex-1 min-w-0">
-              <div className={cn(
-                "text-sm font-medium",
-                step.status === "completed" && "text-green-600",
-                step.status === "current" && "text-blue-600",
-                step.status === "error" && "text-red-600",
-                step.status === "upcoming" && "text-gray-500"
-              )}>
+              <div
+                className={cn(
+                  "text-sm font-medium",
+                  step.status === "completed" && "text-green-600",
+                  step.status === "current" && "text-blue-600",
+                  step.status === "error" && "text-red-600",
+                  step.status === "upcoming" && "text-gray-500"
+                )}
+              >
                 {step.title}
               </div>
               <div className="text-sm text-gray-600 mt-1">
@@ -74,10 +76,12 @@ export function ProgressIndicator({
               </div>
             </div>
             {index < steps.length - 1 && (
-              <div className={cn(
-                "absolute left-2.5 top-8 w-0.5 h-8",
-                step.status === "completed" ? "bg-green-600" : "bg-gray-300"
-              )} />
+              <div
+                className={cn(
+                  "absolute left-2.5 top-8 w-0.5 h-8",
+                  step.status === "completed" ? "bg-green-600" : "bg-gray-300"
+                )}
+              />
             )}
           </div>
         ))}
@@ -89,31 +93,36 @@ export function ProgressIndicator({
     <div className={cn("flex items-center justify-between", className)}>
       {steps.map((step, index) => (
         <div key={step.id} className="flex flex-col items-center space-y-2">
-          <div className={cn(
-            "flex items-center justify-center w-10 h-10 rounded-full border-2",
-            getStepStyles(step)
-          )}>
+          <div
+            className={cn(
+              "flex items-center justify-center w-10 h-10 rounded-full border-2",
+              getStepStyles(step)
+            )}
+          >
             {getStepIcon(step)}
           </div>
           <div className="text-center max-w-32">
-            <div className={cn(
-              "text-sm font-medium",
-              step.status === "completed" && "text-green-600",
-              step.status === "current" && "text-blue-600",
-              step.status === "error" && "text-red-600",
-              step.status === "upcoming" && "text-gray-500"
-            )}>
+            <div
+              className={cn(
+                "text-sm font-medium",
+                step.status === "completed" && "text-green-600",
+                step.status === "current" && "text-blue-600",
+                step.status === "error" && "text-red-600",
+                step.status === "upcoming" && "text-gray-500"
+              )}
+            >
               {step.title}
             </div>
-            <div className="text-xs text-gray-600 mt-1">
-              {step.description}
-            </div>
+            <div className="text-xs text-gray-600 mt-1">{step.description}</div>
           </div>
           {index < steps.length - 1 && (
-            <div className={cn(
-              "absolute top-5 left-1/2 w-full h-0.5 -z-10",
-              step.status === "completed" ? "bg-green-600" : "bg-gray-300"
-            )} style={{ transform: 'translateX(50%)' }} />
+            <div
+              className={cn(
+                "absolute top-5 left-1/2 w-full h-0.5 -z-10",
+                step.status === "completed" ? "bg-green-600" : "bg-gray-300"
+              )}
+              style={{ transform: "translateX(50%)" }}
+            />
           )}
         </div>
       ))}
@@ -128,93 +137,93 @@ export const RESERVATION_PROGRESS_STEPS = {
       id: "requested",
       title: "Requested",
       description: "Reservation submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "waiting",
       title: "Waiting",
       description: "Waiting for book availability",
-      status: "current" as const
+      status: "current" as const,
     },
     {
       id: "ready",
       title: "Ready",
       description: "Book ready for pickup",
-      status: "upcoming" as const
+      status: "upcoming" as const,
     },
     {
       id: "fulfilled",
       title: "Completed",
       description: "Book borrowed successfully",
-      status: "upcoming" as const
-    }
+      status: "upcoming" as const,
+    },
   ],
   READY: [
     {
       id: "requested",
       title: "Requested",
       description: "Reservation submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "waiting",
       title: "Waiting",
       description: "Waiting for book availability",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "ready",
       title: "Ready",
       description: "Book ready for pickup",
-      status: "current" as const
+      status: "current" as const,
     },
     {
       id: "fulfilled",
       title: "Completed",
       description: "Book borrowed successfully",
-      status: "upcoming" as const
-    }
+      status: "upcoming" as const,
+    },
   ],
   FULFILLED: [
     {
       id: "requested",
       title: "Requested",
       description: "Reservation submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "waiting",
       title: "Waiting",
       description: "Waiting for book availability",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "ready",
       title: "Ready",
       description: "Book ready for pickup",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "fulfilled",
       title: "Completed",
       description: "Book borrowed successfully",
-      status: "completed" as const
-    }
+      status: "completed" as const,
+    },
   ],
   CANCELLED: [
     {
       id: "requested",
       title: "Requested",
       description: "Reservation submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "cancelled",
       title: "Cancelled",
       description: "Reservation was cancelled",
-      status: "error" as const
-    }
-  ]
+      status: "error" as const,
+    },
+  ],
 };
 
 export const BORROW_REQUEST_PROGRESS_STEPS = {
@@ -223,99 +232,131 @@ export const BORROW_REQUEST_PROGRESS_STEPS = {
       id: "submitted",
       title: "Submitted",
       description: "Borrow request submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "review",
       title: "Under Review",
       description: "Librarian reviewing request",
-      status: "current" as const
+      status: "current" as const,
     },
     {
       id: "approved",
       title: "Approved",
       description: "Request approved by librarian",
-      status: "upcoming" as const
+      status: "upcoming" as const,
     },
     {
       id: "pickup",
       title: "Ready for Pickup",
       description: "Book ready for collection",
-      status: "upcoming" as const
+      status: "upcoming" as const,
     },
     {
       id: "borrowed",
       title: "Borrowed",
       description: "Book successfully borrowed",
-      status: "upcoming" as const
-    }
+      status: "upcoming" as const,
+    },
   ],
   APPROVED: [
     {
       id: "submitted",
       title: "Submitted",
       description: "Borrow request submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "review",
       title: "Under Review",
       description: "Librarian reviewing request",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "approved",
       title: "Approved",
       description: "Request approved by librarian",
-      status: "current" as const
+      status: "current" as const,
     },
     {
       id: "pickup",
       title: "Ready for Pickup",
       description: "Book ready for collection",
-      status: "upcoming" as const
+      status: "upcoming" as const,
     },
     {
       id: "borrowed",
       title: "Borrowed",
       description: "Book successfully borrowed",
-      status: "upcoming" as const
-    }
+      status: "upcoming" as const,
+    },
   ],
   REJECTED: [
     {
       id: "submitted",
       title: "Submitted",
       description: "Borrow request submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "review",
       title: "Under Review",
       description: "Librarian reviewing request",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "rejected",
       title: "Rejected",
       description: "Request was rejected",
-      status: "error" as const
-    }
+      status: "error" as const,
+    },
   ],
   CANCELLED: [
     {
       id: "submitted",
       title: "Submitted",
       description: "Borrow request submitted",
-      status: "completed" as const
+      status: "completed" as const,
     },
     {
       id: "cancelled",
       title: "Cancelled",
       description: "Request was cancelled",
-      status: "error" as const
-    }
-  ]
+      status: "error" as const,
+    },
+  ],
+  COMPLETED: [
+    {
+      id: "submitted",
+      title: "Submitted",
+      description: "Borrow request submitted",
+      status: "completed" as const,
+    },
+    {
+      id: "review",
+      title: "Under Review",
+      description: "Librarian reviewing request",
+      status: "completed" as const,
+    },
+    {
+      id: "approved",
+      title: "Approved",
+      description: "Request approved by librarian",
+      status: "completed" as const,
+    },
+    {
+      id: "pickup",
+      title: "Ready for Pickup",
+      description: "Book ready for collection",
+      status: "completed" as const,
+    },
+    {
+      id: "borrowed",
+      title: "Borrowed",
+      description: "Book successfully borrowed",
+      status: "completed" as const,
+    },
+  ],
 };
 
 export default ProgressIndicator;

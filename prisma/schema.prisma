@@ -529,6 +529,7 @@ enum borrowrequest_status {
   APPROVED
   REJECTED
   CANCELLED
+  COMPLETED
 }
 
 enum renewal_request_status {

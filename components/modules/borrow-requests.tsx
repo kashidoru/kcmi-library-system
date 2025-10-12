@@ -180,7 +180,6 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
     }
   };
 
-
   const handleProcessBorrow = async () => {
     if (!selectedRequest || !bookCondition) {
       toast({
@@ -274,6 +273,13 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
           <Badge variant="outline">
             <X className="w-3 h-3 mr-1" />
             Cancelled
+          </Badge>
+        );
+      case "COMPLETED":
+        return (
+          <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+            <CheckCircle className="w-3 h-3 mr-1" />
+            Completed
           </Badge>
         );
       default:
@@ -725,7 +731,8 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 </h3>
                 <div className="text-sm text-gray-700">
                   <p>
-                    <strong>Note:</strong> The system will automatically select an available copy of this book for borrowing.
+                    <strong>Note:</strong> The system will automatically select
+                    an available copy of this book for borrowing.
                   </p>
                   <p className="mt-1">
                     Available copies: {selectedRequest.book.availableCopies}

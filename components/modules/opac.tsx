@@ -1506,7 +1506,7 @@ export function OPAC() {
 
         {/* Book View Dialog */}
         <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-          <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center justify-between">
                 <span className="text-xl font-bold text-gray-900">
@@ -1782,7 +1782,7 @@ export function OPAC() {
 
         {/* Queue Dialog */}
         <Dialog open={showQueueDialog} onOpenChange={setShowQueueDialog}>
-          <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Reservation Queue</DialogTitle>
               <DialogDescription>{selectedBook?.title}</DialogDescription>

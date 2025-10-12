@@ -1300,7 +1300,7 @@ export function BookReservations() {
 
       {/* Queue Dialog */}
       <Dialog open={showQueueDialog} onOpenChange={setShowQueueDialog}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Reservation Queue</DialogTitle>
             <DialogDescription>

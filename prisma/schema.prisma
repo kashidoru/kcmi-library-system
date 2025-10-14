@@ -90,10 +90,13 @@ model bookreservation {
   userId            String
   reservationDate   DateTime               @default(now())
   expiryDate        DateTime
+  expectedReturnDate DateTime?
   status            bookreservation_status
   priority          Int
   notificationsSent Int                    @default(0)
   notes             String?
+  initialCondition  String?
+  conditionNotes    String?
   book              book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
   user              user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
 

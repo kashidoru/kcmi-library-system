@@ -2043,6 +2043,24 @@ export function BookInventoryEnhanced() {
   const DeleteBookButton = ({ book }: { book: Book }) => {
     const [localDeletionReason, setLocalDeletionReason] = useState("");
     const [isOpen, setIsOpen] = useState(false);
+    const [bookCopiesCount, setBookCopiesCount] = useState(0);
+
+    // Fetch book copies count when dialog opens
+    const fetchBookCopiesCount = async () => {
+      try {
+        const response = await fetch(`/api/books/${book.id}/copies`);
+        if (response.ok) {
+          const copies = await response.json();
+          const activeCopies = copies.filter(
+            (copy: any) => !["LOST", "DAMAGED"].includes(copy.status)
+          );
+          setBookCopiesCount(activeCopies.length);
+        }
+      } catch (error) {
+        console.error("Failed to fetch book copies count:", error);
+        setBookCopiesCount(0);
+      }
+    };
 
     const handleDeleteClick = async () => {
       if (!localDeletionReason.trim()) {
@@ -2071,6 +2089,8 @@ export function BookInventoryEnhanced() {
           throw new Error(errorData.error || "Failed to archive book");
         }
 
+        const result = await response.json();
+
         // Refresh both active and archived books
         await Promise.all([fetchBooks(), fetchArchivedBooks()]);
 
@@ -2078,10 +2098,12 @@ export function BookInventoryEnhanced() {
         setIsOpen(false);
         setLocalDeletionReason("");
 
-        // Show success message
+        // Show success message with copies info
         toast({
           title: "Success",
-          description: `"${book.title}" has been successfully archived. You can view it in the Archived Books tab.`,
+          description: `"${book.title}" and ${
+            result.archivedCopiesCount || bookCopiesCount
+          } copies have been successfully archived. You can view them in the Archived Books tab.`,
         });
       } catch (error) {
         toast({
@@ -2094,7 +2116,15 @@ export function BookInventoryEnhanced() {
     };
 
     return (
-      <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+      <AlertDialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          if (open) {
+            fetchBookCopiesCount();
+          }
+        }}
+      >
         <AlertDialogTrigger asChild>
           <Button {...({ variant: "ghost", size: "sm" } as any)}>
             <Trash2 className="w-4 h-4" />
@@ -2104,8 +2134,29 @@ export function BookInventoryEnhanced() {
           <AlertDialogHeader>
             <AlertDialogTitle>Archive Book</AlertDialogTitle>
             <AlertDialogDescription>
-              Please provide a reason for archiving "{book.title}" from the
-              inventory.
+              <div className="space-y-2">
+                <p>
+                  Please provide a reason for archiving "{book.title}" from the
+                  inventory.
+                </p>
+                {bookCopiesCount > 0 && (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+                    <div className="flex items-start">
+                      <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5 mr-2 flex-shrink-0" />
+                      <div className="text-sm text-yellow-800">
+                        <p className="font-medium">
+                          Warning: This will also archive all book copies!
+                        </p>
+                        <p>
+                          All {bookCopiesCount} active copy
+                          {bookCopiesCount > 1 ? "ies" : ""} of this book will
+                          be archived along with the book record.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid gap-2">

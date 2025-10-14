@@ -10,6 +10,27 @@ export async function PATCH(
     const data = await request.json()
     const { reason } = data
 
+    // First, check if the book has any copies
+    const bookWithCopies = await prisma.book.findUnique({
+      where: { id },
+      include: {
+        bookcopy: {
+          where: {
+            status: {
+              notIn: ['LOST', 'DAMAGED'] // Only count active copies
+            }
+          }
+        }
+      }
+    })
+
+    if (!bookWithCopies) {
+      return NextResponse.json(
+        { error: 'Book not found' }, 
+        { status: 404 }
+      )
+    }
+
     // Archive the book by setting isArchived to true and adding deletion info
     const archivedBook = await prisma.book.update({
       where: { id },
@@ -20,7 +41,28 @@ export async function PATCH(
       },
     })
 
-    return NextResponse.json(archivedBook)
+    // Archive all associated book copies
+    if (bookWithCopies.bookcopy.length > 0) {
+      await prisma.bookcopy.updateMany({
+        where: {
+          bookId: id,
+          status: {
+            notIn: ['LOST', 'DAMAGED'] // Only archive active copies
+          }
+        },
+        data: {
+          status: 'LOST', // Using LOST status to mark as archived
+          archiveReason: reason || 'Archived with parent book',
+          archiveDate: new Date(),
+          lastUpdated: new Date()
+        }
+      })
+    }
+
+    return NextResponse.json({
+      ...archivedBook,
+      archivedCopiesCount: bookWithCopies.bookcopy.length
+    })
   } catch (error) {
     console.error('Failed to archive book:', error)
     return NextResponse.json(

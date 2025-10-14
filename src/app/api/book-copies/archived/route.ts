@@ -12,7 +12,12 @@ export async function GET(request: Request) {
         {
           OR: [
             { status: 'LOST' }, // Currently using LOST as archived status
-            { status: 'DAMAGED' } // Also include damaged copies
+            { status: 'DAMAGED' }, // Also include damaged copies
+            { 
+              book: {
+                isArchived: true // Include copies from archived books
+              }
+            }
           ]
         },
         {

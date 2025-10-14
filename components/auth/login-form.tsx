@@ -77,9 +77,9 @@ export function LoginForm() {
   return (
     <div className="w-full max-w-md">
       {/* Login Form Container */}
-      <div className="bg-white rounded-lg shadow-lg p-8">
+      <div className="bg-white rounded-xl p-0">
         {/* School Logo */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <div className="mx-auto w-24 h-24 flex items-center justify-center mb-4">
             {/* KCMI School Logo */}
             <img

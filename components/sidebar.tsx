@@ -190,7 +190,7 @@ export function Sidebar({
               <Button
                 variant="ghost"
                 title={module.name}
-                className={`w-full justify-start px-3 py-2 h-auto rounded-md transition-colors group items-start relative ${
+                className={`w-full justify-start px-3 py-2 h-auto rounded-lg transition-colors group items-start relative ${
                   activeModule === module.id && !activeSubmodule
                     ? "bg-slate-100 text-slate-900 shadow-sm"
                     : "text-slate-700 hover:bg-slate-50"
@@ -241,7 +241,7 @@ export function Sidebar({
                       <Button
                         key={submodule.id}
                         variant="ghost"
-                        className={`w-full justify-start p-2 h-auto text-sm rounded-md transition-colors relative ${
+                        className={`w-full justify-start p-2 h-auto text-sm rounded-lg transition-colors relative ${
                           activeSubmodule === submodule.id
                             ? "bg-slate-100 text-slate-900"
                             : "text-slate-600 hover:bg-slate-50"

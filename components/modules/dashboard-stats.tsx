@@ -545,7 +545,7 @@ export function DashboardStats() {
       </div>
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base font-semibold text-slate-800">
@@ -688,8 +688,14 @@ export function DashboardStats() {
                   options={{
                     plugins: { legend: { position: "top" as const } },
                     scales: {
-                      x: { ticks: { color: "#334155" }, grid: { color: "rgba(148,163,184,0.15)" } },
-                      y: { ticks: { stepSize: 1, color: "#334155" }, grid: { color: "rgba(148,163,184,0.12)" } },
+                      x: {
+                        ticks: { color: "#334155" },
+                        grid: { color: "rgba(148,163,184,0.15)" },
+                      },
+                      y: {
+                        ticks: { stepSize: 1, color: "#334155" },
+                        grid: { color: "rgba(148,163,184,0.12)" },
+                      },
                     },
                   }}
                 />
@@ -724,8 +730,19 @@ export function DashboardStats() {
                         },
                       },
                       scales: {
-                        y: { ticks: { stepSize: 1, color: "#334155" }, grid: { color: "rgba(148,163,184,0.12)" } },
-                        x: { ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 8, color: "#334155" }, grid: { color: "rgba(148,163,184,0.15)" } },
+                        y: {
+                          ticks: { stepSize: 1, color: "#334155" },
+                          grid: { color: "rgba(148,163,184,0.12)" },
+                        },
+                        x: {
+                          ticks: {
+                            maxRotation: 0,
+                            autoSkip: true,
+                            autoSkipPadding: 8,
+                            color: "#334155",
+                          },
+                          grid: { color: "rgba(148,163,184,0.15)" },
+                        },
                       },
                     }}
                   />

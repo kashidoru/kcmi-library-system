@@ -58,8 +58,8 @@ export function Header({
   };
 
   return (
-    <header className="bg-white border-b border-slate-200 px-4 py-3">
-      <div className="flex items-center justify-between">
+    <header className="bg-transparent px-4 py-3">
+      <div className="mx-4 mt-2 rounded-2xl border border-slate-200 bg-white shadow-sm px-4 py-3 flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 rounded-md overflow-hidden bg-white">

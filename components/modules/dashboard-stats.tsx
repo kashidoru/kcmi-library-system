@@ -9,7 +9,7 @@ import {
   BookOpen,
   Users,
   Clock,
-  DollarSign,
+  CreditCard,
   TrendingUp,
   BarChart3,
   Download,
@@ -77,7 +77,7 @@ export function DashboardStats() {
 
   const fetchTrendsData = async () => {
     try {
-      const response = await fetch(`/api/trends?period=${trendPeriod}`);
+      const response = await fetch(`/api/trends?period=${trendPeriod}`, { cache: "no-store" });
       if (response.ok) {
         const trendsData = await response.json();
         if (trendsData.success && stats) {
@@ -97,44 +97,44 @@ export function DashboardStats() {
     try {
       setLoading(true);
 
-      // Create a timeout promise for 10 seconds
+      // Create a timeout promise for 6 seconds (faster failover)
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(
           () => reject(new Error("Request timeout - taking too long")),
-          10000
+          6000
         );
       });
 
-      // Fetch all data in parallel with timeout
+      // Fetch essential data first; defer heavy lists to reduce payload
       const fetchPromise = Promise.all([
         fetch("/api/books?limit=100").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Books: ${res.status}`))
         ),
-        fetch("/api/book-copies?limit=100").then((res) =>
+        fetch("/api/book-copies?limit=50").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Copies: ${res.status}`))
         ),
-        fetch("/api/users?limit=100").then((res) =>
+        fetch("/api/users?limit=50").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Users: ${res.status}`))
         ),
-        fetch("/api/borrow-transactions?limit=100").then((res) =>
+        fetch("/api/borrow-transactions?limit=50").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Transactions: ${res.status}`))
         ),
-        fetch("/api/activity?limit=10")
+        fetch("/api/activity?limit=5")
           .then((res) =>
             res.ok
               ? res.json()
               : Promise.reject(new Error(`Activity: ${res.status}`))
           )
           .catch(() => ({ activities: [] })),
-        fetch("/api/fines?limit=100")
+        fetch("/api/fines?limit=50")
           .then((res) =>
             res.ok
               ? res.json()
@@ -320,8 +320,8 @@ export function DashboardStats() {
         mostBorrowedBooks,
       });
 
-      // Generate weekly trends data
-      const weeklyTrends = generateWeeklyTrends(borrowTransactions);
+      // Generate weekly trends data (compute off main thread soon)
+      const weeklyTrends = generateWeeklyTrends(borrowTransactions || []);
 
       // Calculate fines data
       const totalFines = Array.isArray(fines) ? fines.length : 0;

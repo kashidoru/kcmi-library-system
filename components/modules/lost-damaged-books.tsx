@@ -38,7 +38,7 @@ import {
   AlertTriangle,
   CheckCircle,
   Eye,
-  DollarSign,
+  CreditCard,
   Clock,
   FileCheck,
   BookOpen,
@@ -843,7 +843,7 @@ export function LostDamagedBooks() {
                                       }}
                                       className="bg-orange-600 hover:bg-orange-700"
                                     >
-                                      <DollarSign className="w-4 h-4 mr-2" />
+                                      <CreditCard className="w-4 h-4 mr-2" />
                                       Set Payment
                                     </Button>
                                   )}
@@ -893,7 +893,7 @@ export function LostDamagedBooks() {
                                   setShowPaymentDialog(true);
                                 }}
                               >
-                                <DollarSign className="w-4 h-4 mr-2" />
+                                <CreditCard className="w-4 h-4 mr-2" />
                                 Set Payment
                               </Button>
                             )}
@@ -1586,7 +1586,7 @@ export function LostDamagedBooks() {
               Cancel
             </Button>
             <Button onClick={handleProcessPayment}>
-              <DollarSign className="w-4 h-4 mr-2" />
+              <CreditCard className="w-4 h-4 mr-2" />
               Process Payment
             </Button>
           </DialogFooter>
@@ -1669,7 +1669,7 @@ export function LostDamagedBooks() {
                   <SelectContent>
                     <SelectItem value="PAY">
                       <div className="flex items-center gap-2">
-                        <DollarSign className="w-4 h-4" />
+                        <CreditCard className="w-4 h-4" />
                         <div>
                           <div className="font-medium">Pay Fine</div>
                           <div className="text-xs text-gray-500">

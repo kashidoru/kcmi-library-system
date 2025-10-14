@@ -38,7 +38,7 @@ import {
   Download,
   BarChart3,
   TrendingUp,
-  DollarSign,
+  CreditCard,
   AlertTriangle,
   BookOpen,
   Users,
@@ -203,7 +203,7 @@ export function ReportsAnalysis({
     {
       value: "overdue-fines",
       label: "Overdue & Fine Collection",
-      icon: DollarSign,
+      icon: CreditCard,
       description: "Overdue books and fines",
     },
     {
@@ -1678,7 +1678,7 @@ export function ReportsAnalysis({
                               }}
                               className="text-xs"
                             >
-                              <DollarSign className="w-3 h-3 mr-1" />
+                <CreditCard className="w-3 h-3 mr-1" />
                               Mark Paid
                             </Button>
                           )}
@@ -2168,7 +2168,7 @@ export function ReportsAnalysis({
                 onClick={handleProcessPayment}
                 className="bg-blue-600 hover:bg-blue-700 text-white"
               >
-                <DollarSign className="w-4 h-4 mr-2" />
+                <CreditCard className="w-4 h-4 mr-2" />
                 Process Fine
               </Button>
             </DialogFooter>

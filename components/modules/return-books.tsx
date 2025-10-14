@@ -51,7 +51,7 @@ import {
   AlertTriangle,
   CheckCircle,
   Clock,
-  DollarSign,
+  CreditCard,
   RefreshCw,
   ArrowRight,
   BookOpen,
@@ -1329,7 +1329,7 @@ export function ReturnBooks() {
                         <TableCell>
                           {status.fineAmount > 0 ? (
                             <div className="flex items-center gap-2">
-                              <DollarSign className="h-4 w-4 text-red-500" />
+                              <CreditCard className="h-4 w-4 text-red-500" />
                               <span className="text-red-600 font-medium">
                                 ₱{status.fineAmount.toFixed(2)}
                               </span>

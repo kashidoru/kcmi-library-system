@@ -6,7 +6,6 @@ import { Sidebar } from "@/components/sidebar";
 import { Header } from "@/components/header";
 import { useRealTimeNotifications } from "@/hooks/use-real-time-notifications";
 import { UserManagement } from "@/components/modules/user-management";
-import { RegistrationApproval } from "@/components/modules/registration-approval";
 import { OPAC } from "@/components/modules/opac";
 import { BorrowLogs } from "@/components/modules/borrow-logs";
 import { ReturnBooks } from "@/components/modules/return-books";
@@ -83,12 +82,6 @@ function DashboardContent() {
         return <UserManagement type="librarian" />;
       case "librarian-profile":
         return <LibrarianProfile />;
-
-      // Registration Approval
-      case "student-registrations":
-        return <RegistrationApproval type="student" />;
-      case "teacher-registrations":
-        return <RegistrationApproval type="teacher" />;
 
       // Books
       case "book-inventory":

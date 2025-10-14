@@ -88,15 +88,6 @@ export function Sidebar({
       ],
     },
     {
-      id: "registration",
-      name: "Registration Approval",
-      icon: UserCheck,
-      submodules: [
-        { id: "student-registrations", name: "Student Registrations" },
-        { id: "teacher-registrations", name: "Teacher Registrations" },
-      ],
-    },
-    {
       id: "books",
       name: "Books",
       icon: BookOpen,

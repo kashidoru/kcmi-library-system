@@ -42,6 +42,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -208,6 +210,15 @@ export function UserManagement({ type }: UserManagementProps) {
   const [loadingAction, setLoadingAction] = useState<Record<string, boolean>>(
     {}
   );
+
+  // Bulk operations state for pending users
+  const [selectedPendingUsers, setSelectedPendingUsers] = useState<Set<string>>(
+    new Set()
+  );
+  const [isBulkApprovingPending, setIsBulkApprovingPending] = useState(false);
+  const [isBulkRejectingPending, setIsBulkRejectingPending] = useState(false);
+  const [bulkRejectionReason, setBulkRejectionReason] = useState("");
+  const [isBulkRejectDialogOpen, setIsBulkRejectDialogOpen] = useState(false);
   const isActionLoading = useCallback(
     (key: string) => !!loadingAction[key],
     [loadingAction]
@@ -550,6 +561,11 @@ export function UserManagement({ type }: UserManagementProps) {
     } catch (e) {
       console.error("Failed to fetch fresh user data:", e);
     }
+  };
+
+  const openPhotoZoom = (url: string, type: string) => {
+    setZoomedPhoto({ url, type });
+    setIsPhotoZoomOpen(true);
   };
 
   const getTitle = () => {
@@ -922,6 +938,119 @@ export function UserManagement({ type }: UserManagementProps) {
       toast.error("Failed to reject user");
     } finally {
       endAction(`reject_${confirmUser.id}`);
+    }
+  };
+
+  // Bulk operations for pending users
+  const handleSelectAllPending = (checked: boolean) => {
+    if (checked) {
+      setSelectedPendingUsers(
+        new Set(filteredPendingUsers.map((user) => user.id))
+      );
+    } else {
+      setSelectedPendingUsers(new Set());
+    }
+  };
+
+  const handlePendingUserSelection = (userId: string, checked: boolean) => {
+    setSelectedPendingUsers((prev) => {
+      const newSet = new Set(prev);
+      if (checked) {
+        newSet.add(userId);
+      } else {
+        newSet.delete(userId);
+      }
+      return newSet;
+    });
+  };
+
+  const handleBulkApprovePending = async () => {
+    if (selectedPendingUsers.size === 0) {
+      toast.error("Please select users to approve");
+      return;
+    }
+
+    try {
+      setIsBulkApprovingPending(true);
+
+      const approvalPromises = Array.from(selectedPendingUsers).map(
+        async (userId) => {
+          const response = await safeFetch(`/api/users/${userId}/approve`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+          });
+          return response.ok;
+        }
+      );
+
+      const results = await Promise.all(approvalPromises);
+      const successCount = results.filter(Boolean).length;
+
+      if (successCount === selectedPendingUsers.size) {
+        toast.success(`Successfully approved ${successCount} users`);
+      } else {
+        toast.warning(
+          `Approved ${successCount} out of ${selectedPendingUsers.size} users`
+        );
+      }
+
+      refreshUsers();
+      setSelectedPendingUsers(new Set());
+    } catch (error) {
+      console.error("Error in bulk approval:", error);
+      toast.error("Failed to approve users");
+    } finally {
+      setIsBulkApprovingPending(false);
+    }
+  };
+
+  const handleBulkRejectPending = async () => {
+    if (selectedPendingUsers.size === 0) {
+      toast.error("Please select users to reject");
+      return;
+    }
+
+    if (!bulkRejectionReason.trim()) {
+      toast.error("Please provide a reason for rejection");
+      return;
+    }
+
+    try {
+      setIsBulkRejectingPending(true);
+
+      const rejectionPromises = Array.from(selectedPendingUsers).map(
+        async (userId) => {
+          const response = await safeFetch(`/api/users/${userId}/reject`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              rejectionReason: bulkRejectionReason,
+            }),
+          });
+          return response.ok;
+        }
+      );
+
+      const results = await Promise.all(rejectionPromises);
+      const successCount = results.filter(Boolean).length;
+
+      if (successCount === selectedPendingUsers.size) {
+        toast.success(`Successfully rejected ${successCount} users`);
+      } else {
+        toast.warning(
+          `Rejected ${successCount} out of ${selectedPendingUsers.size} users`
+        );
+      }
+
+      refreshUsers();
+      setSelectedPendingUsers(new Set());
+      setBulkRejectionReason("");
+      setIsBulkRejectDialogOpen(false);
+    } catch (error) {
+      console.error("Error in bulk rejection:", error);
+      toast.error("Failed to reject users");
+    } finally {
+      setIsBulkRejectingPending(false);
     }
   };
 
@@ -1575,7 +1704,7 @@ export function UserManagement({ type }: UserManagementProps) {
         </div>
       </div>
 
-      {/* Tabs for Active Users and Archive - Pending Registrations moved to separate module */}
+      {/* Tabs for Active Users, Pending Registrations, and Archive */}
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
@@ -1584,6 +1713,9 @@ export function UserManagement({ type }: UserManagementProps) {
         <TabsList>
           <TabsTrigger value="active">
             Active Users ({filteredUsers.length})
+          </TabsTrigger>
+          <TabsTrigger value="pending">
+            Pending Registrations ({filteredPendingUsers.length})
           </TabsTrigger>
           <TabsTrigger value="archive">
             Archive ({filteredArchivedUsers.length})
@@ -1747,6 +1879,335 @@ export function UserManagement({ type }: UserManagementProps) {
                             >
                               <Edit className="w-4 h-4" />
                             </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* Enhanced Pending Registrations Tab */}
+        <TabsContent value="pending">
+          <div className="bg-white rounded-lg shadow">
+            {/* Quick Actions Bar */}
+            {filteredPendingUsers.length > 0 && (
+              <div className="p-4 border-b border-gray-200 bg-gray-50">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        checked={
+                          selectedPendingUsers.size ===
+                            filteredPendingUsers.length &&
+                          filteredPendingUsers.length > 0
+                        }
+                        onCheckedChange={handleSelectAllPending}
+                      />
+                      <span className="text-sm font-medium text-gray-700">
+                        Select All ({selectedPendingUsers.size}/
+                        {filteredPendingUsers.length})
+                      </span>
+                    </div>
+
+                    {selectedPendingUsers.size > 0 && (
+                      <div className="flex items-center space-x-2">
+                        <Button
+                          onClick={handleBulkApprovePending}
+                          disabled={isBulkApprovingPending}
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700"
+                        >
+                          {isBulkApprovingPending ? (
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          ) : (
+                            <CheckCircle className="w-4 h-4 mr-2" />
+                          )}
+                          Approve Selected ({selectedPendingUsers.size})
+                        </Button>
+
+                        <AlertDialog
+                          open={isBulkRejectDialogOpen}
+                          onOpenChange={setIsBulkRejectDialogOpen}
+                        >
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={isBulkRejectingPending}
+                            >
+                              {isBulkRejectingPending ? (
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              ) : (
+                                <XCircle className="w-4 h-4 mr-2" />
+                              )}
+                              Reject Selected ({selectedPendingUsers.size})
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>
+                                Reject Selected Users
+                              </AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Please provide a reason for rejecting{" "}
+                                {selectedPendingUsers.size} user(s).
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <div className="py-4">
+                              <Label htmlFor="bulk-rejection-reason">
+                                Rejection Reason
+                              </Label>
+                              <Textarea
+                                id="bulk-rejection-reason"
+                                placeholder="Enter reason for rejection..."
+                                value={bulkRejectionReason}
+                                onChange={(e) =>
+                                  setBulkRejectionReason(e.target.value)
+                                }
+                                className="mt-2"
+                              />
+                            </div>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={handleBulkRejectPending}
+                                className="bg-red-600 hover:bg-red-700"
+                              >
+                                Reject Users
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-sm text-gray-600">
+                    💡 <strong>Quick Tip:</strong> Click photos to zoom, use
+                    checkboxes for bulk actions
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {filteredPendingUsers.length === 0 ? (
+              <div className="p-8 text-center">
+                <div className="text-gray-400 mb-4">
+                  <Clock className="w-16 h-16 mx-auto" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No Pending Registrations
+                </h3>
+                <p className="text-gray-500">
+                  {searchTerm
+                    ? "Try adjusting your search criteria."
+                    : `No pending ${type} registrations found.`}
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">
+                        <Checkbox
+                          checked={
+                            selectedPendingUsers.size ===
+                              filteredPendingUsers.length &&
+                            filteredPendingUsers.length > 0
+                          }
+                          onCheckedChange={handleSelectAllPending}
+                        />
+                      </TableHead>
+                      <TableHead className="w-32">ID</TableHead>
+                      <TableHead className="w-40">Name</TableHead>
+                      <TableHead className="w-48">Email</TableHead>
+                      <TableHead className="w-32">
+                        {type === "student"
+                          ? "Academic"
+                          : type === "teacher"
+                          ? "Department"
+                          : "Role"}
+                      </TableHead>
+                      <TableHead className="w-28">Created</TableHead>
+                      <TableHead className="w-48">Photos Preview</TableHead>
+                      <TableHead className="w-32">Quick Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPendingUsers.map((user) => (
+                      <TableRow key={user.id} className="hover:bg-gray-50">
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedPendingUsers.has(user.id)}
+                            onCheckedChange={(checked) =>
+                              handlePendingUserSelection(
+                                user.id,
+                                checked as boolean
+                              )
+                            }
+                          />
+                        </TableCell>
+                        <TableCell className="font-mono text-sm">
+                          {maskUserId(user.id)}
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <div className="font-medium">
+                              {user.firstName} {user.middleInitial}{" "}
+                              {user.lastName}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>{maskEmail(user.email)}</TableCell>
+                        <TableCell>
+                          {type === "student"
+                            ? user.academicLevelType
+                              ? `${toSentenceCase(user.academicLevelType)} - ${
+                                  user.gradeLevel || user.course
+                                }`
+                              : "N/A"
+                            : type === "teacher"
+                            ? user.department || "N/A"
+                            : user.librarianRole || "N/A"}
+                        </TableCell>
+                        <TableCell className="text-sm text-gray-500">
+                          {new Date(user.dateCreated).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            {/* Student Photo Thumbnail */}
+                            {user.studentPhoto ? (
+                              <div className="relative group">
+                                <img
+                                  src={buildThumbnailUrl(user.studentPhoto, 60)}
+                                  alt="Student Photo"
+                                  className="w-12 h-12 object-cover rounded border cursor-pointer hover:ring-2 hover:ring-blue-500"
+                                  onClick={() =>
+                                    openPhotoZoom(
+                                      user.studentPhoto!,
+                                      "Student Photo (2x2)"
+                                    )
+                                  }
+                                />
+                                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center">
+                                  <Camera className="w-2 h-2 text-white" />
+                                </div>
+                                <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs text-center py-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  Click to zoom
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="w-12 h-12 bg-gray-200 rounded border flex items-center justify-center">
+                                <Camera className="w-4 h-4 text-gray-400" />
+                              </div>
+                            )}
+
+                            {/* ID Photo Thumbnail */}
+                            {user.idPhoto ? (
+                              <div className="relative group">
+                                <img
+                                  src={buildThumbnailUrl(user.idPhoto, 60)}
+                                  alt="ID Photo"
+                                  className="w-12 h-12 object-cover rounded border cursor-pointer hover:ring-2 hover:ring-blue-500"
+                                  onClick={() =>
+                                    openPhotoZoom(user.idPhoto!, "ID Photo")
+                                  }
+                                />
+                                <div className="absolute -top-1 -right-1 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center">
+                                  <IdCard className="w-2 h-2 text-white" />
+                                </div>
+                                <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs text-center py-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  Click to zoom
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="w-12 h-12 bg-gray-200 rounded border flex items-center justify-center">
+                                <IdCard className="w-4 h-4 text-gray-400" />
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openViewDialogWithFreshData(user)}
+                              className="text-blue-600 hover:text-blue-700"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleApproveUser(user)}
+                              disabled={isActionLoading(`approve_${user.id}`)}
+                              className="text-green-600 hover:text-green-700"
+                            >
+                              {isActionLoading(`approve_${user.id}`) ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <Check className="w-4 h-4" />
+                              )}
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-red-600 hover:text-red-700"
+                                >
+                                  <X className="w-4 h-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    Reject User
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to reject{" "}
+                                    {user.firstName} {user.lastName}? This
+                                    action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <div className="py-4">
+                                  <Label htmlFor="individual-rejection-reason">
+                                    Rejection Reason
+                                  </Label>
+                                  <Textarea
+                                    id="individual-rejection-reason"
+                                    placeholder="Enter reason for rejection..."
+                                    className="mt-2"
+                                  />
+                                </div>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={(e) => {
+                                      const reason = (e.target as any)
+                                        .closest(".space-y-4")
+                                        .querySelector("textarea").value;
+                                      if (reason.trim()) {
+                                        handleRejectUser(user, reason);
+                                      } else {
+                                        toast.error(
+                                          "Please provide a rejection reason"
+                                        );
+                                      }
+                                    }}
+                                    className="bg-red-600 hover:bg-red-700"
+                                  >
+                                    Reject User
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           </div>
                         </TableCell>
                       </TableRow>

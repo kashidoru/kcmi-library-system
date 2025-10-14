@@ -44,47 +44,42 @@ export default function LoginPage() {
   // If user is not logged in, show login form
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-6xl px-4 py-6">
-          <Link href="/">
-            <Button variant="ghost" className="mb-6">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Home
-            </Button>
-          </Link>
+      <div className="min-h-screen bg-slate-950">
+        {/* Top hero header */}
+        <div className="relative h-72 md:h-80 w-full overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-teal-400 to-emerald-400" />
+          <img
+            src="/images/background.jpg"
+            alt="Hero waves"
+            className="absolute inset-0 w-full h-full object-cover opacity-50 mix-blend-overlay"
+          />
+          <div className="relative z-10 max-w-6xl mx-auto px-4 h-full flex items-center">
+            <div>
+              <h1 className="text-white text-3xl md:text-4xl font-extrabold tracking-tight">
+                Welcome!
+              </h1>
+              <p className="text-white/90 mt-2 max-w-xl">
+                Use these awesome forms to login or create new account in your project for free.
+              </p>
+            </div>
+          </div>
         </div>
 
-        {/* Purity-style two-column layout */}
-        <div className="mx-auto max-w-6xl px-4 pb-10">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
-            {/* Left: Welcome + form card */}
-            <div className="flex flex-col justify-center">
-              <div className="mb-6">
-                <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">
-                  Welcome Back
-                </h1>
-                <p className="text-slate-600 mt-2">
-                  Enter your email and password to sign in
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white shadow-lg">
-                <div className="p-6 md:p-8">
-                  <LoginForm />
-                </div>
+        {/* Centered dark card that overlaps hero */}
+        <div className="-mt-24 md:-mt-28 pb-16 px-4">
+          <div className="max-w-md mx-auto">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl shadow-black/30">
+              <div className="p-6 md:p-8">
+                <LoginForm />
               </div>
             </div>
-
-            {/* Right: Hero image from landing page */}
-            <div className="hidden md:block relative rounded-2xl overflow-hidden shadow-lg border border-slate-200">
-              <div
-                className="absolute inset-0 bg-teal-500/70 mix-blend-multiply"
-                aria-hidden
-              />
-              <img
-                src="/images/background.jpg"
-                alt="Library background"
-                className="h-full w-full object-cover"
-              />
+            <div className="mt-6 text-center">
+              <Link href="/">
+                <Button variant="ghost" className="text-slate-300 hover:text-white">
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back to Home
+                </Button>
+              </Link>
             </div>
           </div>
         </div>

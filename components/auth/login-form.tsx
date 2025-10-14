@@ -77,38 +77,40 @@ export function LoginForm() {
   return (
     <div className="w-full max-w-md">
       {/* Login Form Container */}
-      <div className="bg-white rounded-xl p-0">
+      <div className="p-0">
         {/* School Logo */}
         <div className="text-center mb-6">
-          <div className="mx-auto w-24 h-24 flex items-center justify-center mb-4">
-            {/* KCMI School Logo */}
+          <div className="mx-auto w-16 h-16 flex items-center justify-center mb-3 rounded-full bg-white/10">
             <img
               src="/images/logo.png"
               alt="KCMI School Logo"
               className="w-full h-full object-contain"
             />
           </div>
-          {/* School Name */}
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            KCMI Library System
-          </h1>
-          <p className="text-sm text-gray-600">Kings College of Marbel Inc.</p>
+          <h1 className="text-xl font-bold text-white">KCMI Library System</h1>
+          <p className="text-xs text-slate-300">Kings College of Marbel Inc.</p>
         </div>
+
+        {/* Social auth row (visual only) */}
+        <div className="grid grid-cols-3 gap-3 mb-4">
+          <button type="button" className="h-10 rounded-md bg-white/10 text-slate-200 hover:bg-white/15">F</button>
+          <button type="button" className="h-10 rounded-md bg-white/10 text-slate-200 hover:bg-white/15">A</button>
+          <button type="button" className="h-10 rounded-md bg-white/10 text-slate-200 hover:bg-white/15">G</button>
+        </div>
+
+        <div className="text-center text-xs text-slate-400 mb-2">or</div>
 
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="text-red-600 text-sm text-center bg-red-50 p-2 rounded">
+            <div className="text-red-400 text-sm text-center bg-red-900/20 p-2 rounded">
               {error}
             </div>
           )}
 
           {/* Username Field */}
           <div className="space-y-1">
-            <Label
-              htmlFor="username"
-              className="text-sm font-medium text-gray-700"
-            >
+            <Label htmlFor="username" className="text-xs font-medium text-slate-300">
               Username
             </Label>
             <Input
@@ -117,17 +119,14 @@ export function LoginForm() {
               placeholder="Enter your username"
               value={credentials.username}
               onChange={(e) => handleInputChange("username", e.target.value)}
-              className="h-9 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+              className="h-9 border-slate-700 bg-slate-800/60 text-slate-100 placeholder:text-slate-400 focus:border-emerald-400 focus:ring-emerald-400"
               required
             />
           </div>
 
           {/* Password Field */}
           <div className="space-y-1">
-            <Label
-              htmlFor="password"
-              className="text-sm font-medium text-gray-700"
-            >
+            <Label htmlFor="password" className="text-xs font-medium text-slate-300">
               Password
             </Label>
             <div className="relative">
@@ -137,7 +136,7 @@ export function LoginForm() {
                 placeholder="Enter your password"
                 value={credentials.password}
                 onChange={(e) => handleInputChange("password", e.target.value)}
-                className="h-9 border-gray-300 focus:border-blue-500 focus:ring-blue-500 pr-10"
+                className="h-9 border-slate-700 bg-slate-800/60 text-slate-100 placeholder:text-slate-400 focus:border-emerald-400 focus:ring-emerald-400 pr-10"
                 required
               />
               <button
@@ -146,18 +145,25 @@ export function LoginForm() {
                 onClick={() => setShowPassword(!showPassword)}
               >
                 {showPassword ? (
-                  <EyeOff className="h-4 w-4 text-gray-400 hover:text-gray-600" />
+                  <EyeOff className="h-4 w-4 text-slate-400 hover:text-slate-200" />
                 ) : (
-                  <Eye className="h-4 w-4 text-gray-400 hover:text-gray-600" />
+                  <Eye className="h-4 w-4 text-slate-400 hover:text-slate-200" />
                 )}
               </button>
             </div>
           </div>
 
+          {/* Remember me */}
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input type="checkbox" className="accent-emerald-500" /> Remember me
+            </label>
+          </div>
+
           {/* Login Button */}
           <Button
             type="submit"
-            className="w-full h-9 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded shadow-sm"
+            className="w-full h-9 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-md"
             disabled={isLoading}
           >
             {isLoading ? "Logging in..." : "Login"}
@@ -167,7 +173,7 @@ export function LoginForm() {
           <div className="text-left">
             <button
               type="button"
-              className="text-sm text-gray-600 hover:text-gray-800 underline"
+              className="text-xs text-slate-300 hover:text-white underline"
               onClick={() => setShowForgotPassword(true)}
             >
               Forgot password?
@@ -178,7 +184,7 @@ export function LoginForm() {
           <div className="text-center">
             <button
               type="button"
-              className="text-sm text-orange-600 hover:text-orange-800 underline"
+              className="text-xs text-orange-400 hover:text-orange-300 underline"
               onClick={handleClearLockout}
             >
               Clear Login Lockout

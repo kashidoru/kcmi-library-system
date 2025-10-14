@@ -178,6 +178,8 @@ export async function POST(
         bookId: bookId,
         userId: userId,
         expectedReturnDate: new Date(expectedReturnDate),
+        expiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+        priority: 1, // Default priority
         status: 'ACTIVE',
         initialCondition: initialCondition || null, // Optional - will be set by backend during processing
         conditionNotes: conditionNotes || null // Optional - will be set by backend during processing

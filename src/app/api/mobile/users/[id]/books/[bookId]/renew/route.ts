@@ -26,6 +26,14 @@ export async function POST(
     const now = new Date()
     if (borrow.dueDate && borrow.dueDate < now) return jsonError(400, 'OVERDUE_BOOK', 'Cannot renew overdue book')
 
+    // Check if the book is near its due date (within 1 day) to prevent abuse
+    if (borrow.dueDate) {
+      const daysUntilDue = Math.ceil((borrow.dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+      if (daysUntilDue > 1) {
+        return jsonError(400, 'TOO_EARLY_TO_RENEW', `Cannot renew yet. You can only renew when the book is due within 1 day (currently ${daysUntilDue} days remaining).`)
+      }
+    }
+
     // Check if the book copy is reserved by another user
     if (borrow.bookcopy?.reservedBy && borrow.bookcopy.reservedBy !== userId) {
       return jsonError(409, 'RESERVATION_CONFLICT', 'Cannot renew: Book copy is reserved by another user')

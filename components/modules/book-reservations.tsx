@@ -352,7 +352,7 @@ export function BookReservations() {
     }
   };
 
-  const checkIfBookCanBeRenewed = async (bookCopyId: string) => {
+  const checkIfBookCanBeRenewed = async (bookCopyId: string, dueDate?: string) => {
     try {
       // Check if the book is reserved
       const reservationResponse = await fetch(
@@ -376,6 +376,20 @@ export function BookReservations() {
         const copy = await copyResponse.json();
         if (copy.status !== "BORROWED") {
           return { canRenew: false, reason: "Book is not currently borrowed" };
+        }
+      }
+
+      // Check if the book is near its due date (within 1 day) to prevent abuse
+      if (dueDate) {
+        const now = new Date();
+        const due = new Date(dueDate);
+        const daysUntilDue = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilDue > 1) {
+          return {
+            canRenew: false,
+            reason: `Cannot renew yet. You can only renew when the book is due within 1 day (currently ${daysUntilDue} days remaining).`,
+          };
         }
       }
 
@@ -407,7 +421,7 @@ export function BookReservations() {
   const handleRenewBook = async (request: any) => {
     try {
       // Check if book can be renewed
-      const renewalCheck = await checkIfBookCanBeRenewed(request.bookCopyId);
+      const renewalCheck = await checkIfBookCanBeRenewed(request.bookCopyId, request.dueDate);
       if (!renewalCheck.canRenew) {
         toast({
           title: "Cannot Renew",

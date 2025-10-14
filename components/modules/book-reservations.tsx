@@ -352,7 +352,7 @@ export function BookReservations() {
     }
   };
 
-  const checkIfBookCanBeRenewed = async (bookCopyId: string, dueDate?: string) => {
+  const checkIfBookCanBeRenewed = async (bookCopyId: string, dueDate?: string, userRole?: string) => {
     try {
       // Check if the book is reserved
       const reservationResponse = await fetch(
@@ -379,16 +379,35 @@ export function BookReservations() {
         }
       }
 
-      // Check if the book is near its due date (within 1 day) to prevent abuse
+      // Check renewal timing based on user role
       if (dueDate) {
         const now = new Date();
         const due = new Date(dueDate);
         const daysUntilDue = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
         
-        if (daysUntilDue > 1) {
+        let canRenew = false;
+        let renewalThreshold = 1; // Default fallback
+        
+        if (userRole === 'STUDENT') {
+          // Students can renew 2 days before due date
+          canRenew = daysUntilDue <= 2 && daysUntilDue >= 0;
+          renewalThreshold = 2;
+        } else if (userRole === 'TEACHER') {
+          // Teachers can renew at half the renewal period before due date
+          const renewalPeriod = 120; // 120 days for teachers
+          const halfPeriod = Math.ceil(renewalPeriod / 2); // 60 days
+          canRenew = daysUntilDue <= halfPeriod && daysUntilDue >= 0;
+          renewalThreshold = halfPeriod;
+        } else {
+          // Default to student rules
+          canRenew = daysUntilDue <= 2 && daysUntilDue >= 0;
+          renewalThreshold = 2;
+        }
+        
+        if (!canRenew) {
           return {
             canRenew: false,
-            reason: `Cannot renew yet. You can only renew when the book is due within 1 day (currently ${daysUntilDue} days remaining).`,
+            reason: `Cannot renew yet. You can only renew when the book is due within ${renewalThreshold} days (currently ${daysUntilDue} days remaining).`,
           };
         }
       }
@@ -421,7 +440,7 @@ export function BookReservations() {
   const handleRenewBook = async (request: any) => {
     try {
       // Check if book can be renewed
-      const renewalCheck = await checkIfBookCanBeRenewed(request.bookCopyId, request.dueDate);
+      const renewalCheck = await checkIfBookCanBeRenewed(request.bookCopyId, request.dueDate, request.user.role);
       if (!renewalCheck.canRenew) {
         toast({
           title: "Cannot Renew",

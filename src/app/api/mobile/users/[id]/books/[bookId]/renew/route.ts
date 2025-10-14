@@ -26,11 +26,37 @@ export async function POST(
     const now = new Date()
     if (borrow.dueDate && borrow.dueDate < now) return jsonError(400, 'OVERDUE_BOOK', 'Cannot renew overdue book')
 
-    // Check if the book is near its due date (within 1 day) to prevent abuse
+    // Get user role to determine renewal timing
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true }
+    });
+
+    // Check renewal timing based on user role
     if (borrow.dueDate) {
       const daysUntilDue = Math.ceil((borrow.dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-      if (daysUntilDue > 1) {
-        return jsonError(400, 'TOO_EARLY_TO_RENEW', `Cannot renew yet. You can only renew when the book is due within 1 day (currently ${daysUntilDue} days remaining).`)
+      
+      let canRenew = false;
+      let renewalThreshold = 1; // Default fallback
+      
+      if (user?.role === 'STUDENT') {
+        // Students can renew 2 days before due date
+        canRenew = daysUntilDue <= 2 && daysUntilDue >= 0;
+        renewalThreshold = 2;
+      } else if (user?.role === 'TEACHER') {
+        // Teachers can renew at half the renewal period before due date
+        const renewalPeriod = 120; // 120 days for teachers
+        const halfPeriod = Math.ceil(renewalPeriod / 2); // 60 days
+        canRenew = daysUntilDue <= halfPeriod && daysUntilDue >= 0;
+        renewalThreshold = halfPeriod;
+      } else {
+        // Default to student rules
+        canRenew = daysUntilDue <= 2 && daysUntilDue >= 0;
+        renewalThreshold = 2;
+      }
+      
+      if (!canRenew) {
+        return jsonError(400, 'TOO_EARLY_TO_RENEW', `Cannot renew yet. You can only renew when the book is due within ${renewalThreshold} days (currently ${daysUntilDue} days remaining).`)
       }
     }
 
@@ -73,13 +99,7 @@ export async function POST(
     )
     if (dup?.length) return jsonError(400, 'REQUEST_EXISTS', 'Renewal request already pending')
 
-    // Get user role to determine renewal period
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true }
-    });
-
-    // Calculate renewal period based on user role
+    // Calculate renewal period based on user role (user already fetched above)
     let extensionDays = 14; // Default fallback
     if (user?.role === 'STUDENT') {
       extensionDays = 3; // Students: +3 days

@@ -12,6 +12,7 @@ export async function POST(
     const { expectedReturnDate, initialCondition, conditionNotes } = body
 
     console.log('Mobile Reserve API: User', userId, 'reserving book', bookId, '- Schema updated')
+    console.log('Mobile Reserve API: Request body:', { expectedReturnDate, initialCondition, conditionNotes })
 
     // Validate required fields
     if (!expectedReturnDate) {
@@ -172,6 +173,18 @@ export async function POST(
     }
 
     // Create reservation
+    console.log('Mobile Reserve API: About to create reservation with data:', {
+      id: `res_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      bookId: bookId,
+      userId: userId,
+      expectedReturnDate: new Date(expectedReturnDate),
+      expiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      priority: 1,
+      status: 'ACTIVE',
+      initialCondition: initialCondition || null,
+      conditionNotes: conditionNotes || null
+    })
+    
     const reservation = await prisma.bookreservation.create({
       data: {
         id: `res_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -185,6 +198,8 @@ export async function POST(
         conditionNotes: conditionNotes || null // Optional - will be set by backend during processing
       }
     })
+    
+    console.log('Mobile Reserve API: Reservation created successfully:', reservation.id)
 
     // Get book details separately
     const bookDetails = await prisma.book.findUnique({

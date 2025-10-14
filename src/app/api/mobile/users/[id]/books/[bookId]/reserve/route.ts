@@ -181,16 +181,17 @@ export async function POST(
         status: 'ACTIVE',
         initialCondition: initialCondition || null, // Optional - will be set by backend during processing
         conditionNotes: conditionNotes || null // Optional - will be set by backend during processing
-      },
-      include: {
-        book: {
-          select: {
-            id: true,
-            title: true,
-            author: true,
-            isbn: true
-          }
-        }
+      }
+    })
+
+    // Get book details separately
+    const bookDetails = await prisma.book.findUnique({
+      where: { id: bookId },
+      select: {
+        id: true,
+        title: true,
+        author: true,
+        isbn: true
       }
     })
 
@@ -212,15 +213,15 @@ export async function POST(
       await NotificationService.createNotification({
         type: 'reservation',
         title: '📚 Reservation Created',
-        message: `Your reservation for "${reservation.book.title}" has been created and is pending librarian approval.`,
+        message: `Your reservation for "${bookDetails?.title}" has been created and is pending librarian approval.`,
         module: 'reservations',
         submodule: 'reservation-created',
         data: {
           reservationId: reservation.id,
-          bookId: reservation.book.id,
+          bookId: bookId,
           userId: userId,
-          bookTitle: reservation.book.title,
-          bookAuthor: reservation.book.author
+          bookTitle: bookDetails?.title,
+          bookAuthor: bookDetails?.author
         },
         target: 'user' // Only for the user
       })
@@ -234,15 +235,15 @@ export async function POST(
       await NotificationService.createNotification({
         type: 'reservation',
         title: 'New Book Reservation',
-        message: `${userDetails?.firstName || 'User'} ${userDetails?.lastName || ''} reserved "${reservation.book.title}"`,
+        message: `${userDetails?.firstName || 'User'} ${userDetails?.lastName || ''} reserved "${bookDetails?.title}"`,
         module: 'reservations',
         submodule: 'new-reservation',
         data: {
           reservationId: reservation.id,
-          bookId: reservation.book.id,
+          bookId: bookId,
           userId: userId,
-          bookTitle: reservation.book.title,
-          bookAuthor: reservation.book.author
+          bookTitle: bookDetails?.title,
+          bookAuthor: bookDetails?.author
         },
         target: 'admin' // Only for librarians
       })

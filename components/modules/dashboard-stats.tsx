@@ -502,14 +502,14 @@ export function DashboardStats() {
       {
         label: "Borrows",
         data: (currentTrends || []).map((period) => period.borrows || 0),
-        borderColor: "rgb(37, 99, 235)",
-        backgroundColor: "rgba(37, 99, 235, 0.25)",
+        borderColor: "rgb(99, 102, 241)", // indigo
+        backgroundColor: "rgba(99, 102, 241, 0.25)",
         borderWidth: 4,
         fill: true,
         tension: 0.45,
         pointBackgroundColor: "#ffffff",
-        pointBorderColor: "rgb(37, 99, 235)",
-        pointHoverBackgroundColor: "rgb(37, 99, 235)",
+        pointBorderColor: "rgb(99, 102, 241)",
+        pointHoverBackgroundColor: "rgb(99, 102, 241)",
         pointHoverBorderColor: "#ffffff",
         pointRadius: 3.5,
         pointHoverRadius: 7,
@@ -517,14 +517,14 @@ export function DashboardStats() {
       {
         label: "Returns",
         data: (currentTrends || []).map((period) => period.returns || 0),
-        borderColor: "rgb(16, 185, 129)",
-        backgroundColor: "rgba(16, 185, 129, 0.25)",
+        borderColor: "rgb(34, 197, 94)", // emerald
+        backgroundColor: "rgba(34, 197, 94, 0.25)",
         borderWidth: 4,
         fill: true,
         tension: 0.45,
         pointBackgroundColor: "#ffffff",
-        pointBorderColor: "rgb(16, 185, 129)",
-        pointHoverBackgroundColor: "rgb(16, 185, 129)",
+        pointBorderColor: "rgb(34, 197, 94)",
+        pointHoverBackgroundColor: "rgb(34, 197, 94)",
         pointHoverBorderColor: "#ffffff",
         pointRadius: 3.5,
         pointHoverRadius: 7,
@@ -681,16 +681,20 @@ export function DashboardStats() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="h-96 rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-3">
+              <div className="h-96 rounded-xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-800 p-3">
                 <Chart
                   type="line"
                   data={lineChartData}
                   options={{
                     plugins: {
-                      legend: { position: "top" as const },
+                      legend: {
+                        position: "top" as const,
+                        labels: { color: "#e2e8f0" },
+                      },
                     },
                     scales: {
-                      y: { ticks: { stepSize: 1 } },
+                      x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.15)" } },
+                      y: { ticks: { stepSize: 1, color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.12)" } },
                     },
                   }}
                 />
@@ -712,31 +716,21 @@ export function DashboardStats() {
             </CardHeader>
             <CardContent>
               {safeStats.mostBorrowedBooks.length > 0 ? (
-                <div className="h-96 rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-3">
+                <div className="h-96 rounded-xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-800 p-3">
                   <Chart
                     type="bar"
                     data={barChartData}
                     options={{
                       plugins: {
-                        legend: {
-                          display: false,
-                        },
+                        legend: { display: false },
                         tooltip: {
                           titleFont: { size: 14 },
                           bodyFont: { size: 14 },
                         },
                       },
                       scales: {
-                        y: {
-                          ticks: { stepSize: 1 },
-                        },
-                        x: {
-                          ticks: {
-                            maxRotation: 0,
-                            autoSkip: true,
-                            autoSkipPadding: 8,
-                          },
-                        },
+                        y: { ticks: { stepSize: 1, color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.12)" } },
+                        x: { ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 8, color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.15)" } },
                       },
                     }}
                   />

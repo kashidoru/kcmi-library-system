@@ -58,6 +58,10 @@ export function ChartComponent({ type, data, options, className }: ChartProps) {
         hitRadius: 12,
         borderWidth: 0,
       },
+      bar: {
+        borderRadius: 10,
+        borderSkipped: false,
+      },
     },
     plugins: {
       legend: {
@@ -154,6 +158,24 @@ export function ChartComponent({ type, data, options, className }: ChartProps) {
                     ds.backgroundColor
                   );
                 }
+              });
+            },
+          },
+          {
+            id: "neonGlow",
+            afterDatasetsDraw(chart) {
+              if (type !== "line") return;
+              const { ctx } = chart as any;
+              chart.data.datasets?.forEach((ds: any, i: number) => {
+                const meta = (chart as any).getDatasetMeta(i);
+                if (!meta || meta.type !== "line") return;
+                ctx.save();
+                ctx.shadowColor = ds.borderColor || "rgba(255,255,255,0.6)";
+                ctx.shadowBlur = 12;
+                ctx.lineWidth = (ds.borderWidth || 3) + 1.5;
+                ctx.strokeStyle = ds.borderColor || "#fff";
+                meta.dataset && meta.dataset.draw && meta.dataset.draw(ctx);
+                ctx.restore();
               });
             },
           },

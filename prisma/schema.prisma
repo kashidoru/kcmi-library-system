@@ -97,8 +97,14 @@ model bookreservation {
   notes             String?
   initialCondition  String?
   conditionNotes    String?
+  librarianId       String?
+  librarianNotes    String?
+  updated_at        DateTime               @default(now()) @updatedAt
+  cancelledDate     DateTime?
+  fulfilledDate     DateTime?
   book              book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
   user              user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
+  librarian         user?                  @relation("LibrarianReservations", fields: [librarianId], references: [id])
 
   @@index([bookId], map: "BookReservation_bookId_fkey")
   @@index([userId], map: "BookReservation_userId_fkey")
@@ -246,6 +252,7 @@ model user {
   returnTransaction                                         return_transaction[]
   librarianTransactions                                     transaction_log[]     @relation("LibrarianTransactions")
   transactionLogs                                           transaction_log[]
+  librarianReservations                                     bookreservation[]     @relation("LibrarianReservations")
   userSessions                                              userSession[]
 }
 

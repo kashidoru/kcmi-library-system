@@ -512,53 +512,53 @@ export function DashboardStats() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header with Actions */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">
+          <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight">
             Dashboard Overview
           </h1>
-          <p className="text-slate-600 mt-1">
+          <p className="text-slate-700 mt-2 text-lg">
             Real-time library management statistics and trends
           </p>
         </div>
-        <div className="flex space-x-2">
+        <div className="flex space-x-3">
           <Button
             variant="outline"
             onClick={handleExportData}
-            className="hover:bg-slate-50"
+            className="hover:bg-slate-50 text-base py-2 px-4"
           >
-            <Download className="w-4 h-4 mr-2" />
+            <Download className="w-5 h-5 mr-2" />
             Export Data
           </Button>
           <Button
             variant="outline"
             onClick={handlePrintReport}
-            className="hover:bg-slate-50"
+            className="hover:bg-slate-50 text-base py-2 px-4"
           >
-            <Printer className="w-4 h-4 mr-2" />
+            <Printer className="w-5 h-5 mr-2" />
             Print Report
           </Button>
         </div>
       </div>
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
         <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-700">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base font-semibold text-slate-800">
               Total Books
             </CardTitle>
-            <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-              <BookOpen className="h-4 w-4 text-blue-600" />
+            <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+              <BookOpen className="h-5 w-5 text-blue-700" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-3xl font-extrabold text-slate-900">
               {safeStats.totalBooks}
             </div>
-            <div className="text-xs text-slate-500 mt-1 space-y-1">
+            <div className="text-sm text-slate-600 mt-2 space-y-1">
               <p>
                 {safeStats.totalCopies} total copies, {safeStats.availableCopies} available
               </p>
@@ -570,57 +570,57 @@ export function DashboardStats() {
         </Card>
 
         <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-700">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base font-semibold text-slate-800">
               Active Users
             </CardTitle>
-            <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-              <Users className="h-4 w-4 text-green-600" />
+            <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+              <Users className="h-5 w-5 text-green-700" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-3xl font-extrabold text-slate-900">
               {safeStats.activeUsers}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-sm text-slate-600 mt-2">
               {safeStats.pendingUsers} pending approval
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-700">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base font-semibold text-slate-800">
               Borrowed Books
             </CardTitle>
-            <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-              <Clock className="h-4 w-4 text-orange-600" />
+            <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
+              <Clock className="h-5 w-5 text-orange-700" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-3xl font-extrabold text-slate-900">
               {safeStats.borrowedCopies}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-sm text-slate-600 mt-2">
               {safeStats.overdueCopies} overdue copies
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-slate-700">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base font-semibold text-slate-800">
               Available Copies
             </CardTitle>
-            <div className="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center">
-              <TrendingUp className="h-4 w-4 text-emerald-600" />
+            <div className="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center">
+              <TrendingUp className="h-5 w-5 text-emerald-700" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-3xl font-extrabold text-slate-900">
               {safeStats.availableCopies}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-sm text-slate-600 mt-2">
               {safeStats.totalCopies > 0
                 ? Math.round(
                     (safeStats.availableCopies / safeStats.totalCopies) * 100
@@ -633,8 +633,8 @@ export function DashboardStats() {
       </div>
 
       {/* Analytics Tabs */}
-      <Tabs defaultValue="trends" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
+      <Tabs defaultValue="trends" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-3 text-base">
           <TabsTrigger value="trends">Weekly Trends</TabsTrigger>
           <TabsTrigger value="popular">Most Popular</TabsTrigger>
           <TabsTrigger value="activity">Recent Activity</TabsTrigger>
@@ -645,12 +645,12 @@ export function DashboardStats() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="flex items-center text-slate-900">
-                    <Activity className="w-5 h-5 mr-2 text-blue-600" />
+                  <CardTitle className="flex items-center text-slate-900 text-xl">
+                    <Activity className="w-6 h-6 mr-3 text-blue-700" />
                     {trendPeriod === "weekly" ? "Weekly" : "Monthly"} Borrowing
                     & Return Trends
                   </CardTitle>
-                  <p className="text-sm text-slate-600">
+                  <p className="text-base text-slate-700 mt-1">
                     Track book popularity over the last{" "}
                     {trendPeriod === "weekly" ? "4 weeks" : "6 months"}
                   </p>
@@ -658,14 +658,14 @@ export function DashboardStats() {
                 <div className="flex space-x-2">
                   <Button
                     variant={trendPeriod === "weekly" ? "default" : "outline"}
-                    size="sm"
+                    className="text-base py-2 px-4"
                     onClick={() => setTrendPeriod("weekly")}
                   >
                     Weekly
                   </Button>
                   <Button
                     variant={trendPeriod === "monthly" ? "default" : "outline"}
-                    size="sm"
+                    className="text-base py-2 px-4"
                     onClick={() => setTrendPeriod("monthly")}
                   >
                     Monthly
@@ -674,7 +674,7 @@ export function DashboardStats() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="h-80">
+              <div className="h-96">
                 <Chart
                   type="line"
                   data={lineChartData}
@@ -684,15 +684,18 @@ export function DashboardStats() {
                     plugins: {
                       legend: {
                         position: "top" as const,
+                        labels: {
+                          font: { size: 14 },
+                          color: '#0f172a',
+                        },
                       },
                     },
                     scales: {
                       y: {
                         beginAtZero: true,
-                        ticks: {
-                          stepSize: 1,
-                        },
+                        ticks: { stepSize: 1, font: { size: 13 }, color: '#334155' },
                       },
+                      x: { ticks: { font: { size: 13 }, color: '#334155' } },
                     },
                   }}
                 />
@@ -704,17 +707,17 @@ export function DashboardStats() {
         <TabsContent value="popular" className="space-y-4">
           <Card className="border-slate-200 shadow-sm">
             <CardHeader>
-              <CardTitle className="flex items-center text-slate-900">
-                <BarChart3 className="w-5 h-5 mr-2 text-blue-600" />
+              <CardTitle className="flex items-center text-slate-900 text-xl">
+                <BarChart3 className="w-6 h-6 mr-3 text-blue-700" />
                 Most Borrowed Books
               </CardTitle>
-              <p className="text-sm text-slate-600">
+              <p className="text-base text-slate-700">
                 Top 10 most popular books this month
               </p>
             </CardHeader>
             <CardContent>
               {safeStats.mostBorrowedBooks.length > 0 ? (
-                <div className="h-80">
+                <div className="h-96">
                   <Chart
                     type="bar"
                     data={barChartData}
@@ -725,23 +728,23 @@ export function DashboardStats() {
                         legend: {
                           display: false,
                         },
+                        tooltip: { titleFont: { size: 14 }, bodyFont: { size: 14 } },
                       },
                       scales: {
                         y: {
                           beginAtZero: true,
-                          ticks: {
-                            stepSize: 1,
-                          },
+                          ticks: { stepSize: 1, font: { size: 13 }, color: '#334155' },
                         },
+                        x: { ticks: { font: { size: 13 }, color: '#334155' } },
                       },
                     }}
                   />
                 </div>
               ) : (
-                <div className="text-center text-slate-500 py-8">
-                  <BookOpen className="w-12 h-12 mx-auto mb-4 text-slate-300" />
-                  <p>No borrowing data available yet</p>
-                  <p className="text-sm">Start borrowing books to see trends</p>
+                <div className="text-center text-slate-600 py-10">
+                  <BookOpen className="w-14 h-14 mx-auto mb-4 text-slate-300" />
+                  <p className="text-lg font-medium">No borrowing data available yet</p>
+                  <p className="text-base">Start borrowing books to see trends</p>
                 </div>
               )}
             </CardContent>
@@ -751,18 +754,18 @@ export function DashboardStats() {
         <TabsContent value="activity" className="space-y-4">
           <Card className="border-slate-200 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-slate-900">Recent Activity</CardTitle>
-              <p className="text-sm text-slate-600">
+              <CardTitle className="text-slate-900 text-xl">Recent Activity</CardTitle>
+              <p className="text-base text-slate-700">
                 Latest library transactions and events
               </p>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {safeStats.recentActivity.length > 0 ? (
                   safeStats.recentActivity.map((activity, index) => (
                     <div
                       key={`${activity.id}-${index}`}
-                      className="flex items-center space-x-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
+                      className="flex items-center space-x-4 p-4 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
                     >
                       <div
                         className={`w-2 h-2 rounded-full ${
@@ -772,10 +775,10 @@ export function DashboardStats() {
                         }`}
                       />
                       <div className="flex-1">
-                        <div className="text-sm font-medium text-slate-900">
+                        <div className="text-base font-semibold text-slate-900">
                           {activity.description}
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-sm text-slate-600 mt-1">
                           {new Date(activity.timestamp).toLocaleString()}
                         </div>
                       </div>
@@ -785,17 +788,17 @@ export function DashboardStats() {
                             ? "default"
                             : "secondary"
                         }
-                        className="text-xs"
+                        className="text-sm"
                       >
                         {activity.status}
                       </Badge>
                     </div>
                   ))
                 ) : (
-                  <div className="text-center text-slate-500 py-8">
-                    <Activity className="w-12 h-12 mx-auto mb-4 text-slate-300" />
-                    <p>No recent activity</p>
-                    <p className="text-sm">
+                  <div className="text-center text-slate-600 py-10">
+                    <Activity className="w-14 h-14 mx-auto mb-4 text-slate-300" />
+                    <p className="text-lg font-medium">No recent activity</p>
+                    <p className="text-base">
                       Activity will appear here as users interact with the
                       system
                     </p>

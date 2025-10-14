@@ -11,7 +11,7 @@ export async function POST(
     const body = await request.json()
     const { expectedReturnDate, initialCondition, conditionNotes } = body
 
-    console.log('Mobile Reserve API: User', userId, 'reserving book', bookId)
+    console.log('Mobile Reserve API: User', userId, 'reserving book', bookId, '- Schema updated')
 
     // Validate required fields
     if (!expectedReturnDate) {

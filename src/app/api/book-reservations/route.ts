@@ -207,6 +207,23 @@ export async function POST(request: NextRequest) {
     const expiryDate = new Date();
     expiryDate.setDate(expiryDate.getDate() + 7);
 
+    // Get the next priority number for this book
+    const existingReservations = await prisma.bookreservation.findMany({
+      where: {
+        bookId,
+        status: {
+          in: ["ACTIVE", "READY"],
+        },
+      },
+      select: { priority: true },
+      orderBy: { priority: "desc" },
+    });
+
+    // Calculate next priority (highest existing priority + 1, or 1 if none exist)
+    const nextPriority = existingReservations.length > 0 
+      ? Math.max(...existingReservations.map(r => r.priority)) + 1 
+      : 1;
+
     // Create reservation
     const reservation = await prisma.bookreservation.create({
       data: {
@@ -216,7 +233,7 @@ export async function POST(request: NextRequest) {
         reservationDate: new Date(),
         expiryDate,
         status: "ACTIVE",
-        priority: priority || 1,
+        priority: nextPriority,
         notificationsSent: 0,
         notes,
       },

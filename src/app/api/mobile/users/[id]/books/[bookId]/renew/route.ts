@@ -26,8 +26,37 @@ export async function POST(
     const now = new Date()
     if (borrow.dueDate && borrow.dueDate < now) return jsonError(400, 'OVERDUE_BOOK', 'Cannot renew overdue book')
 
+    // Check if the book copy is reserved by another user
     if (borrow.bookcopy?.reservedBy && borrow.bookcopy.reservedBy !== userId) {
-      return jsonError(409, 'RESERVATION_CONFLICT', 'Cannot renew: Book copy is reserved')
+      return jsonError(409, 'RESERVATION_CONFLICT', 'Cannot renew: Book copy is reserved by another user')
+    }
+
+    // Check if there are any active reservations for this book by other users
+    const activeReservations = await prisma.bookreservation.findMany({
+      where: {
+        bookId: borrow.bookId,
+        status: {
+          in: ['ACTIVE', 'READY']
+        },
+        userId: {
+          not: userId // Exclude current user's own reservations
+        }
+      },
+      select: {
+        id: true,
+        user: {
+          select: {
+            firstName: true,
+            lastName: true
+          }
+        }
+      }
+    })
+
+    if (activeReservations.length > 0) {
+      const reservedBy = activeReservations[0].user
+      const reservedByName = `${reservedBy.firstName} ${reservedBy.lastName}`
+      return jsonError(409, 'RESERVATION_CONFLICT', `Cannot renew: This book is reserved by ${reservedByName}. Please return the book so they can borrow it.`)
     }
 
     const dup: any[] = await prisma.$queryRawUnsafe(

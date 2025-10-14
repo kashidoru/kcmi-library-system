@@ -77,7 +77,9 @@ export function DashboardStats() {
 
   const fetchTrendsData = async () => {
     try {
-      const response = await fetch(`/api/trends?period=${trendPeriod}`, { cache: "no-store" });
+      const response = await fetch(`/api/trends?period=${trendPeriod}`, {
+        cache: "no-store",
+      });
       if (response.ok) {
         const trendsData = await response.json();
         if (trendsData.success && stats) {
@@ -470,8 +472,8 @@ export function DashboardStats() {
 
   const availablePct =
     safeStats.totalCopies > 0
-      ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
-      : 0;
+    ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
+    : 0;
 
   const barChartData = {
     labels: (safeStats.mostBorrowedBooks || []).map((book) =>

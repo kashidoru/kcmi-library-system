@@ -35,7 +35,7 @@ export async function GET(
 
     // Transform the data to include queue position
     const queueData = reservations.map((reservation, index) => ({
-      queuePosition: index + 1,
+      queuePosition: index + 1, // Sequential position in queue (1, 2, 3...)
       id: reservation.id,
       borrowerName: `${reservation.user.firstName} ${reservation.user.lastName}`,
       borrowerEmail: reservation.user.email,
@@ -43,7 +43,7 @@ export async function GET(
       reservationDate: reservation.reservationDate,
       expiryDate: reservation.expiryDate,
       status: reservation.status,
-      priority: reservation.priority,
+      priority: reservation.priority, // Database priority (may not be sequential)
       notes: reservation.notes,
     }));
 

@@ -318,6 +318,19 @@ export function BookReservations() {
     return <Badge variant="outline">#{priority}</Badge>;
   };
 
+  const getQueuePositionBadge = (reservation: any, allReservations: any[]) => {
+    // Find all reservations for the same book, ordered by priority and date
+    const bookReservations = allReservations
+      .filter(r => r.bookId === reservation.bookId && r.status === 'ACTIVE')
+      .sort((a, b) => {
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        return new Date(a.reservationDate).getTime() - new Date(b.reservationDate).getTime();
+      });
+    
+    const position = bookReservations.findIndex(r => r.id === reservation.id) + 1;
+    return <Badge variant="outline" className="bg-blue-100 text-blue-800">#{position}</Badge>;
+  };
+
   const getDaysUntilDue = (dueDate: string) => {
     const today = new Date();
     const due = new Date(dueDate);
@@ -348,9 +361,11 @@ export function BookReservations() {
       if (reservationResponse.ok) {
         const reservations = await reservationResponse.json();
         if (reservations.length > 0) {
+          const firstReservation = reservations[0];
+          const reservedByName = firstReservation.borrowerName || "another user";
           return {
             canRenew: false,
-            reason: "Book is reserved by another user",
+            reason: `Book is reserved by ${reservedByName}. Please return the book so they can borrow it.`,
           };
         }
       }
@@ -762,7 +777,7 @@ export function BookReservations() {
                       <TableHead>Reservation ID</TableHead>
                       <TableHead>Borrower</TableHead>
                       <TableHead>Book</TableHead>
-                      <TableHead>Priority</TableHead>
+                      <TableHead>Queue Position</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Reservation Date</TableHead>
                       <TableHead>Expiry Date</TableHead>
@@ -798,7 +813,7 @@ export function BookReservations() {
                             </div>
                           </TableCell>
                           <TableCell>
-                            {getPriorityBadge(reservation.priority)}
+                            {getQueuePositionBadge(reservation, reservations)}
                           </TableCell>
                           <TableCell>
                             {getStatusBadge(reservation.status)}
@@ -1312,7 +1327,7 @@ export function BookReservations() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Priority</TableHead>
+                    <TableHead>Queue Position</TableHead>
                     <TableHead>Borrower</TableHead>
                     <TableHead>Reservation Date</TableHead>
                     <TableHead>Status</TableHead>
@@ -1329,9 +1344,13 @@ export function BookReservations() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    selectedBookQueue.map((item) => (
+                    selectedBookQueue.map((item, index) => (
                       <TableRow key={item.id}>
-                        <TableCell>{getPriorityBadge(item.priority)}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-blue-100 text-blue-800">
+                            #{item.queuePosition || (index + 1)}
+                          </Badge>
+                        </TableCell>
                         <TableCell>{item.borrowerName}</TableCell>
                         <TableCell>
                           {new Date(item.reservationDate).toLocaleDateString()}

@@ -504,26 +504,30 @@ export function DashboardStats() {
         data: (currentTrends || []).map((period) => period.borrows || 0),
         borderColor: "rgb(37, 99, 235)",
         backgroundColor: "rgba(37, 99, 235, 0.25)",
-        borderWidth: 3,
+        borderWidth: 4,
         fill: true,
-        tension: 0.4,
+        tension: 0.45,
         pointBackgroundColor: "#ffffff",
         pointBorderColor: "rgb(37, 99, 235)",
         pointHoverBackgroundColor: "rgb(37, 99, 235)",
         pointHoverBorderColor: "#ffffff",
+        pointRadius: 3.5,
+        pointHoverRadius: 7,
       },
       {
         label: "Returns",
         data: (currentTrends || []).map((period) => period.returns || 0),
         borderColor: "rgb(16, 185, 129)",
         backgroundColor: "rgba(16, 185, 129, 0.25)",
-        borderWidth: 3,
+        borderWidth: 4,
         fill: true,
-        tension: 0.4,
+        tension: 0.45,
         pointBackgroundColor: "#ffffff",
         pointBorderColor: "rgb(16, 185, 129)",
         pointHoverBackgroundColor: "rgb(16, 185, 129)",
         pointHoverBorderColor: "#ffffff",
+        pointRadius: 3.5,
+        pointHoverRadius: 7,
       },
     ],
   };
@@ -677,7 +681,7 @@ export function DashboardStats() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="h-96">
+              <div className="h-96 rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-3">
                 <Chart
                   type="line"
                   data={lineChartData}
@@ -708,7 +712,7 @@ export function DashboardStats() {
             </CardHeader>
             <CardContent>
               {safeStats.mostBorrowedBooks.length > 0 ? (
-                <div className="h-96">
+                <div className="h-96 rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-3">
                   <Chart
                     type="bar"
                     data={barChartData}

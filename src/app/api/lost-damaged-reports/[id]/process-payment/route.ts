@@ -59,6 +59,21 @@ export async function POST(
       }),
     ]);
 
+    // Check if report has resolution choice set to REPLACE
+    if (report.resolutionChoice === "REPLACE") {
+      return NextResponse.json(
+        { 
+          error: "Cannot process payment. This report is set for book replacement, not payment.",
+          details: {
+            resolutionChoice: report.resolutionChoice,
+            replacementStatus: report.replacementStatus,
+            message: "If borrower wants to pay instead, please change the resolution choice to PAY first."
+          }
+        },
+        { status: 400 }
+      );
+    }
+
     if (report.status !== "PENDING") {
       return NextResponse.json(
         { error: "Report has already been processed" },
@@ -112,6 +127,8 @@ export async function POST(
         resolutionNotes: notes,
         librarianId,
         fineAmount: parseFloat(fineAmount),
+        resolutionChoice: report.resolutionChoice || "PAY", // Set to PAY if not already set
+        updatedAt: new Date(),
       },
     });
 

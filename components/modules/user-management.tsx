@@ -75,7 +75,11 @@ import { toast } from "sonner";
 import { StudentQRCode } from "@/components/ui/student-qr-code";
 import { safeFetch } from "@/lib/safe-fetch";
 import { CurrentBorrowedBooks } from "@/components/ui/current-borrowed-books";
-import { buildProfilePhotoUrl, buildThumbnailUrl, buildImageUrl } from "@/lib/cloudinary";
+import {
+  buildProfilePhotoUrl,
+  buildThumbnailUrl,
+  buildImageUrl,
+} from "@/lib/cloudinary";
 
 // Email masking function
 const maskEmail = (email: string): string => {
@@ -568,22 +572,22 @@ export function UserManagement({ type }: UserManagementProps) {
       toast.error("Photo URL is not available");
       return;
     }
-    
+
     console.log("Opening photo zoom:", { url, type });
-    
+
     // Use the original URL for zoom (full size)
     // If it's already a Cloudinary URL, use it as is
     // If it's a public ID, build a full-size URL
-    const zoomUrl = url.includes('cloudinary.com') 
-      ? url 
-      : buildImageUrl(url, { 
-          width: 800, 
-          height: 800, 
-          crop: 'fit', 
-          quality: 90, 
-          format: 'auto' 
+    const zoomUrl = url.includes("cloudinary.com")
+      ? url
+      : buildImageUrl(url, {
+          width: 800,
+          height: 800,
+          crop: "fit",
+          quality: 90,
+          format: "auto",
         });
-    
+
     setZoomedPhoto({ url: zoomUrl, type });
     setIsPhotoZoomOpen(true);
   };
@@ -3665,7 +3669,9 @@ export function UserManagement({ type }: UserManagementProps) {
                 <div className="mt-4 text-sm text-gray-600">
                   <p className="font-medium">Photo Details:</p>
                   <p>Type: {zoomedPhoto.type}</p>
-                  <p className="text-xs text-gray-500 break-all">URL: {zoomedPhoto.url}</p>
+                  <p className="text-xs text-gray-500 break-all">
+                    URL: {zoomedPhoto.url}
+                  </p>
                   <p>Click outside or press ESC to close</p>
                 </div>
               </div>

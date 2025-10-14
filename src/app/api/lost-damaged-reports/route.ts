@@ -116,6 +116,11 @@ export async function GET(request: NextRequest) {
       resolutionDate: report.resolutionDate,
       resolutionType: report.resolutionType,
       resolutionNotes: report.resolutionNotes,
+      resolutionChoice: report.resolutionChoice,
+      replacementStatus: report.replacementStatus,
+      replacementBookCopyId: report.replacementBookCopyId,
+      replacementVerifiedDate: report.replacementVerifiedDate,
+      replacementVerifiedBy: report.replacementVerifiedBy,
       librarianName: report.librarian 
         ? `${report.librarian.firstName} ${report.librarian.lastName}`
         : null,

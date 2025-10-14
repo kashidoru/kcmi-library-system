@@ -8,74 +8,40 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { librarianId, notes } = body;
+    const { notes, librarianId } = body as { notes?: string; librarianId?: string };
 
-    if (!librarianId) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 }
-      );
-    }
-
-    // Get the lost/damaged report
-    const report = await prisma.lost_damaged_report.findUnique({
-      where: { id },
-    });
-
+    const report = await prisma.lost_damaged_report.findUnique({ where: { id } });
     if (!report) {
-      return NextResponse.json(
-        { error: "Report not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Report not found" }, { status: 404 });
     }
 
-    // Check if report status allows resolution
-    if (report.status !== "PENDING" && report.status !== ("ON_PROCESS" as any)) {
+    if (report.status === "RESOLVED") {
       return NextResponse.json(
-        { error: "Report is not in PENDING or ON_PROCESS status" },
+        { error: "Report is already resolved" },
         { status: 400 }
       );
     }
 
-    // Check if the associated fine is paid
-    const fine = await prisma.fine.findFirst({
-      where: {
-        transactionId: report.transactionId,
-        userId: report.userId,
-        fineType: { contains: "Lost/Damaged Book" },
-      },
-    });
-
-    if (!fine) {
+    // If replacement choice but not yet verified, prevent generic resolve
+    if (report.resolutionChoice === "REPLACE" && report.replacementStatus !== "REPLACEMENT_VERIFIED") {
       return NextResponse.json(
-        { error: "No fine found for this report" },
+        { error: "Replacement not verified yet. Verify the replacement before resolving." },
         { status: 400 }
       );
     }
 
-    if (fine.status !== "PAID") {
-      return NextResponse.json(
-        { error: "Fine is not yet paid. Cannot resolve report." },
-        { status: 400 }
-      );
-    }
-
-    // Update the report status to RESOLVED
-    const updatedReport = await prisma.lost_damaged_report.update({
+    const updated = await prisma.lost_damaged_report.update({
       where: { id },
       data: {
-        status: "RESOLVED",
-        resolutionType: "FINE_PAID",
+        status: "RESOLVED" as any,
         resolutionDate: new Date(),
-        resolutionNotes: notes || `Report resolved after fine payment of ₱${fine.amountPaid}`,
-        librarianId,
+        resolutionNotes: notes ?? report.resolutionNotes ?? null,
+        librarianId: librarianId ?? report.librarianId ?? null,
+        updatedAt: new Date(),
       },
     });
 
-    return NextResponse.json({
-      report: updatedReport,
-      message: "Report has been resolved successfully after fine payment.",
-    });
+    return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error("Error resolving report:", error);
     return NextResponse.json(

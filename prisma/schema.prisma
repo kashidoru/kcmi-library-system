@@ -56,6 +56,7 @@ model bookcopy {
   conditionchange     conditionchange[]
   lost_damaged_report lost_damaged_report[]
   return_transaction  return_transaction[]
+  lost_damaged_report_replacementBookCopy lost_damaged_report[] @relation("lost_damaged_report_replacementBookCopy")
 
   @@index([bookId], map: "BookCopy_bookId_fkey")
 }
@@ -237,6 +238,7 @@ model user {
   fine                                                      fine[]
   lost_damaged_report_lost_damaged_report_librarianIdTouser lost_damaged_report[] @relation("lost_damaged_report_librarianIdTouser")
   lost_damaged_report_lost_damaged_report_userIdTouser      lost_damaged_report[] @relation("lost_damaged_report_userIdTouser")
+  lost_damaged_report_replacementVerifiedBy                 lost_damaged_report[] @relation("lost_damaged_report_replacementVerifiedBy")
   librarianReturns                                          return_transaction[]  @relation("LibrarianReturns")
   returnTransaction                                         return_transaction[]
   librarianTransactions                                     transaction_log[]     @relation("LibrarianTransactions")
@@ -308,6 +310,11 @@ model lost_damaged_report {
   resolutionType                             lost_damaged_report_resolutionType?
   resolutionNotes                            String?
   librarianId                                String?
+  resolutionChoice                           lost_damaged_report_resolutionChoice?
+  replacementStatus                          lost_damaged_report_replacementStatus?
+  replacementBookCopyId                      String?
+  replacementVerifiedDate                    DateTime?
+  replacementVerifiedBy                      String?
   createdAt                                  DateTime                            @default(now())
   updatedAt                                  DateTime                            @updatedAt
   bookcopy                                   bookcopy                            @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
@@ -315,6 +322,8 @@ model lost_damaged_report {
   user_lost_damaged_report_librarianIdTouser user?                               @relation("lost_damaged_report_librarianIdTouser", fields: [librarianId], references: [id])
   borrowtransaction                          borrowtransaction                   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   user_lost_damaged_report_userIdTouser      user                                @relation("lost_damaged_report_userIdTouser", fields: [userId], references: [id], onDelete: Cascade)
+  replacementBookCopy                        bookcopy?                           @relation("lost_damaged_report_replacementBookCopy", fields: [replacementBookCopyId], references: [id])
+  replacementVerifiedByUser                  user?                               @relation("lost_damaged_report_replacementVerifiedBy", fields: [replacementVerifiedBy], references: [id])
 
   @@index([bookId], map: "bookId")
   @@index([bookCopyId], map: "lost_damaged_report_bookCopyId_fkey")
@@ -323,6 +332,9 @@ model lost_damaged_report {
   @@index([reportDate], map: "reportDate")
   @@index([status], map: "status")
   @@index([userId], map: "userId")
+  @@index([resolutionChoice], map: "resolutionChoice")
+  @@index([replacementStatus], map: "replacementStatus")
+  @@index([replacementBookCopyId], map: "replacementBookCopyId")
 }
 
 model notification {
@@ -522,6 +534,17 @@ enum lost_damaged_report_resolutionType {
   FINE_PAID
   WAIVED
   PARTIAL_PAYMENT
+}
+
+enum lost_damaged_report_resolutionChoice {
+  PAY
+  REPLACE
+}
+
+enum lost_damaged_report_replacementStatus {
+  PENDING_REPLACEMENT
+  REPLACEMENT_BROUGHT
+  REPLACEMENT_VERIFIED
 }
 
 enum borrowrequest_status {

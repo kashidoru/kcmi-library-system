@@ -53,7 +53,8 @@ export async function POST(
           select: {
             id: true,
             title: true,
-            author: true
+            author: true,
+            isbn: true
           }
         },
         bookcopy: {
@@ -150,6 +151,9 @@ export async function POST(
 
     console.log('Mobile Report API: Successfully reported book', bookId, 'as', reportType, 'for user', userId)
 
+    // Calculate replacement cost (using book's estimated value or a default)
+    const replacementCost = 500 // Default replacement cost, could be calculated from book data
+
     return new Response(JSON.stringify({
       success: true,
       data: {
@@ -158,7 +162,15 @@ export async function POST(
         reportType: report.reportType,
         description: report.description,
         status: report.status,
-        reportDate: report.reportDate
+        reportDate: report.reportDate,
+        replacementCost: replacementCost,
+        availableOptions: ['PAY', 'REPLACE'], // Both options available for new reports
+        book: {
+          id: borrowTransaction.book.id,
+          title: borrowTransaction.book.title,
+          author: borrowTransaction.book.author,
+          isbn: borrowTransaction.book.isbn,
+        }
       }
     }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) } })
 

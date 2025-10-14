@@ -272,10 +272,14 @@ export function DashboardStats() {
 
       // Derive additional book metrics
       const categoriesCount = Array.isArray(books)
-        ? new Set(books.map((b: any) => (b.category || b.ddcClassification || 'Unknown'))).size
+        ? new Set(
+            books.map(
+              (b: any) => b.category || b.ddcClassification || "Unknown"
+            )
+          ).size
         : 0;
       const authorsCount = Array.isArray(books)
-        ? new Set(books.map((b: any) => (b.author || 'Unknown'))).size
+        ? new Set(books.map((b: any) => b.author || "Unknown")).size
         : 0;
 
       const totalUsers = Array.isArray(users) ? users.length : 0;
@@ -464,9 +468,10 @@ export function DashboardStats() {
       : [],
   };
 
-  const availablePct = safeStats.totalCopies > 0
-    ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
-    : 0;
+  const availablePct =
+    safeStats.totalCopies > 0
+      ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
+      : 0;
 
   const barChartData = {
     labels: (safeStats.mostBorrowedBooks || []).map((book) =>
@@ -497,20 +502,28 @@ export function DashboardStats() {
       {
         label: "Borrows",
         data: (currentTrends || []).map((period) => period.borrows || 0),
-        borderColor: "rgb(59, 130, 246)",
-        backgroundColor: "rgba(59, 130, 246, 0.1)",
+        borderColor: "rgb(37, 99, 235)",
+        backgroundColor: "rgba(37, 99, 235, 0.25)",
         borderWidth: 3,
         fill: true,
         tension: 0.4,
+        pointBackgroundColor: "#ffffff",
+        pointBorderColor: "rgb(37, 99, 235)",
+        pointHoverBackgroundColor: "rgb(37, 99, 235)",
+        pointHoverBorderColor: "#ffffff",
       },
       {
         label: "Returns",
         data: (currentTrends || []).map((period) => period.returns || 0),
-        borderColor: "rgb(34, 197, 94)",
-        backgroundColor: "rgba(34, 197, 94, 0.1)",
+        borderColor: "rgb(16, 185, 129)",
+        backgroundColor: "rgba(16, 185, 129, 0.25)",
         borderWidth: 3,
         fill: true,
         tension: 0.4,
+        pointBackgroundColor: "#ffffff",
+        pointBorderColor: "rgb(16, 185, 129)",
+        pointHoverBackgroundColor: "rgb(16, 185, 129)",
+        pointHoverBorderColor: "#ffffff",
       },
     ],
   };
@@ -544,10 +557,12 @@ export function DashboardStats() {
             </div>
             <div className="text-sm text-slate-600 mt-2 space-y-1">
               <p>
-                {safeStats.totalCopies} total copies, {safeStats.availableCopies} available
+                {safeStats.totalCopies} total copies,{" "}
+                {safeStats.availableCopies} available
               </p>
               <p>
-                {stats?.categoriesCount || 0} categories, {stats?.authorsCount || 0} authors
+                {stats?.categoriesCount || 0} categories,{" "}
+                {stats?.authorsCount || 0} authors
               </p>
             </div>
           </CardContent>
@@ -607,8 +622,14 @@ export function DashboardStats() {
             <p className="text-sm text-slate-600 mt-2">
               {availablePct}% of total
             </p>
-            <div className="mt-3 h-2 w-full bg-slate-200 rounded-full overflow-hidden" aria-hidden>
-              <div className="h-full bg-emerald-500" style={{ width: `${availablePct}%` }} />
+            <div
+              className="mt-3 h-2 w-full bg-slate-200 rounded-full overflow-hidden"
+              aria-hidden
+            >
+              <div
+                className="h-full bg-emerald-500"
+                style={{ width: `${availablePct}%` }}
+              />
             </div>
           </CardContent>
         </Card>
@@ -623,7 +644,7 @@ export function DashboardStats() {
         </TabsList>
 
         <TabsContent value="trends" className="space-y-4">
-          <Card className="border-slate-200 shadow-sm">
+          <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -661,23 +682,11 @@ export function DashboardStats() {
                   type="line"
                   data={lineChartData}
                   options={{
-                    responsive: true,
-                    maintainAspectRatio: false,
                     plugins: {
-                      legend: {
-                        position: "top" as const,
-                        labels: {
-                          font: { size: 14 },
-                          color: '#0f172a',
-                        },
-                      },
+                      legend: { position: "top" as const },
                     },
                     scales: {
-                      y: {
-                        beginAtZero: true,
-                        ticks: { stepSize: 1, font: { size: 13 }, color: '#334155' },
-                      },
-                      x: { ticks: { font: { size: 13 }, color: '#334155' } },
+                      y: { ticks: { stepSize: 1 } },
                     },
                   }}
                 />
@@ -687,7 +696,7 @@ export function DashboardStats() {
         </TabsContent>
 
         <TabsContent value="popular" className="space-y-4">
-          <Card className="border-slate-200 shadow-sm">
+          <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
             <CardHeader>
               <CardTitle className="flex items-center text-slate-900 text-xl">
                 <BarChart3 className="w-6 h-6 mr-3 text-blue-700" />
@@ -704,20 +713,26 @@ export function DashboardStats() {
                     type="bar"
                     data={barChartData}
                     options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
                       plugins: {
                         legend: {
                           display: false,
                         },
-                        tooltip: { titleFont: { size: 14 }, bodyFont: { size: 14 } },
+                        tooltip: {
+                          titleFont: { size: 14 },
+                          bodyFont: { size: 14 },
+                        },
                       },
                       scales: {
                         y: {
-                          beginAtZero: true,
-                          ticks: { stepSize: 1, font: { size: 13 }, color: '#334155' },
+                          ticks: { stepSize: 1 },
                         },
-                        x: { ticks: { font: { size: 13 }, color: '#334155' } },
+                        x: {
+                          ticks: {
+                            maxRotation: 0,
+                            autoSkip: true,
+                            autoSkipPadding: 8,
+                          },
+                        },
                       },
                     }}
                   />
@@ -725,8 +740,12 @@ export function DashboardStats() {
               ) : (
                 <div className="text-center text-slate-600 py-10">
                   <BookOpen className="w-14 h-14 mx-auto mb-4 text-slate-300" />
-                  <p className="text-lg font-medium">No borrowing data available yet</p>
-                  <p className="text-base">Start borrowing books to see trends</p>
+                  <p className="text-lg font-medium">
+                    No borrowing data available yet
+                  </p>
+                  <p className="text-base">
+                    Start borrowing books to see trends
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -736,7 +755,9 @@ export function DashboardStats() {
         <TabsContent value="activity" className="space-y-4">
           <Card className="border-slate-200 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-slate-900 text-xl">Recent Activity</CardTitle>
+              <CardTitle className="text-slate-900 text-xl">
+                Recent Activity
+              </CardTitle>
               <p className="text-base text-slate-700">
                 Latest library transactions and events
               </p>

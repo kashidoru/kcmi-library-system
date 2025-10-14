@@ -172,7 +172,7 @@ function DashboardContent() {
   return (
     <ProtectedRoute>
       <PerformanceOptimizer targetLoadTime={3000}>
-        <div className="flex h-screen bg-gray-50">
+        <div className="flex h-screen bg-slate-50">
           <Sidebar
             activeModule={activeModule}
             activeSubmodule={activeSubmodule}
@@ -181,7 +181,9 @@ function DashboardContent() {
           />
           <div className="flex-1 flex flex-col overflow-hidden">
             <Header onNavigate={handleNavigate} />
-            <main className="flex-1 overflow-auto">{renderContent()}</main>
+            <main className="flex-1 overflow-auto bg-gradient-to-b from-white to-slate-50">
+              {renderContent()}
+            </main>
           </div>
         </div>
       </PerformanceOptimizer>

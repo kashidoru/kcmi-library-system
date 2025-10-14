@@ -75,7 +75,7 @@ import { toast } from "sonner";
 import { StudentQRCode } from "@/components/ui/student-qr-code";
 import { safeFetch } from "@/lib/safe-fetch";
 import { CurrentBorrowedBooks } from "@/components/ui/current-borrowed-books";
-import { buildProfilePhotoUrl, buildThumbnailUrl } from "@/lib/cloudinary";
+import { buildProfilePhotoUrl, buildThumbnailUrl, buildImageUrl } from "@/lib/cloudinary";
 
 // Email masking function
 const maskEmail = (email: string): string => {
@@ -570,7 +570,21 @@ export function UserManagement({ type }: UserManagementProps) {
     }
     
     console.log("Opening photo zoom:", { url, type });
-    setZoomedPhoto({ url, type });
+    
+    // Use the original URL for zoom (full size)
+    // If it's already a Cloudinary URL, use it as is
+    // If it's a public ID, build a full-size URL
+    const zoomUrl = url.includes('cloudinary.com') 
+      ? url 
+      : buildImageUrl(url, { 
+          width: 800, 
+          height: 800, 
+          crop: 'fit', 
+          quality: 90, 
+          format: 'auto' 
+        });
+    
+    setZoomedPhoto({ url: zoomUrl, type });
     setIsPhotoZoomOpen(true);
   };
 
@@ -2091,7 +2105,7 @@ export function UserManagement({ type }: UserManagementProps) {
                             <div className="flex items-center space-x-3">
                               {/* Student Photo Thumbnail */}
                               {user.studentPhoto ? (
-                                <div 
+                                <div
                                   className="relative group cursor-pointer p-1 rounded-lg hover:bg-blue-50 transition-colors"
                                   onClick={() =>
                                     openPhotoZoom(
@@ -2109,8 +2123,10 @@ export function UserManagement({ type }: UserManagementProps) {
                                     alt="Student Photo"
                                     className="w-14 h-14 object-cover rounded border hover:ring-2 hover:ring-blue-500 transition-all"
                                     onError={(e) => {
-                                      const target = e.target as HTMLImageElement;
-                                      target.src = '/placeholder-avatar.png';
+                                      const target =
+                                        e.target as HTMLImageElement;
+                                      // Use Cloudinary's built-in placeholder
+                                      target.src = `https://via.placeholder.com/60x60/cccccc/666666?text=No+Photo`;
                                     }}
                                   />
                                   <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center">
@@ -2130,7 +2146,7 @@ export function UserManagement({ type }: UserManagementProps) {
 
                               {/* ID Photo Thumbnail */}
                               {user.idPhoto ? (
-                                <div 
+                                <div
                                   className="relative group cursor-pointer p-1 rounded-lg hover:bg-blue-50 transition-colors"
                                   onClick={() =>
                                     openPhotoZoom(user.idPhoto!, "ID Photo")
@@ -2142,8 +2158,10 @@ export function UserManagement({ type }: UserManagementProps) {
                                     alt="ID Photo"
                                     className="w-14 h-14 object-cover rounded border hover:ring-2 hover:ring-blue-500 transition-all"
                                     onError={(e) => {
-                                      const target = e.target as HTMLImageElement;
-                                      target.src = '/placeholder-avatar.png';
+                                      const target =
+                                        e.target as HTMLImageElement;
+                                      // Use Cloudinary's built-in placeholder
+                                      target.src = `https://via.placeholder.com/60x60/cccccc/666666?text=No+ID`;
                                     }}
                                   />
                                   <div className="absolute -top-1 -right-1 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center">
@@ -3633,17 +3651,21 @@ export function UserManagement({ type }: UserManagementProps) {
                   className="max-w-full max-h-[600px] object-contain mx-auto rounded-lg shadow-lg"
                   onError={(e) => {
                     const target = e.target as HTMLImageElement;
-                    target.src = '/placeholder-avatar.png';
-                    target.className = 'max-w-full max-h-[600px] object-contain mx-auto rounded-lg shadow-lg opacity-50';
+                    // Use a proper placeholder for zoom dialog
+                    target.src = `https://via.placeholder.com/400x400/cccccc/666666?text=Image+Not+Available`;
+                    target.className =
+                      "max-w-full max-h-[600px] object-contain mx-auto rounded-lg shadow-lg opacity-50";
                   }}
                   onLoad={(e) => {
                     const target = e.target as HTMLImageElement;
-                    target.className = 'max-w-full max-h-[600px] object-contain mx-auto rounded-lg shadow-lg';
+                    target.className =
+                      "max-w-full max-h-[600px] object-contain mx-auto rounded-lg shadow-lg";
                   }}
                 />
                 <div className="mt-4 text-sm text-gray-600">
                   <p className="font-medium">Photo Details:</p>
                   <p>Type: {zoomedPhoto.type}</p>
+                  <p className="text-xs text-gray-500 break-all">URL: {zoomedPhoto.url}</p>
                   <p>Click outside or press ESC to close</p>
                 </div>
               </div>

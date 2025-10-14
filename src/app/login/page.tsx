@@ -54,17 +54,20 @@ export default function LoginPage() {
           />
         </div>
 
-        {/* Login section on white background */}
-        <div className="py-10 px-4">
+        {/* Login section on white background (floating card) */}
+        <div className="pt-0 pb-16 px-4 -mt-16 relative z-10">
           <div className="max-w-md mx-auto">
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-lg">
+            <div className="rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-sm shadow-2xl ring-1 ring-slate-900/5">
               <div className="p-6 md:p-8">
                 <LoginForm />
               </div>
             </div>
             <div className="mt-6 text-center">
               <Link href="/">
-                <Button variant="ghost" className="text-slate-700 hover:text-slate-900">
+                <Button
+                  variant="ghost"
+                  className="text-slate-700 hover:text-slate-900"
+                >
                   <ArrowLeft className="h-4 w-4 mr-2" />
                   Back to Home
                 </Button>

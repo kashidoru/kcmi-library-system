@@ -80,14 +80,16 @@ export function LoginForm() {
       <div className="p-0">
         {/* School Logo */}
         <div className="text-center mb-6">
-          <div className="mx-auto w-16 h-16 flex items-center justify-center mb-3 rounded-full bg-white/10">
+          <div className="mx-auto w-16 h-16 flex items-center justify-center mb-3 rounded-full bg-emerald-50 ring-1 ring-emerald-100">
             <img
               src="/images/logo.png"
               alt="KCMI School Logo"
               className="w-full h-full object-contain"
             />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">KCMI Library System</h1>
+          <h1 className="text-xl font-bold text-slate-900">
+            KCMI Library System
+          </h1>
           <p className="text-xs text-slate-600">Kings College of Marbel Inc.</p>
         </div>
 

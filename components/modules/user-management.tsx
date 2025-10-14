@@ -1575,7 +1575,7 @@ export function UserManagement({ type }: UserManagementProps) {
         </div>
       </div>
 
-      {/* Tabs for Active Users and Pending Registrations */}
+      {/* Tabs for Active Users and Archive - Pending Registrations moved to separate module */}
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
@@ -1584,9 +1584,6 @@ export function UserManagement({ type }: UserManagementProps) {
         <TabsList>
           <TabsTrigger value="active">
             Active Users ({filteredUsers.length})
-          </TabsTrigger>
-          <TabsTrigger value="pending">
-            Pending Registrations ({filteredPendingUsers.length})
           </TabsTrigger>
           <TabsTrigger value="archive">
             Archive ({filteredArchivedUsers.length})
@@ -1749,140 +1746,6 @@ export function UserManagement({ type }: UserManagementProps) {
                               onClick={() => handleEdit(user)}
                             >
                               <Edit className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </div>
-        </TabsContent>
-
-        {/* Pending Registrations Tab */}
-        <TabsContent value="pending">
-          <div className="bg-white rounded-lg shadow">
-            {filteredPendingUsers.length === 0 ? (
-              <div className="p-8 text-center">
-                <div className="text-gray-400 mb-4">
-                  <Clock className="w-16 h-16 mx-auto" />
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  No Pending Registrations
-                </h3>
-                <p className="text-gray-500">
-                  {searchTerm
-                    ? "Try adjusting your search criteria."
-                    : `No pending ${type} registrations found.`}
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-32">ID</TableHead>
-                      <TableHead className="w-40">Name</TableHead>
-                      <TableHead className="w-48">Email</TableHead>
-                      <TableHead className="w-32">
-                        {type === "student"
-                          ? "Academic"
-                          : type === "teacher"
-                          ? "Department"
-                          : "Role"}
-                      </TableHead>
-                      <TableHead className="w-28">Created</TableHead>
-                      <TableHead className="w-40">Photo Status</TableHead>
-                      <TableHead className="w-48">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPendingUsers.map((user) => (
-                      <TableRow key={user.id}>
-                        <TableCell className="font-mono text-sm">
-                          {maskUserId(user.id)}
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div className="font-medium">
-                              {user.firstName} {user.middleInitial}{" "}
-                              {user.lastName}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>{maskEmail(user.email)}</TableCell>
-                        <TableCell>
-                          {type === "student"
-                            ? user.academicLevelType
-                              ? `${toSentenceCase(user.academicLevelType)} - ${
-                                  user.gradeLevel || user.course
-                                }`
-                              : "N/A"
-                            : type === "teacher"
-                            ? user.department || "N/A"
-                            : user.librarianRole || "N/A"}
-                        </TableCell>
-                        <TableCell className="text-sm text-gray-500">
-                          {new Date(user.dateCreated).toLocaleDateString()}
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1">
-                            {/* Student Photo Status */}
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-gray-600">
-                                Student Photo:
-                              </span>
-                              {user.studentPhotoApproved ? (
-                                <Badge variant="default" className="text-xs">
-                                  ✓ Approved
-                                </Badge>
-                              ) : user.studentPhotoRejected ? (
-                                <Badge
-                                  variant="destructive"
-                                  className="text-xs"
-                                >
-                                  ✗ Rejected
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary" className="text-xs">
-                                  ⏳ Pending
-                                </Badge>
-                              )}
-                            </div>
-                            {/* ID Photo Status */}
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-gray-600">
-                                ID Photo:
-                              </span>
-                              {user.idPhotoApproved ? (
-                                <Badge variant="default" className="text-xs">
-                                  ✓ Approved
-                                </Badge>
-                              ) : user.idPhotoRejected ? (
-                                <Badge
-                                  variant="destructive"
-                                  className="text-xs"
-                                >
-                                  ✗ Rejected
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary" className="text-xs">
-                                  ⏳ Pending
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center space-x-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openViewDialogWithFreshData(user)}
-                            >
-                              <Eye className="w-4 h-4" />
                             </Button>
                           </div>
                         </TableCell>

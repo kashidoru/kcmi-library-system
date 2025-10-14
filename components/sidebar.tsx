@@ -19,6 +19,7 @@ import {
   BarChart3,
   Home,
   User,
+  UserCheck,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -84,6 +85,15 @@ export function Sidebar({
         { id: "students-accounts", name: "Students Accounts" },
         { id: "teacher-accounts", name: "Teacher Accounts" },
         { id: "librarian-accounts", name: "Librarian Accounts" },
+      ],
+    },
+    {
+      id: "registration",
+      name: "Registration Approval",
+      icon: UserCheck,
+      submodules: [
+        { id: "student-registrations", name: "Student Registrations" },
+        { id: "teacher-registrations", name: "Teacher Registrations" },
       ],
     },
     {

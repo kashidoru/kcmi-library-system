@@ -464,6 +464,10 @@ export function DashboardStats() {
       : [],
   };
 
+  const availablePct = safeStats.totalCopies > 0
+    ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
+    : 0;
+
   const barChartData = {
     labels: (safeStats.mostBorrowedBooks || []).map((book) =>
       book.title && book.title.length > 15
@@ -513,39 +517,19 @@ export function DashboardStats() {
 
   return (
     <div className="space-y-8">
-      {/* Header with Actions */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight">
-            Dashboard Overview
-          </h1>
-          <p className="text-slate-700 mt-2 text-lg">
-            Real-time library management statistics and trends
-          </p>
-        </div>
-        <div className="flex space-x-3">
-          <Button
-            variant="outline"
-            onClick={handleExportData}
-            className="hover:bg-slate-50 text-base py-2 px-4"
-          >
-            <Download className="w-5 h-5 mr-2" />
-            Export Data
-          </Button>
-          <Button
-            variant="outline"
-            onClick={handlePrintReport}
-            className="hover:bg-slate-50 text-base py-2 px-4"
-          >
-            <Printer className="w-5 h-5 mr-2" />
-            Print Report
-          </Button>
-        </div>
+      {/* Header */}
+      <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white p-6 shadow-sm">
+        <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight">
+          Dashboard Overview
+        </h1>
+        <p className="text-slate-700 mt-2 text-lg">
+          Real-time library management statistics and trends
+        </p>
       </div>
 
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base font-semibold text-slate-800">
               Total Books
@@ -569,7 +553,7 @@ export function DashboardStats() {
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base font-semibold text-slate-800">
               Active Users
@@ -588,7 +572,7 @@ export function DashboardStats() {
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base font-semibold text-slate-800">
               Borrowed Books
@@ -607,7 +591,7 @@ export function DashboardStats() {
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base font-semibold text-slate-800">
               Available Copies
@@ -621,13 +605,11 @@ export function DashboardStats() {
               {safeStats.availableCopies}
             </div>
             <p className="text-sm text-slate-600 mt-2">
-              {safeStats.totalCopies > 0
-                ? Math.round(
-                    (safeStats.availableCopies / safeStats.totalCopies) * 100
-                  )
-                : 0}
-              % of total
+              {availablePct}% of total
             </p>
+            <div className="mt-3 h-2 w-full bg-slate-200 rounded-full overflow-hidden" aria-hidden>
+              <div className="h-full bg-emerald-500" style={{ width: `${availablePct}%` }} />
+            </div>
           </CardContent>
         </Card>
       </div>

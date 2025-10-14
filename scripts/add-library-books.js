@@ -211,9 +211,11 @@ async function addLibraryBooks() {
           continue
         }
         
-        // Create the book
+        // Create the book (map optional description -> subtitle; Prisma model has no description)
+        const { description, ...rest } = bookData
+        const createData = description ? { ...rest, subtitle: description } : rest
         const newBook = await prisma.book.create({
-          data: bookData
+          data: createData
         })
         
         console.log(`✅ Added: "${newBook.title}" by ${newBook.author} (${newBook.totalCopies} copies)`)

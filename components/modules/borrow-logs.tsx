@@ -401,7 +401,7 @@ export function BorrowLogs() {
 
       {/* Transaction Details Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Transaction Details</DialogTitle>
             <DialogDescription>
@@ -410,123 +410,97 @@ export function BorrowLogs() {
           </DialogHeader>
 
           {selectedTransaction && (
-            <div className="space-y-6">
-              {/* Borrower Information */}
-              <div className="p-4 bg-blue-50 rounded-lg">
-                <h4 className="font-medium text-blue-900 mb-2">
-                  Borrower Information
-                </h4>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-blue-700">Name:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.user.firstName}{" "}
-                      {selectedTransaction.user.lastName}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-blue-700">ID:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.userId}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-blue-700">Email:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.user.email}
-                    </span>
-                  </div>
+            <div className="space-y-4">
+              <div className="flex items-center gap-4 p-3 bg-slate-50 rounded-lg">
+                <div>
+                  <h3 className="font-medium text-slate-900">
+                    {selectedTransaction.user.firstName}{" "}
+                    {selectedTransaction.user.lastName}
+                  </h3>
+                  <p className="text-sm text-slate-600">
+                    {selectedTransaction.user.email}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {selectedTransaction.userId}
+                  </p>
                 </div>
               </div>
 
-              {/* Book Information */}
-              <div className="p-4 bg-green-50 rounded-lg">
-                <h4 className="font-medium text-green-900 mb-2">
-                  Book Information
+              <div className="p-3 bg-slate-50 rounded-lg">
+                <h4 className="font-medium text-slate-900 mb-2">
+                  Book Details
                 </h4>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-green-700">Title:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.book.title}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-green-700">Author:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.book.author}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-green-700">ISBN:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.book.isbn}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-green-700">Copy Number:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.bookcopy.copyNumber}
-                    </span>
-                  </div>
-                </div>
+                <p className="font-medium">{selectedTransaction.book.title}</p>
+                <p className="text-sm text-slate-600">
+                  by {selectedTransaction.book.author}
+                </p>
+                <p className="text-sm text-slate-500">
+                  ISBN: {selectedTransaction.book.isbn}
+                </p>
+                <p className="text-sm text-slate-500">
+                  Copy Number: {selectedTransaction.bookcopy.copyNumber}
+                </p>
               </div>
 
-              {/* Transaction Information */}
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-2">
-                  Transaction Information
-                </h4>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-gray-700">Borrow Date:</span>
-                    <span className="ml-2 font-medium">
-                      {new Date(
-                        selectedTransaction.borrowDate
-                      ).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-700">Due Date:</span>
-                    <span className="ml-2 font-medium">
-                      {new Date(
-                        selectedTransaction.dueDate
-                      ).toLocaleDateString()}
-                    </span>
-                  </div>
-                  {selectedTransaction.returnDate && (
-                    <div>
-                      <span className="text-gray-700">Return Date:</span>
-                      <span className="ml-2 font-medium">
-                        {new Date(
-                          selectedTransaction.returnDate
-                        ).toLocaleDateString()}
-                      </span>
-                    </div>
-                  )}
-                  <div>
-                    <span className="text-gray-700">Initial Condition:</span>
-                    <span className="ml-2 font-medium">
-                      {selectedTransaction.initialCondition}
-                    </span>
-                  </div>
-                  {selectedTransaction.notes && (
-                    <div>
-                      <span className="text-gray-700">Condition Notes:</span>
-                      <span className="ml-2 font-medium">
-                        {selectedTransaction.notes}
-                      </span>
-                    </div>
-                  )}
-                  {selectedTransaction.returnCondition && (
-                    <div>
-                      <span className="text-gray-700">Return Condition:</span>
-                      <span className="ml-2 font-medium">
-                        {selectedTransaction.returnCondition}
-                      </span>
-                    </div>
-                  )}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Borrow Date
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {new Date(
+                      selectedTransaction.borrowDate
+                    ).toLocaleDateString()}
+                  </p>
                 </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Due Date
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {new Date(selectedTransaction.dueDate).toLocaleDateString()}
+                  </p>
+                </div>
+                {selectedTransaction.returnDate && (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">
+                      Return Date
+                    </label>
+                    <p className="text-sm text-slate-600">
+                      {new Date(
+                        selectedTransaction.returnDate
+                      ).toLocaleDateString()}
+                    </p>
+                  </div>
+                )}
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Initial Condition
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {selectedTransaction.initialCondition}
+                  </p>
+                </div>
+                {selectedTransaction.notes && (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">
+                      Condition Notes
+                    </label>
+                    <p className="text-sm text-slate-600">
+                      {selectedTransaction.notes}
+                    </p>
+                  </div>
+                )}
+                {selectedTransaction.returnCondition && (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">
+                      Return Condition
+                    </label>
+                    <p className="text-sm text-slate-600">
+                      {selectedTransaction.returnCondition}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}

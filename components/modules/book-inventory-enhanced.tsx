@@ -172,6 +172,7 @@ export function BookInventoryEnhanced() {
   const [selectedCopies, setSelectedCopies] = useState<string[]>([]);
   const [isBulkArchiveDialogOpen, setIsBulkArchiveDialogOpen] = useState(false);
   const [bulkArchiveReason, setBulkArchiveReason] = useState("");
+  const [addCopyQuantity, setAddCopyQuantity] = useState(1);
 
   // Form states
   const [bookFormData, setBookFormData] = useState({
@@ -1051,59 +1052,72 @@ export function BookInventoryEnhanced() {
 
     setIsAddingCopy(true);
     try {
-      const response = await fetch(`/api/book-copies`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          bookId: selectedBook.id,
-          condition: copyFormData.condition,
-          status: copyFormData.status,
-          location: copyFormData.location,
-          locationSpec: (copyFormData as any).locationSpec || undefined,
-          userId: copyFormData.userId || null,
-          dueDate: copyFormData.dueDate || null,
-        }),
-      });
+      const quantity =
+        Number.isFinite(addCopyQuantity) && addCopyQuantity > 0
+          ? addCopyQuantity
+          : 1;
+      const createdCopyIds: string[] = [];
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to add copy");
-      }
-
-      const newCopy = await response.json();
-
-      // Create condition history record for new copy
-      const currentLibrarian = users.find((u) => u.role === "LIBRARIAN");
-      try {
-        await fetch("/api/book-condition-history", {
+      for (let i = 0; i < quantity; i++) {
+        const response = await fetch(`/api/book-copies`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            bookCopyId: newCopy.id,
-            newCondition: copyFormData.condition,
-            reason: "New copy added to inventory",
-            librarianId: currentLibrarian?.id || "system",
+            bookId: selectedBook.id,
+            condition: copyFormData.condition,
+            status: copyFormData.status,
+            location: copyFormData.location,
+            locationSpec: (copyFormData as any).locationSpec || undefined,
+            userId: copyFormData.userId || null,
+            dueDate: copyFormData.dueDate || null,
           }),
         });
-      } catch (error) {
-        console.error(
-          "Failed to create condition history for new copy:",
-          error
-        );
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Failed to add copy");
+        }
+
+        const newCopy = await response.json();
+        createdCopyIds.push(newCopy.id);
+
+        // Create condition history record for each new copy
+        const currentLibrarian = users.find((u) => u.role === "LIBRARIAN");
+        try {
+          await fetch("/api/book-condition-history", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              bookCopyId: newCopy.id,
+              newCondition: copyFormData.condition,
+              reason: "New copy added to inventory",
+              librarianId: currentLibrarian?.id || "system",
+            }),
+          });
+        } catch (error) {
+          console.error(
+            "Failed to create condition history for new copy:",
+            error
+          );
+        }
       }
 
-      // Refresh the entire data to ensure consistency
+      // Refresh the entire data once after adding all copies
       await fetchBooks();
 
       setIsAddCopyDialogOpen(false);
       resetCopyForm();
+      setAddCopyQuantity(1);
       toast({
         title: "Success",
-        description: `New copy added to "${selectedBook.title}".`,
+        description:
+          quantity === 1
+            ? `New copy added to "${selectedBook.title}".`
+            : `${quantity} new copies added to "${selectedBook.title}".`,
       });
     } catch (error) {
       console.error("Error adding copy:", error);
@@ -4274,6 +4288,20 @@ export function BookInventoryEnhanced() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input
+                id="quantity"
+                type="number"
+                min={1}
+                value={addCopyQuantity}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  setAddCopyQuantity(Number.isFinite(v) && v > 0 ? v : 1);
+                }}
+              />
+            </div>
+
             <div className="grid gap-2">
               <Label htmlFor="condition">Condition</Label>
               <Select

@@ -667,92 +667,81 @@ export function LostDamagedBooks() {
 
                               {selectedReport && (
                                 <div className="space-y-4">
-                                  <div className="grid grid-cols-2 gap-4">
+                                  <div className="flex items-center gap-4 p-3 bg-slate-50 rounded-lg">
                                     <div>
-                                      <Label className="text-sm font-medium">
-                                        Book Information
-                                      </Label>
-                                      <div className="text-sm space-y-1 mt-1">
-                                        <div>
-                                          <strong>Title:</strong>{" "}
-                                          {selectedReport.bookTitle}
-                                        </div>
-                                        <div>
-                                          <strong>Author:</strong>{" "}
-                                          {selectedReport.author}
-                                        </div>
-                                        <div>
-                                          <strong>Book ID:</strong>{" "}
-                                          {selectedReport.bookId}
-                                        </div>
-                                        <div>
-                                          <strong>ISBN:</strong>{" "}
-                                          {selectedReport.isbn}
-                                        </div>
-                                      </div>
-                                    </div>
-                                    <div>
-                                      <Label className="text-sm font-medium">
-                                        Borrower Information
-                                      </Label>
-                                      <div className="text-sm space-y-1 mt-1">
-                                        <div>
-                                          <strong>Name:</strong>{" "}
-                                          {selectedReport.borrowerName}
-                                        </div>
-                                        <div>
-                                          <strong>ID:</strong>{" "}
-                                          {selectedReport.borrowerId}
-                                        </div>
-                                        <div>
-                                          <strong>Type:</strong>{" "}
-                                          {selectedReport.borrowerType}
-                                        </div>
-                                        <div>
-                                          <strong>Transaction:</strong>{" "}
-                                          {selectedReport.transactionId}
-                                        </div>
-                                      </div>
+                                      <h3 className="font-medium text-slate-900">
+                                        {selectedReport.borrowerName}
+                                      </h3>
+                                      <p className="text-sm text-slate-600">
+                                        {selectedReport.borrowerId}
+                                      </p>
+                                      <p className="text-xs text-slate-500">
+                                        {selectedReport.borrowerType}
+                                      </p>
                                     </div>
                                   </div>
 
-                                  <div>
-                                    <Label className="text-sm font-medium">
-                                      Report Details
-                                    </Label>
-                                    <div className="text-sm space-y-1 mt-1">
-                                      <div>
-                                        <strong>Type:</strong>{" "}
-                                        {getTypeBadge(
-                                          selectedReport.reportType
-                                        )}
-                                      </div>
-                                      <div>
-                                        <strong>Report Date:</strong>{" "}
+                                  <div className="p-3 bg-slate-50 rounded-lg">
+                                    <h4 className="font-medium text-slate-900 mb-2">
+                                      Book Details
+                                    </h4>
+                                    <p className="font-medium">
+                                      {selectedReport.bookTitle}
+                                    </p>
+                                    <p className="text-sm text-slate-600">
+                                      by {selectedReport.author}
+                                    </p>
+                                    <p className="text-sm text-slate-500">
+                                      ISBN: {selectedReport.isbn}
+                                    </p>
+                                    <div className="mt-2">
+                                      {getTypeBadge(selectedReport.reportType)}
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                      <label className="text-sm font-medium text-slate-700">
+                                        Report Date
+                                      </label>
+                                      <p className="text-sm text-slate-600">
                                         {selectedReport.reportDate}
-                                      </div>
-                                      <div>
-                                        <strong>Reported By:</strong>{" "}
+                                      </p>
+                                    </div>
+                                    <div>
+                                      <label className="text-sm font-medium text-slate-700">
+                                        Reported By
+                                      </label>
+                                      <p className="text-sm text-slate-600">
                                         {selectedReport.reportedBy}
-                                      </div>
-                                      <div>
-                                        <strong>Replacement Cost:</strong> ₱
+                                      </p>
+                                    </div>
+                                    <div>
+                                      <label className="text-sm font-medium text-slate-700">
+                                        Replacement Cost
+                                      </label>
+                                      <p className="text-sm text-slate-600">
+                                        ₱
                                         {selectedReport.replacementCost.toFixed(
                                           2
                                         )}
-                                      </div>
-                                      <div>
-                                        <strong>Fine Amount:</strong> ₱
-                                        {selectedReport.fineAmount.toFixed(2)}
-                                      </div>
+                                      </p>
+                                    </div>
+                                    <div>
+                                      <label className="text-sm font-medium text-slate-700">
+                                        Fine Amount
+                                      </label>
+                                      <p className="text-sm text-slate-600">
+                                        ₱{selectedReport.fineAmount.toFixed(2)}
+                                      </p>
                                     </div>
                                   </div>
 
                                   <div>
-                                    <Label className="text-sm font-medium">
+                                    <label className="text-sm font-medium text-slate-700">
                                       Description
-                                    </Label>
-                                    <div className="text-sm mt-1 p-3 bg-gray-50 rounded">
+                                    </label>
+                                    <div className="text-sm mt-1 p-3 bg-slate-50 rounded">
                                       {selectedReport.description}
                                     </div>
                                   </div>

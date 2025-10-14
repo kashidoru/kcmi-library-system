@@ -452,153 +452,113 @@ export function ReturnLogs() {
           </DialogHeader>
 
           {selectedTransaction && (
-            <div className="space-y-6 py-4">
-              {/* Borrower Information */}
-              <div className="p-4 bg-blue-50 rounded-lg">
-                <h4 className="font-medium text-blue-900 mb-3 flex items-center">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Borrower Information
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-blue-700">Name:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.user.firstName}{" "}
-                      {selectedTransaction.user.lastName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-blue-700">ID:</span>
-                    <span className="font-medium text-right text-xs">
-                      {selectedTransaction.userId}
-                    </span>
-                  </div>
-                  <div className="flex justify-between md:col-span-2">
-                    <span className="text-blue-700">Email:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.user.email}
-                    </span>
-                  </div>
+            <div className="space-y-4 py-2">
+              <div className="flex items-center gap-4 p-3 bg-slate-50 rounded-lg">
+                <div>
+                  <h3 className="font-medium text-slate-900">
+                    {selectedTransaction.user.firstName}{" "}
+                    {selectedTransaction.user.lastName}
+                  </h3>
+                  <p className="text-sm text-slate-600">
+                    {selectedTransaction.user.email}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {selectedTransaction.userId}
+                  </p>
                 </div>
               </div>
 
-              {/* Book Information */}
-              <div className="p-4 bg-green-50 rounded-lg">
-                <h4 className="font-medium text-green-900 mb-3 flex items-center">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Book Information
+              <div className="p-3 bg-slate-50 rounded-lg">
+                <h4 className="font-medium text-slate-900 mb-2">
+                  Book Details
                 </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                  <div className="flex justify-between md:col-span-2">
-                    <span className="text-green-700">Title:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.book.title}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-green-700">Author:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.book.author}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-green-700">ISBN:</span>
-                    <span className="font-medium text-right text-xs">
-                      {selectedTransaction.book.isbn}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-green-700">Copy Number:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.bookcopy.copyNumber}
-                    </span>
-                  </div>
-                </div>
+                <p className="font-medium">{selectedTransaction.book.title}</p>
+                <p className="text-sm text-slate-600">
+                  by {selectedTransaction.book.author}
+                </p>
+                <p className="text-sm text-slate-500">
+                  ISBN: {selectedTransaction.book.isbn}
+                </p>
+                <p className="text-sm text-slate-500">
+                  Copy Number: {selectedTransaction.bookcopy.copyNumber}
+                </p>
               </div>
 
-              {/* Transaction Information */}
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <h4 className="font-medium text-gray-900 mb-3 flex items-center">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Transaction Information
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">Borrow Date:</span>
-                    <span className="font-medium text-right">
-                      {new Date(
-                        selectedTransaction.borrowtransaction.borrowDate
-                      ).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">Due Date:</span>
-                    <span className="font-medium text-right">
-                      {new Date(
-                        selectedTransaction.borrowtransaction.dueDate
-                      ).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">Return Date:</span>
-                    <span className="font-medium text-right">
-                      {new Date(
-                        selectedTransaction.returnDate
-                      ).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">Initial Condition:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.borrowtransaction.initialCondition}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">Return Condition:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.returnCondition}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">Fine Amount:</span>
-                    <span className="font-medium text-right text-red-600">
-                      ₱{selectedTransaction.fineAmount.toFixed(2)}
-                    </span>
-                  </div>
-                  {selectedTransaction.notes && (
-                    <div className="flex justify-between md:col-span-2">
-                      <span className="text-gray-700">Return Notes:</span>
-                      <span className="font-medium text-right">
-                        {selectedTransaction.notes}
-                      </span>
-                    </div>
-                  )}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Borrow Date
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {new Date(
+                      selectedTransaction.borrowtransaction.borrowDate
+                    ).toLocaleDateString()}
+                  </p>
                 </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Due Date
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {new Date(
+                      selectedTransaction.borrowtransaction.dueDate
+                    ).toLocaleDateString()}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Return Date
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {new Date(
+                      selectedTransaction.returnDate
+                    ).toLocaleDateString()}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Initial Condition
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {selectedTransaction.borrowtransaction.initialCondition}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Return Condition
+                  </label>
+                  <p className="text-sm text-slate-600">
+                    {selectedTransaction.returnCondition}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Fine Amount
+                  </label>
+                  <p className="text-sm text-red-600 font-medium">
+                    ₱{selectedTransaction.fineAmount.toFixed(2)}
+                  </p>
+                </div>
+                {selectedTransaction.notes && (
+                  <div className="col-span-2">
+                    <label className="text-sm font-medium text-slate-700">
+                      Return Notes
+                    </label>
+                    <p className="text-sm text-slate-600">
+                      {selectedTransaction.notes}
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* Librarian Information */}
-              <div className="p-4 bg-purple-50 rounded-lg">
-                <h4 className="font-medium text-purple-900 mb-3 flex items-center">
-                  <Calendar className="w-4 h-4 mr-2" />
+              <div className="p-3 bg-slate-50 rounded-lg">
+                <h4 className="font-medium text-slate-900 mb-2">
                   Processed By
                 </h4>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-purple-700">Librarian:</span>
-                    <span className="font-medium text-right">
-                      {selectedTransaction.librarian.firstName}{" "}
-                      {selectedTransaction.librarian.lastName}
-                    </span>
-                  </div>
-                  {selectedTransaction.notes && (
-                    <div className="flex justify-between">
-                      <span className="text-purple-700">Notes:</span>
-                      <span className="font-medium text-right">
-                        {selectedTransaction.notes}
-                      </span>
-                    </div>
-                  )}
-                </div>
+                <p className="text-sm text-slate-600">
+                  {selectedTransaction.librarian.firstName}{" "}
+                  {selectedTransaction.librarian.lastName}
+                </p>
               </div>
             </div>
           )}

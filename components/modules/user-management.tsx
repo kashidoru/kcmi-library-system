@@ -1890,20 +1890,14 @@ export function UserManagement({ type }: UserManagementProps) {
                           {new Date(user.dateCreated).toLocaleDateString()}
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center space-x-2">
+                          <div className="flex items-center">
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => openViewDialogWithFreshData(user)}
+                              title="View Details"
                             >
                               <Eye className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleEdit(user)}
-                            >
-                              <Edit className="w-4 h-4" />
                             </Button>
                           </div>
                         </TableCell>
@@ -2185,85 +2179,18 @@ export function UserManagement({ type }: UserManagementProps) {
                             </div>
                           </TableCell>
                           <TableCell>
-                            <div className="flex items-center space-x-1">
+                            <div className="flex items-center">
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() =>
                                   openViewDialogWithFreshData(user)
                                 }
+                                title="View Details"
                                 className="text-blue-600 hover:text-blue-700"
                               >
                                 <Eye className="w-4 h-4" />
                               </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleApproveUser(user)}
-                                disabled={isActionLoading(`approve_${user.id}`)}
-                                className="text-green-600 hover:text-green-700"
-                              >
-                                {isActionLoading(`approve_${user.id}`) ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <Check className="w-4 h-4" />
-                                )}
-                              </Button>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="text-red-600 hover:text-red-700"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>
-                                      Reject User
-                                    </AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      Are you sure you want to reject{" "}
-                                      {user.firstName} {user.lastName}? This
-                                      action cannot be undone.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <div className="py-4">
-                                    <Label htmlFor="individual-rejection-reason">
-                                      Rejection Reason
-                                    </Label>
-                                    <Textarea
-                                      id="individual-rejection-reason"
-                                      placeholder="Enter reason for rejection..."
-                                      className="mt-2"
-                                    />
-                                  </div>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>
-                                      Cancel
-                                    </AlertDialogCancel>
-                                    <AlertDialogAction
-                                      onClick={(e) => {
-                                        const reason = (e.target as any)
-                                          .closest(".space-y-4")
-                                          .querySelector("textarea").value;
-                                        if (reason.trim()) {
-                                          handleRejectUser(user, reason);
-                                        } else {
-                                          toast.error(
-                                            "Please provide a rejection reason"
-                                          );
-                                        }
-                                      }}
-                                      className="bg-red-600 hover:bg-red-700"
-                                    >
-                                      Reject User
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
                             </div>
                           </TableCell>
                         </TableRow>

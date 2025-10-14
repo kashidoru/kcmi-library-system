@@ -681,20 +681,15 @@ export function DashboardStats() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="h-96 rounded-xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-800 p-3">
+              <div className="h-96 rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3">
                 <Chart
                   type="line"
                   data={lineChartData}
                   options={{
-                    plugins: {
-                      legend: {
-                        position: "top" as const,
-                        labels: { color: "#e2e8f0" },
-                      },
-                    },
+                    plugins: { legend: { position: "top" as const } },
                     scales: {
-                      x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.15)" } },
-                      y: { ticks: { stepSize: 1, color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.12)" } },
+                      x: { ticks: { color: "#334155" }, grid: { color: "rgba(148,163,184,0.15)" } },
+                      y: { ticks: { stepSize: 1, color: "#334155" }, grid: { color: "rgba(148,163,184,0.12)" } },
                     },
                   }}
                 />
@@ -716,7 +711,7 @@ export function DashboardStats() {
             </CardHeader>
             <CardContent>
               {safeStats.mostBorrowedBooks.length > 0 ? (
-                <div className="h-96 rounded-xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-800 p-3">
+                <div className="h-96 rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3">
                   <Chart
                     type="bar"
                     data={barChartData}
@@ -729,8 +724,8 @@ export function DashboardStats() {
                         },
                       },
                       scales: {
-                        y: { ticks: { stepSize: 1, color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.12)" } },
-                        x: { ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 8, color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.15)" } },
+                        y: { ticks: { stepSize: 1, color: "#334155" }, grid: { color: "rgba(148,163,184,0.12)" } },
+                        x: { ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 8, color: "#334155" }, grid: { color: "rgba(148,163,184,0.15)" } },
                       },
                     }}
                   />

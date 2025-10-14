@@ -136,6 +136,47 @@ export function ChartComponent({ type, data, options, className }: ChartProps) {
       }
 
       // Create new chart
+      const extraPlugins: any[] = [
+        {
+          id: "softFillGradient",
+          beforeDatasetsDraw(chart) {
+            if (type !== "line") return;
+            const { ctx, chartArea } = chart as any;
+            if (!chartArea) return;
+            chart.data.datasets?.forEach((ds: any) => {
+              if (ds.fill && typeof ds.backgroundColor === "string") {
+                ds.backgroundColor = toGradientFill(
+                  ctx,
+                  chartArea,
+                  ds.backgroundColor
+                );
+              }
+            });
+          },
+        },
+      ];
+
+      if (options?.plugins?.neonGlow === true) {
+        extraPlugins.push({
+          id: "neonGlow",
+          afterDatasetsDraw(chart) {
+            if (type !== "line") return;
+            const { ctx } = chart as any;
+            chart.data.datasets?.forEach((ds: any, i: number) => {
+              const meta = (chart as any).getDatasetMeta(i);
+              if (!meta || meta.type !== "line") return;
+              ctx.save();
+              ctx.shadowColor = ds.borderColor || "rgba(15,23,42,0.35)";
+              ctx.shadowBlur = 10;
+              ctx.lineWidth = (ds.borderWidth || 3) + 1;
+              ctx.strokeStyle = ds.borderColor || "#0f172a";
+              meta.dataset && meta.dataset.draw && meta.dataset.draw(ctx);
+              ctx.restore();
+            });
+          },
+        });
+      }
+
       chartInstance.current = new Chart(chartRef.current, {
         type,
         data,
@@ -143,43 +184,7 @@ export function ChartComponent({ type, data, options, className }: ChartProps) {
           ...defaultOptions,
           ...(options || {}),
         },
-        plugins: [
-          {
-            id: "softFillGradient",
-            beforeDatasetsDraw(chart) {
-              if (type !== "line") return;
-              const { ctx, chartArea } = chart as any;
-              if (!chartArea) return;
-              chart.data.datasets?.forEach((ds: any) => {
-                if (ds.fill && typeof ds.backgroundColor === "string") {
-                  ds.backgroundColor = toGradientFill(
-                    ctx,
-                    chartArea,
-                    ds.backgroundColor
-                  );
-                }
-              });
-            },
-          },
-          {
-            id: "neonGlow",
-            afterDatasetsDraw(chart) {
-              if (type !== "line") return;
-              const { ctx } = chart as any;
-              chart.data.datasets?.forEach((ds: any, i: number) => {
-                const meta = (chart as any).getDatasetMeta(i);
-                if (!meta || meta.type !== "line") return;
-                ctx.save();
-                ctx.shadowColor = ds.borderColor || "rgba(255,255,255,0.6)";
-                ctx.shadowBlur = 12;
-                ctx.lineWidth = (ds.borderWidth || 3) + 1.5;
-                ctx.strokeStyle = ds.borderColor || "#fff";
-                meta.dataset && meta.dataset.draw && meta.dataset.draw(ctx);
-                ctx.restore();
-              });
-            },
-          },
-        ],
+        plugins: extraPlugins,
       });
     }
 

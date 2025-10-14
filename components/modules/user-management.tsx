@@ -3,6 +3,8 @@
 import { useUsers } from "@/hooks/use-users";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/components/auth/auth-context";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -295,6 +297,9 @@ export function UserManagement({ type }: UserManagementProps) {
     email: "",
     password: "",
   });
+
+  // Pagination state
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Function to fetch user borrowing status
   const fetchUserBorrowingStatus = useCallback(async (userId: string) => {
@@ -969,7 +974,7 @@ export function UserManagement({ type }: UserManagementProps) {
   const handleSelectAllPending = (checked: boolean) => {
     if (checked) {
       setSelectedPendingUsers(
-        new Set(filteredPendingUsers.map((user) => user.id))
+        new Set(pendingUsersPagination.paginatedData.map((user) => user.id))
       );
     } else {
       setSelectedPendingUsers(new Set());
@@ -1212,6 +1217,22 @@ export function UserManagement({ type }: UserManagementProps) {
       !archiveDateFilter || user.deactivationDate?.includes(archiveDateFilter);
 
     return matchesSearch && matchesDateFilter;
+  });
+
+  // Pagination hooks for each tab
+  const activeUsersPagination = usePagination({
+    data: filteredUsers,
+    itemsPerPage,
+  });
+
+  const pendingUsersPagination = usePagination({
+    data: filteredPendingUsers,
+    itemsPerPage,
+  });
+
+  const archivedUsersPagination = usePagination({
+    data: filteredArchivedUsers,
+    itemsPerPage,
   });
 
   return (
@@ -1736,22 +1757,22 @@ export function UserManagement({ type }: UserManagementProps) {
       >
         <TabsList>
           <TabsTrigger value="active">
-            Active Users ({filteredUsers.length})
+            Active Users ({activeUsersPagination.totalItems})
           </TabsTrigger>
           {type !== "librarian" && (
             <TabsTrigger value="pending">
-              Pending Registrations ({filteredPendingUsers.length})
+              Pending Registrations ({pendingUsersPagination.totalItems})
             </TabsTrigger>
           )}
           <TabsTrigger value="archive">
-            Archive ({filteredArchivedUsers.length})
+            Archive ({archivedUsersPagination.totalItems})
           </TabsTrigger>
         </TabsList>
 
         {/* Active Users Tab */}
         <TabsContent value="active">
           <div className="bg-white rounded-lg shadow">
-            {filteredUsers.length === 0 ? (
+            {activeUsersPagination.totalItems === 0 ? (
               <div className="p-8 text-center">
                 <div className="text-gray-400 mb-4">
                   <Users className="w-16 h-16 mx-auto" />
@@ -1790,7 +1811,7 @@ export function UserManagement({ type }: UserManagementProps) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredUsers.map((user) => (
+                    {activeUsersPagination.paginatedData.map((user) => (
                       <TableRow key={user.id}>
                         <TableCell className="font-mono text-sm">
                           <button
@@ -1907,6 +1928,22 @@ export function UserManagement({ type }: UserManagementProps) {
                 </Table>
               </div>
             )}
+
+            {/* Pagination Controls for Active Users */}
+            {activeUsersPagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={activeUsersPagination.currentPage}
+                  totalPages={activeUsersPagination.totalPages}
+                  totalItems={activeUsersPagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={activeUsersPagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
+              </div>
+            )}
           </div>
         </TabsContent>
 
@@ -1915,7 +1952,7 @@ export function UserManagement({ type }: UserManagementProps) {
           <TabsContent value="pending">
             <div className="bg-white rounded-lg shadow">
               {/* Quick Actions Bar */}
-              {filteredPendingUsers.length > 0 && (
+              {pendingUsersPagination.totalItems > 0 && (
                 <div className="p-4 border-b border-gray-200 bg-gray-50">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-4">
@@ -1923,14 +1960,14 @@ export function UserManagement({ type }: UserManagementProps) {
                         <Checkbox
                           checked={
                             selectedPendingUsers.size ===
-                              filteredPendingUsers.length &&
-                            filteredPendingUsers.length > 0
+                              pendingUsersPagination.totalItems &&
+                            pendingUsersPagination.totalItems > 0
                           }
                           onCheckedChange={handleSelectAllPending}
                         />
                         <span className="text-sm font-medium text-gray-700">
                           Select All ({selectedPendingUsers.size}/
-                          {filteredPendingUsers.length})
+                          {pendingUsersPagination.totalItems})
                         </span>
                       </div>
 
@@ -2015,7 +2052,7 @@ export function UserManagement({ type }: UserManagementProps) {
                 </div>
               )}
 
-              {filteredPendingUsers.length === 0 ? (
+              {pendingUsersPagination.totalItems === 0 ? (
                 <div className="p-8 text-center">
                   <div className="text-gray-400 mb-4">
                     <Clock className="w-16 h-16 mx-auto" />
@@ -2060,7 +2097,7 @@ export function UserManagement({ type }: UserManagementProps) {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredPendingUsers.map((user) => (
+                      {pendingUsersPagination.paginatedData.map((user) => (
                         <TableRow key={user.id} className="hover:bg-gray-50">
                           <TableCell>
                             <Checkbox
@@ -2199,6 +2236,22 @@ export function UserManagement({ type }: UserManagementProps) {
                   </Table>
                 </div>
               )}
+
+              {/* Pagination Controls for Pending Users */}
+              {pendingUsersPagination.totalItems > 0 && (
+                <div className="border-t border-gray-200 bg-gray-50 px-6">
+                  <PaginationControls
+                    currentPage={pendingUsersPagination.currentPage}
+                    totalPages={pendingUsersPagination.totalPages}
+                    totalItems={pendingUsersPagination.totalItems}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={pendingUsersPagination.goToPage}
+                    onItemsPerPageChange={setItemsPerPage}
+                    showItemsPerPageSelector={true}
+                    className="py-4"
+                  />
+                </div>
+              )}
             </div>
           </TabsContent>
         )}
@@ -2217,7 +2270,7 @@ export function UserManagement({ type }: UserManagementProps) {
                 />
               </div>
             </div>
-            {filteredArchivedUsers.length === 0 ? (
+            {archivedUsersPagination.totalItems === 0 ? (
               <div className="p-8 text-center">
                 <div className="text-gray-400 mb-4">
                   <Trash2 className="w-16 h-16 mx-auto" />
@@ -2252,7 +2305,7 @@ export function UserManagement({ type }: UserManagementProps) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredArchivedUsers.map((user) => (
+                    {archivedUsersPagination.paginatedData.map((user) => (
                       <TableRow key={user.id}>
                         <TableCell className="font-mono text-sm">
                           {maskUserId(user.id)}
@@ -2333,6 +2386,22 @@ export function UserManagement({ type }: UserManagementProps) {
                     ))}
                   </TableBody>
                 </Table>
+              </div>
+            )}
+
+            {/* Pagination Controls for Archived Users */}
+            {archivedUsersPagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={archivedUsersPagination.currentPage}
+                  totalPages={archivedUsersPagination.totalPages}
+                  totalItems={archivedUsersPagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={archivedUsersPagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
               </div>
             )}
           </div>

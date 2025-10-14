@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -79,6 +81,9 @@ export function OverdueTracking() {
     transaction: null,
     details: "",
   });
+
+  // Pagination state
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Calculate fine based on the new system
   const calculateFine = (
@@ -185,6 +190,12 @@ export function OverdueTracking() {
       txn.book.title.toLowerCase().includes(searchLower) ||
       txn.book.author.toLowerCase().includes(searchLower)
     );
+  });
+
+  // Pagination hook
+  const overduePagination = usePagination({
+    data: filteredTransactions,
+    itemsPerPage,
   });
 
   const redirectToFineManagement = (transaction: OverdueTransaction) => {
@@ -415,7 +426,7 @@ export function OverdueTracking() {
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="px-3 py-1 text-gray-700">
-                {filteredTransactions.length} results
+                {overduePagination.totalItems} results
               </Badge>
             </div>
           </div>
@@ -467,7 +478,7 @@ export function OverdueTracking() {
                     variant="outline"
                     className="px-4 py-2 text-sm font-medium text-gray-700"
                   >
-                    {filteredTransactions.length} overdue books
+                    {overduePagination.totalItems} overdue books
                   </Badge>
                 </div>
               </div>
@@ -503,7 +514,7 @@ export function OverdueTracking() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredTransactions.map((txn) => {
+                {overduePagination.paginatedData.map((txn) => {
                   const { fineAmount, daysLate } = calculateFine(txn.dueDate);
                   return (
                     <TableRow
@@ -614,7 +625,7 @@ export function OverdueTracking() {
               </div>
             )}
 
-            {!loading && filteredTransactions.length === 0 && (
+            {!loading && overduePagination.totalItems === 0 && (
               <div className="p-12 text-center">
                 <div className="w-20 h-20 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-6">
                   <AlertTriangle className="w-10 h-10 text-gray-600" />
@@ -630,6 +641,22 @@ export function OverdueTracking() {
                     Excellent library management
                   </Badge>
                 </div>
+              </div>
+            )}
+
+            {/* Pagination Controls for Overdue Transactions */}
+            {overduePagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={overduePagination.currentPage}
+                  totalPages={overduePagination.totalPages}
+                  totalItems={overduePagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={overduePagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
               </div>
             )}
 

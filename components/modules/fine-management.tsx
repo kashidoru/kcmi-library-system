@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -291,6 +293,9 @@ export function FineManagement() {
   const [loading, setLoading] = useState(true);
   const [isConfirmWaiveOpen, setIsConfirmWaiveOpen] = useState(false);
   const [isConfirmEditOpen, setIsConfirmEditOpen] = useState(false);
+
+  // Pagination state
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Function to update lost/damaged report status when fine is paid or waived
   const updateLostDamagedReportStatus = async (
@@ -702,6 +707,21 @@ export function FineManagement() {
       fineTypeFilter === "all" || fine.fineType === fineTypeFilter;
 
     return matchesSearch && matchesStatus && matchesFineType;
+  });
+
+  // Pagination hooks for each tab
+  const activeFinesPagination = usePagination({
+    data: filteredFines.filter(
+      (fine) => fine.status !== "PAID" && fine.status !== "WAIVED"
+    ),
+    itemsPerPage,
+  });
+
+  const completedFinesPagination = usePagination({
+    data: filteredFines.filter(
+      (fine) => fine.status === "PAID" || fine.status === "WAIVED"
+    ),
+    itemsPerPage,
   });
 
   const getStatusBadge = (status: string) => {
@@ -1347,13 +1367,7 @@ export function FineManagement() {
               <div className="flex justify-between items-center">
                 <h3 className="text-lg font-semibold">Active Fine Records</h3>
                 <p className="text-sm text-gray-600">
-                  {
-                    filteredFines.filter(
-                      (fine) =>
-                        fine.status !== "PAID" && fine.status !== "WAIVED"
-                    ).length
-                  }{" "}
-                  active fines
+                  {activeFinesPagination.totalItems} active fines
                 </p>
               </div>
             </div>
@@ -1373,77 +1387,73 @@ export function FineManagement() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredFines
-                  .filter(
-                    (fine) => fine.status !== "PAID" && fine.status !== "WAIVED"
-                  )
-                  .map((fine) => (
-                    <TableRow key={fine.id}>
-                      <TableCell className="font-medium">{fine.id}</TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{fine.borrowerName}</div>
-                          <div className="text-sm text-gray-600">
-                            {fine.borrowerId}
-                          </div>
+                {activeFinesPagination.paginatedData.map((fine) => (
+                  <TableRow key={fine.id}>
+                    <TableCell className="font-medium">{fine.id}</TableCell>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{fine.borrowerName}</div>
+                        <div className="text-sm text-gray-600">
+                          {fine.borrowerId}
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{fine.bookTitle}</div>
-                          <div className="text-sm text-gray-600">
-                            {fine.bookId}
-                          </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{fine.bookTitle}</div>
+                        <div className="text-sm text-gray-600">
+                          {fine.bookId}
                         </div>
-                      </TableCell>
-                      <TableCell>{getFineTypeBadge(fine.fineType)}</TableCell>
-                      <TableCell>₱{fine.fineAmount.toFixed(2)}</TableCell>
-                      <TableCell>
-                        <span className="text-red-600 font-medium">
-                          ₱{fine.amountDue.toFixed(2)}
-                        </span>
-                      </TableCell>
-                      <TableCell>{getStatusBadge(fine.status)}</TableCell>
-                      <TableCell>{fine.dateIssued}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center space-x-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => generateStatement(fine)}
-                            title="Generate Statement"
-                          >
-                            <Printer className="w-4 h-4" />
-                          </Button>
+                      </div>
+                    </TableCell>
+                    <TableCell>{getFineTypeBadge(fine.fineType)}</TableCell>
+                    <TableCell>₱{fine.fineAmount.toFixed(2)}</TableCell>
+                    <TableCell>
+                      <span className="text-red-600 font-medium">
+                        ₱{fine.amountDue.toFixed(2)}
+                      </span>
+                    </TableCell>
+                    <TableCell>{getStatusBadge(fine.status)}</TableCell>
+                    <TableCell>{fine.dateIssued}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => generateStatement(fine)}
+                          title="Generate Statement"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </Button>
 
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => confirmPaymentWithReceipt(fine)}
-                            title="Confirm Payment"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openWaiveDialog(fine)}
-                            title="Waive Fine"
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditFine(fine)}
-                            title="Edit Fine"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => confirmPaymentWithReceipt(fine)}
+                          title="Confirm Payment"
+                        >
+                          <CheckCircle className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openWaiveDialog(fine)}
+                          title="Waive Fine"
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditFine(fine)}
+                          title="Edit Fine"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
 
@@ -1454,20 +1464,31 @@ export function FineManagement() {
               </div>
             )}
 
-            {!loading &&
-              filteredFines.filter(
-                (fine) => fine.status !== "PAID" && fine.status !== "WAIVED"
-              ).length === 0 && (
-                <div className="p-8 text-center">
-                  <CheckCircle className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">
-                    No active fines
-                  </h3>
-                  <p className="text-gray-600">
-                    All fines have been processed.
-                  </p>
-                </div>
-              )}
+            {!loading && activeFinesPagination.totalItems === 0 && (
+              <div className="p-8 text-center">
+                <CheckCircle className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No active fines
+                </h3>
+                <p className="text-gray-600">All fines have been processed.</p>
+              </div>
+            )}
+
+            {/* Pagination Controls for Active Fines */}
+            {activeFinesPagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={activeFinesPagination.currentPage}
+                  totalPages={activeFinesPagination.totalPages}
+                  totalItems={activeFinesPagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={activeFinesPagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
+              </div>
+            )}
 
             {/* Add bottom spacing for better scrolling */}
             <div className="h-8"></div>
@@ -1483,13 +1504,7 @@ export function FineManagement() {
                   Completed Fine Records
                 </h3>
                 <p className="text-sm text-gray-600">
-                  {
-                    filteredFines.filter(
-                      (fine) =>
-                        fine.status === "PAID" || fine.status === "WAIVED"
-                    ).length
-                  }{" "}
-                  completed fines
+                  {completedFinesPagination.totalItems} completed fines
                 </p>
               </div>
             </div>
@@ -1509,79 +1524,88 @@ export function FineManagement() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredFines
-                  .filter(
-                    (fine) => fine.status === "PAID" || fine.status === "WAIVED"
-                  )
-                  .map((fine) => (
-                    <TableRow key={fine.id}>
-                      <TableCell className="font-medium">{fine.id}</TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{fine.borrowerName}</div>
-                          <div className="text-sm text-gray-600">
-                            {fine.borrowerId}
-                          </div>
+                {completedFinesPagination.paginatedData.map((fine) => (
+                  <TableRow key={fine.id}>
+                    <TableCell className="font-medium">{fine.id}</TableCell>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{fine.borrowerName}</div>
+                        <div className="text-sm text-gray-600">
+                          {fine.borrowerId}
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{fine.bookTitle}</div>
-                          <div className="text-sm text-gray-600">
-                            {fine.bookId}
-                          </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{fine.bookTitle}</div>
+                        <div className="text-sm text-gray-600">
+                          {fine.bookId}
                         </div>
-                      </TableCell>
-                      <TableCell>{getFineTypeBadge(fine.fineType)}</TableCell>
-                      <TableCell>₱{fine.fineAmount.toFixed(2)}</TableCell>
-                      <TableCell>{getStatusBadge(fine.status)}</TableCell>
-                      <TableCell>{fine.dateIssued}</TableCell>
-                      <TableCell>
-                        {fine.datePaid
-                          ? new Date(fine.datePaid).toLocaleDateString()
-                          : "N/A"}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center space-x-2">
-                          {fine.status === "PAID" && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => generateReceipt(fine)}
-                              title="View Receipt"
-                            >
-                              <Receipt className="w-4 h-4" />
-                            </Button>
-                          )}
+                      </div>
+                    </TableCell>
+                    <TableCell>{getFineTypeBadge(fine.fineType)}</TableCell>
+                    <TableCell>₱{fine.fineAmount.toFixed(2)}</TableCell>
+                    <TableCell>{getStatusBadge(fine.status)}</TableCell>
+                    <TableCell>{fine.dateIssued}</TableCell>
+                    <TableCell>
+                      {fine.datePaid
+                        ? new Date(fine.datePaid).toLocaleDateString()
+                        : "N/A"}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center space-x-2">
+                        {fine.status === "PAID" && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => generateReport(fine)}
-                            title="Generate Report"
+                            onClick={() => generateReceipt(fine)}
+                            title="View Receipt"
                           >
-                            <FileText className="w-4 h-4" />
+                            <Receipt className="w-4 h-4" />
                           </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => generateReport(fine)}
+                          title="Generate Report"
+                        >
+                          <FileText className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
 
-            {!loading &&
-              filteredFines.filter(
-                (fine) => fine.status === "PAID" || fine.status === "WAIVED"
-              ).length === 0 && (
-                <div className="p-8 text-center">
-                  <History className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">
-                    No completed fines
-                  </h3>
-                  <p className="text-gray-600">
-                    No fines have been completed yet.
-                  </p>
-                </div>
-              )}
+            {!loading && completedFinesPagination.totalItems === 0 && (
+              <div className="p-8 text-center">
+                <History className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No completed fines
+                </h3>
+                <p className="text-gray-600">
+                  No fines have been completed yet.
+                </p>
+              </div>
+            )}
+
+            {/* Pagination Controls for Completed Fines */}
+            {completedFinesPagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={completedFinesPagination.currentPage}
+                  totalPages={completedFinesPagination.totalPages}
+                  totalItems={completedFinesPagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={completedFinesPagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
+              </div>
+            )}
 
             {/* Add bottom spacing for better scrolling */}
             <div className="h-8"></div>

@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { usePagination } from "@/hooks/usePagination";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
@@ -173,6 +175,9 @@ export function BookInventoryEnhanced() {
   const [isBulkArchiveDialogOpen, setIsBulkArchiveDialogOpen] = useState(false);
   const [bulkArchiveReason, setBulkArchiveReason] = useState("");
   const [addCopyQuantity, setAddCopyQuantity] = useState(1);
+
+  // Pagination state
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Form states
   const [bookFormData, setBookFormData] = useState({
@@ -1804,7 +1809,7 @@ export function BookInventoryEnhanced() {
   // Handle select all copies
   const handleSelectAllCopies = (isSelected: boolean) => {
     if (isSelected) {
-      setSelectedCopies(filteredCopies.map((copy) => copy.id));
+      setSelectedCopies(copiesPagination.paginatedData.map((copy) => copy.id));
     } else {
       setSelectedCopies([]);
     }
@@ -1966,6 +1971,27 @@ export function BookInventoryEnhanced() {
       (copy.archiveDate && copy.archiveDate.includes(archiveDateFilter));
 
     return matchesSearch && matchesDate;
+  });
+
+  // Pagination hooks for each tab
+  const booksPagination = usePagination({
+    data: filteredBooks,
+    itemsPerPage,
+  });
+
+  const copiesPagination = usePagination({
+    data: filteredCopies,
+    itemsPerPage,
+  });
+
+  const archivedBooksPagination = usePagination({
+    data: filteredArchivedBooks,
+    itemsPerPage,
+  });
+
+  const archivedCopiesPagination = usePagination({
+    data: filteredArchivedBookCopies,
+    itemsPerPage,
   });
 
   const getStatusBadge = (status: BookCopy["status"]) => {
@@ -2996,15 +3022,15 @@ export function BookInventoryEnhanced() {
         <TabsList>
           <TabsTrigger value="books" className="flex items-center">
             <BookOpen className="w-4 h-4 mr-2" />
-            Books ({books.length})
+            Books ({booksPagination.totalItems})
           </TabsTrigger>
           <TabsTrigger value="copies" className="flex items-center">
             <Copy className="w-4 h-4 mr-2" />
-            Copies ({bookCopies.length})
+            Copies ({copiesPagination.totalItems})
           </TabsTrigger>
           <TabsTrigger value="archived" className="flex items-center">
             <History className="w-4 h-4 mr-2" />
-            Archived ({archivedBookCopies.length})
+            Archived ({archivedCopiesPagination.totalItems})
           </TabsTrigger>
         </TabsList>
 
@@ -3026,7 +3052,7 @@ export function BookInventoryEnhanced() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredBooks.map((book) => (
+                {booksPagination.paginatedData.map((book) => (
                   <TableRow key={book.id}>
                     <TableCell className="font-medium">{book.id}</TableCell>
                     <TableCell>
@@ -3103,6 +3129,22 @@ export function BookInventoryEnhanced() {
                 ))}
               </TableBody>
             </Table>
+
+            {/* Pagination Controls for Books */}
+            {booksPagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={booksPagination.currentPage}
+                  totalPages={booksPagination.totalPages}
+                  totalItems={booksPagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={booksPagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
+              </div>
+            )}
           </div>
         </TabsContent>
 
@@ -3143,8 +3185,9 @@ export function BookInventoryEnhanced() {
                   <TableHead className="w-12">
                     <Checkbox
                       checked={
-                        selectedCopies.length === filteredCopies.length &&
-                        filteredCopies.length > 0
+                        selectedCopies.length ===
+                          copiesPagination.paginatedData.length &&
+                        copiesPagination.paginatedData.length > 0
                       }
                       onCheckedChange={handleSelectAllCopies}
                     />
@@ -3161,7 +3204,7 @@ export function BookInventoryEnhanced() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredCopies.map((copy) => {
+                {copiesPagination.paginatedData.map((copy) => {
                   const book = books.find((b) => b.id === copy.bookId);
                   const isSelected = selectedCopies.includes(copy.id);
                   return (
@@ -3269,7 +3312,7 @@ export function BookInventoryEnhanced() {
                                 <Select
                                   value={
                                     selectedCopy?.id === copy.id
-                                      ? selectedCopy.archiveReason || ""
+                                      ? selectedCopy?.archiveReason || ""
                                       : copy.archiveReason || ""
                                   }
                                   onValueChange={(value) => {
@@ -3327,8 +3370,8 @@ export function BookInventoryEnhanced() {
                                   }}
                                   disabled={
                                     !(selectedCopy?.id === copy.id
-                                      ? selectedCopy.archiveReason
-                                      : copy.archiveReason)
+                                      ? selectedCopy?.archiveReason || ""
+                                      : copy.archiveReason || "")
                                   }
                                 >
                                   Archive Copy
@@ -3343,6 +3386,22 @@ export function BookInventoryEnhanced() {
                 })}
               </TableBody>
             </Table>
+
+            {/* Pagination Controls for Copies */}
+            {copiesPagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={copiesPagination.currentPage}
+                  totalPages={copiesPagination.totalPages}
+                  totalItems={copiesPagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={copiesPagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
+              </div>
+            )}
           </div>
         </TabsContent>
 
@@ -3404,7 +3463,7 @@ export function BookInventoryEnhanced() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredArchivedBookCopies.map((copy) => (
+                {archivedCopiesPagination.paginatedData.map((copy) => (
                   <TableRow key={copy.id}>
                     <TableCell className="font-medium">{copy.id}</TableCell>
                     <TableCell>
@@ -3477,7 +3536,7 @@ export function BookInventoryEnhanced() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {filteredArchivedBookCopies.length === 0 && (
+                {archivedCopiesPagination.totalItems === 0 && (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center py-8">
                       <div className="text-gray-400 mb-4">
@@ -3493,6 +3552,22 @@ export function BookInventoryEnhanced() {
                 )}
               </TableBody>
             </Table>
+
+            {/* Pagination Controls for Archived Copies */}
+            {archivedCopiesPagination.totalItems > 0 && (
+              <div className="border-t border-gray-200 bg-gray-50 px-6">
+                <PaginationControls
+                  currentPage={archivedCopiesPagination.currentPage}
+                  totalPages={archivedCopiesPagination.totalPages}
+                  totalItems={archivedCopiesPagination.totalItems}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={archivedCopiesPagination.goToPage}
+                  onItemsPerPageChange={setItemsPerPage}
+                  showItemsPerPageSelector={true}
+                  className="py-4"
+                />
+              </div>
+            )}
           </div>
         </TabsContent>
       </Tabs>

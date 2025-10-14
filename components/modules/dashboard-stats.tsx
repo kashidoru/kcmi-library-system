@@ -28,6 +28,8 @@ interface DashboardStats {
   availableCopies: number;
   borrowedCopies: number;
   overdueCopies: number;
+  categoriesCount?: number;
+  authorsCount?: number;
   totalUsers: number;
   activeUsers: number;
   pendingUsers: number;
@@ -268,6 +270,14 @@ export function DashboardStats() {
         overdueCopies,
       });
 
+      // Derive additional book metrics
+      const categoriesCount = Array.isArray(books)
+        ? new Set(books.map((b: any) => (b.category || b.ddcClassification || 'Unknown'))).size
+        : 0;
+      const authorsCount = Array.isArray(books)
+        ? new Set(books.map((b: any) => (b.author || 'Unknown'))).size
+        : 0;
+
       const totalUsers = Array.isArray(users) ? users.length : 0;
       const activeUsers = Array.isArray(users)
         ? users.filter((u: any) => u.status === "ACTIVE").length
@@ -321,6 +331,8 @@ export function DashboardStats() {
         availableCopies,
         borrowedCopies,
         overdueCopies,
+        categoriesCount,
+        authorsCount,
         totalUsers,
         activeUsers,
         pendingUsers,
@@ -546,9 +558,14 @@ export function DashboardStats() {
             <div className="text-2xl font-bold text-slate-900">
               {safeStats.totalBooks}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              {safeStats.totalCopies} total copies available
-            </p>
+            <div className="text-xs text-slate-500 mt-1 space-y-1">
+              <p>
+                {safeStats.totalCopies} total copies, {safeStats.availableCopies} available
+              </p>
+              <p>
+                {stats?.categoriesCount || 0} categories, {stats?.authorsCount || 0} authors
+              </p>
+            </div>
           </CardContent>
         </Card>
 

@@ -113,12 +113,11 @@ export async function POST(
       
       console.log("✅ Set Resolution Choice API: Created fine:", fine.id);
       
-      // Update the report (mark as ON_PROCESS with FINE_SET until paid)
+      // Update the report (mark as ON_PROCESS; defer resolutionType until payment)
       updated = await prisma.lost_damaged_report.update({
         where: { id },
         data: {
           resolutionChoice: normalizedChoice as any,
-          resolutionType: 'FINE_SET' as any,
           status: 'ON_PROCESS' as any,
           resolutionDate: new Date(),
           resolutionNotes: notes ?? report.resolutionNotes ?? null,
@@ -152,7 +151,6 @@ export async function POST(
         where: { id },
         data: {
           resolutionChoice: normalizedChoice as any,
-          resolutionType: 'REPLACEMENT' as any,
           status: 'ON_PROCESS' as any,
           replacementStatus: 'PENDING_REPLACEMENT' as any,
           resolutionNotes: notes ?? report.resolutionNotes ?? null,

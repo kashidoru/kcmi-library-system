@@ -116,6 +116,45 @@ export async function POST(
       requestId, borrow.id, userId, bookId, copyId, (borrow.dueDate ?? now), requestedDueDate, (reason || 'Extension requested'), (notes || ''), new Date()
     )
 
+    // Create notification for new renewal request
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { firstName: true, lastName: true, role: true }
+      });
+
+      if (user) {
+        await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/notifications`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            type: 'info',
+            title: 'New Renewal Request',
+            message: `${user.firstName} ${user.lastName} has requested to renew "${borrow.book.title}"`,
+            module: 'renewal-requests',
+            submodule: 'requests',
+            target: 'admin',
+            data: {
+              requestId: requestId,
+              userId: userId,
+              bookId: bookId,
+              copyId: copyId,
+              borrowerName: `${user.firstName} ${user.lastName}`,
+              bookTitle: borrow.book.title,
+              currentDueDate: borrow.dueDate,
+              requestedDueDate: requestedDueDate,
+              extensionDays: extensionDays
+            }
+          })
+        });
+      }
+    } catch (notificationError) {
+      console.error('Failed to create renewal notification:', notificationError);
+      // Don't fail the renewal request if notification fails
+    }
+
     return NextResponse.json({
       success: true,
       data: {

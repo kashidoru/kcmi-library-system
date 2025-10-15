@@ -258,6 +258,35 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Create notification for new reservation
+    try {
+      await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/notifications`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'info',
+          title: 'New Book Reservation',
+          message: `${reservation.user.firstName} ${reservation.user.lastName} has reserved "${reservation.book.title}"`,
+          module: 'book-reservations',
+          submodule: 'reservations',
+          target: 'admin',
+          data: {
+            reservationId: reservation.id,
+            userId: reservation.userId,
+            bookId: reservation.bookId,
+            borrowerName: `${reservation.user.firstName} ${reservation.user.lastName}`,
+            bookTitle: reservation.book.title,
+            priority: reservation.priority
+          }
+        })
+      });
+    } catch (notificationError) {
+      console.error('Failed to create reservation notification:', notificationError);
+      // Don't fail the reservation creation if notification fails
+    }
+
     return NextResponse.json(reservation, { status: 201 });
   } catch (error) {
     console.error("Error creating book reservation:", error);

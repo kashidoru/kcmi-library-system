@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { BookConditionService } from '../../../../lib/services/book-condition-service'
+import { BookConditionService } from '@/lib/services/book-condition-service'
 import { borrowrequest_status } from '@prisma/client'
 
 // Get specific borrow request

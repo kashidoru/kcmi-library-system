@@ -60,6 +60,17 @@ export async function POST(
       );
     }
 
+    // Determine effective librarianId (ignore placeholders)
+    let effectiveLibrarianId: string | null = null;
+    if (librarianId && librarianId !== 'system' && librarianId !== 'current_librarian') {
+      const librarian = await prisma.user.findUnique({ where: { id: librarianId } });
+      if (librarian) {
+        effectiveLibrarianId = librarian.id;
+      } else {
+        console.log("⚠️ Set Resolution Choice API: Librarian not found, setting null", librarianId);
+      }
+    }
+
     console.log("🔧 Set Resolution Choice API: Updating report...");
     
     let updated: any;
@@ -111,7 +122,7 @@ export async function POST(
           status: 'ON_PROCESS' as any,
           resolutionDate: new Date(),
           resolutionNotes: notes ?? report.resolutionNotes ?? null,
-          librarianId: librarianId ?? report.librarianId ?? null,
+          librarianId: effectiveLibrarianId ?? report.librarianId ?? null,
         },
       });
       
@@ -145,7 +156,7 @@ export async function POST(
           status: 'ON_PROCESS' as any,
           replacementStatus: 'PENDING_REPLACEMENT' as any,
           resolutionNotes: notes ?? report.resolutionNotes ?? null,
-          librarianId: librarianId ?? report.librarianId ?? null,
+          librarianId: effectiveLibrarianId ?? report.librarianId ?? null,
         },
       });
     }

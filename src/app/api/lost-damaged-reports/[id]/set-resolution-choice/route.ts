@@ -65,7 +65,7 @@ export async function POST(
     let updated: any;
     
     if (normalizedChoice === "PAY") {
-      // For PAY: Create fine record and update transaction status
+      // For PAY: Upsert fine record and update transaction/copy status
       console.log("🔧 Set Resolution Choice API: Processing PAY resolution...");
       
       // Get the borrow transaction
@@ -78,9 +78,16 @@ export async function POST(
         return NextResponse.json({ error: "Borrow transaction not found" }, { status: 404 });
       }
       
-      // Create fine record
-      const fine = await prisma.fine.create({
-        data: {
+      // Upsert fine record to avoid duplicate on retries (unique on transactionId)
+      const fine = await prisma.fine.upsert({
+        where: { transactionId: report.transactionId },
+        update: {
+          amount: report.fineAmount || 0,
+          amountDue: report.fineAmount || 0,
+          status: 'UNPAID',
+          notes: notes ?? undefined
+        },
+        create: {
           id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
           transactionId: report.transactionId,
           userId: report.userId,
@@ -88,19 +95,20 @@ export async function POST(
           amountDue: report.fineAmount || 0,
           fineType: `${report.reportType} book fine`,
           daysOverdue: 0,
-          status: 'UNPAID'
+          status: 'UNPAID',
+          notes: notes ?? undefined
         }
       });
       
       console.log("✅ Set Resolution Choice API: Created fine:", fine.id);
       
-      // Update the report
+      // Update the report (mark as ON_PROCESS with FINE_SET until paid)
       updated = await prisma.lost_damaged_report.update({
         where: { id },
         data: {
           resolutionChoice: normalizedChoice as any,
-          resolutionType: 'FINE' as any,
-          status: 'RESOLVED' as any,
+          resolutionType: 'FINE_SET' as any,
+          status: 'ON_PROCESS' as any,
           resolutionDate: new Date(),
           resolutionNotes: notes ?? report.resolutionNotes ?? null,
           librarianId: librarianId ?? report.librarianId ?? null,
@@ -126,13 +134,15 @@ export async function POST(
       console.log("✅ Set Resolution Choice API: Updated transaction and book copy status");
       
     } else if (normalizedChoice === "REPLACE") {
-      // For REPLACE: Set replacement status
+      // For REPLACE: Mark as ON_PROCESS for replacement, no extra fields required
       console.log("🔧 Set Resolution Choice API: Processing REPLACE resolution...");
       
       updated = await prisma.lost_damaged_report.update({
         where: { id },
         data: {
           resolutionChoice: normalizedChoice as any,
+          resolutionType: 'REPLACEMENT' as any,
+          status: 'ON_PROCESS' as any,
           replacementStatus: 'PENDING_REPLACEMENT' as any,
           resolutionNotes: notes ?? report.resolutionNotes ?? null,
           librarianId: librarianId ?? report.librarianId ?? null,

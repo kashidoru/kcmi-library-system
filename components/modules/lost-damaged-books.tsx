@@ -65,6 +65,7 @@ export function LostDamagedBooks() {
   >(null);
   const [activeTab, setActiveTab] = useState("pending");
   const [resolutionChoice, setResolutionChoice] = useState("");
+  const [settingResolution, setSettingResolution] = useState(false);
   const [replacementBookDetails, setReplacementBookDetails] = useState({
     isbn: "",
     title: "",
@@ -298,6 +299,7 @@ export function LostDamagedBooks() {
     }
 
     try {
+      setSettingResolution(true);
       const response = await fetch(
         `/api/lost-damaged-reports/${selectedReport.id}/set-resolution-choice`,
         {
@@ -332,6 +334,8 @@ export function LostDamagedBooks() {
           ? error.message
           : "Failed to set resolution choice. Please try again."
       );
+    } finally {
+      setSettingResolution(false);
     }
   };
 
@@ -1715,10 +1719,19 @@ export function LostDamagedBooks() {
             </Button>
             <Button
               onClick={handleSetResolutionChoice}
-              disabled={!resolutionChoice}
+              disabled={!resolutionChoice || settingResolution}
             >
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Set Resolution Choice
+              {settingResolution ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  Setting...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                  Set Resolution Choice
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

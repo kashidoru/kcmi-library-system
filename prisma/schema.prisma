@@ -489,6 +489,7 @@ enum borrowtransaction_status {
   RETURNED
   OVERDUE
   LOST
+  DAMAGED
 }
 
 enum return_transaction_returnCondition {

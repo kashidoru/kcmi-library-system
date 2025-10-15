@@ -61,26 +61,96 @@ export async function POST(
     }
 
     console.log("🔧 Set Resolution Choice API: Updating report...");
-    const updateData = {
-      resolutionChoice: normalizedChoice as any,
-      // If choosing replacement, initialize replacement status
-      replacementStatus:
-        (normalizedChoice === "REPLACE" ? "PENDING_REPLACEMENT" : null) as any,
-      resolutionNotes: notes ?? report.resolutionNotes ?? null,
-      librarianId: librarianId ?? report.librarianId ?? null,
-    };
     
-    console.log("🔧 Set Resolution Choice API: Update data:", updateData);
+    let updated: any;
+    
+    if (normalizedChoice === "PAY") {
+      // For PAY: Create fine record and update transaction status
+      console.log("🔧 Set Resolution Choice API: Processing PAY resolution...");
+      
+      // Get the borrow transaction
+      const borrowTransaction = await prisma.borrowtransaction.findUnique({
+        where: { id: report.transactionId }
+      });
+      
+      if (!borrowTransaction) {
+        console.log("❌ Set Resolution Choice API: Borrow transaction not found:", report.transactionId);
+        return NextResponse.json({ error: "Borrow transaction not found" }, { status: 404 });
+      }
+      
+      // Create fine record
+      const fine = await prisma.fine.create({
+        data: {
+          id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          transactionId: report.transactionId,
+          userId: report.userId,
+          amount: report.fineAmount || 0,
+          amountDue: report.fineAmount || 0,
+          fineType: `${report.reportType} book fine`,
+          daysOverdue: 0,
+          status: 'UNPAID'
+        }
+      });
+      
+      console.log("✅ Set Resolution Choice API: Created fine:", fine.id);
+      
+      // Update the report
+      updated = await prisma.lost_damaged_report.update({
+        where: { id },
+        data: {
+          resolutionChoice: normalizedChoice as any,
+          resolutionType: 'FINE' as any,
+          status: 'RESOLVED' as any,
+          resolutionDate: new Date(),
+          resolutionNotes: notes ?? report.resolutionNotes ?? null,
+          librarianId: librarianId ?? report.librarianId ?? null,
+        },
+      });
+      
+      // Update borrow transaction status
+      await prisma.borrowtransaction.update({
+        where: { id: report.transactionId },
+        data: {
+          status: report.reportType === 'LOST' ? 'LOST' : 'DAMAGED' as any
+        }
+      });
+      
+      // Update book copy status
+      await prisma.bookcopy.update({
+        where: { id: report.bookCopyId },
+        data: {
+          status: report.reportType === 'LOST' ? 'LOST' : 'DAMAGED' as any
+        }
+      });
+      
+      console.log("✅ Set Resolution Choice API: Updated transaction and book copy status");
+      
+    } else if (normalizedChoice === "REPLACE") {
+      // For REPLACE: Set replacement status
+      console.log("🔧 Set Resolution Choice API: Processing REPLACE resolution...");
+      
+      updated = await prisma.lost_damaged_report.update({
+        where: { id },
+        data: {
+          resolutionChoice: normalizedChoice as any,
+          replacementStatus: 'PENDING_REPLACEMENT' as any,
+          resolutionNotes: notes ?? report.resolutionNotes ?? null,
+          librarianId: librarianId ?? report.librarianId ?? null,
+        },
+      });
+    }
 
-    const updated = await prisma.lost_damaged_report.update({
-      where: { id },
-      data: updateData,
-    });
+    // Ensure updated is defined
+    if (!updated) {
+      console.log("❌ Set Resolution Choice API: No update performed");
+      return NextResponse.json({ error: "Failed to update report" }, { status: 500 });
+    }
 
     console.log("✅ Set Resolution Choice API: Update successful:", {
       id: updated.id,
       resolutionChoice: updated.resolutionChoice,
-      replacementStatus: updated.replacementStatus
+      replacementStatus: updated.replacementStatus,
+      status: updated.status
     });
 
     return NextResponse.json({

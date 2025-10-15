@@ -415,6 +415,19 @@ export function LostDamagedBooks() {
     } else if (confirmAction === "resolution-choice") {
       setShowResolutionChoiceDialog(true);
     } else if (confirmAction === "replacement") {
+      // Prefill replacement details with original book info
+      if (selectedReport) {
+        setReplacementBookDetails({
+          isbn: (selectedReport as any).isbn || (selectedReport as any).bookIsbn || "",
+          title: (selectedReport as any).bookTitle || "",
+          author: (selectedReport as any).author || (selectedReport as any).bookAuthor || "",
+          publisher: "",
+          year: "",
+          edition: "",
+          condition: (selectedReport as any).bookCopyCondition || "",
+          copyNumber: ((selectedReport as any).bookCopyNumber ?? "").toString(),
+        });
+      }
       setShowReplacementDialog(true);
     }
     setShowConfirmDialog(false);

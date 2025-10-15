@@ -27,7 +27,7 @@ export async function POST(
       })
     }
 
-    // Update user status
+    // Update user status; if roster matched and enrolled, approve, otherwise still allow manual approve
     const user = await prisma.user.update({
       where: { id: params.id },
       data: {

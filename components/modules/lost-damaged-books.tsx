@@ -418,9 +418,15 @@ export function LostDamagedBooks() {
       // Prefill replacement details with original book info
       if (selectedReport) {
         setReplacementBookDetails({
-          isbn: (selectedReport as any).isbn || (selectedReport as any).bookIsbn || "",
+          isbn:
+            (selectedReport as any).isbn ||
+            (selectedReport as any).bookIsbn ||
+            "",
           title: (selectedReport as any).bookTitle || "",
-          author: (selectedReport as any).author || (selectedReport as any).bookAuthor || "",
+          author:
+            (selectedReport as any).author ||
+            (selectedReport as any).bookAuthor ||
+            "",
           publisher: "",
           year: "",
           edition: "",

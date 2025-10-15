@@ -133,6 +133,11 @@ interface User {
   librarianRole?: string;
   studentPhoto?: string;
   idPhoto?: string;
+  // Roster matching
+  idNumber?: string;
+  rosterMatched?: boolean;
+  rosterEnrollmentStatus?: string;
+  rosterLastMatchedAt?: string;
   // Photo approval fields
   studentPhotoApproved?: boolean;
   idPhotoApproved?: boolean;
@@ -225,6 +230,7 @@ export function UserManagement({ type }: UserManagementProps) {
   const [isBulkRejectingPending, setIsBulkRejectingPending] = useState(false);
   const [bulkRejectionReason, setBulkRejectionReason] = useState("");
   const [isBulkRejectDialogOpen, setIsBulkRejectDialogOpen] = useState(false);
+  const [rosterUploading, setRosterUploading] = useState(false);
   const isActionLoading = useCallback(
     (key: string) => !!loadingAction[key],
     [loadingAction]
@@ -300,6 +306,23 @@ export function UserManagement({ type }: UserManagementProps) {
 
   // Pagination state
   const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  const handleRosterUpload = async (file: File) => {
+    try {
+      setRosterUploading(true);
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/roster", { method: "POST", body: fd });
+      if (!res.ok) throw new Error(await res.text());
+      toast.success("Roster uploaded and matched. Refreshing users...");
+      await refreshUsers();
+    } catch (e: any) {
+      console.error(e);
+      toast.error("Failed to upload roster");
+    } finally {
+      setRosterUploading(false);
+    }
+  };
 
   // Function to fetch user borrowing status
   const fetchUserBorrowingStatus = useCallback(async (userId: string) => {

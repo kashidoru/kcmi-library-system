@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 
     console.log("Users API: Where clause:", whereClause);
 
-    const users = await prisma.user.findMany({
+    const users = (await prisma.user.findMany({
       where: whereClause,
       select: {
         id: true,
@@ -55,6 +55,11 @@ export async function GET(request: NextRequest) {
         librarianRole: true,
         studentPhoto: true,
         idPhoto: true,
+        // Roster matching fields
+        idNumber: true,
+        rosterMatched: true,
+        rosterEnrollmentStatus: true,
+        rosterLastMatchedAt: true,
         // Photo approval fields
         studentPhotoApproved: true,
         idPhotoApproved: true,
@@ -93,20 +98,20 @@ export async function GET(request: NextRequest) {
             amount: true
           }
         }
-      },
+      } as any,
       orderBy: {
         dateCreated: "desc",
       },
-    });
+    })) as any[];
 
     // Transform the data to include borrowing and fine information
-    const transformedUsers = users.map(user => {
+    const transformedUsers = (users as any[]).map((user: any) => {
       const currentBorrows = user._count.borrowtransaction;
-      const totalFines = user.fine.reduce((sum, fine) => sum + fine.amount, 0);
+      const totalFines = (user.fine as any[]).reduce((sum: number, fine: any) => sum + (fine?.amount || 0), 0);
       const hasFines = totalFines > 0;
       
       // Check for overdue books
-      const hasOverdue = user.borrowtransaction.some((txn: { dueDate: Date }) => {
+      const hasOverdue = (user.borrowtransaction as any[]).some((txn: { dueDate: Date }) => {
         const dueDate = new Date(txn.dueDate);
         return dueDate < new Date();
       });
@@ -126,6 +131,10 @@ export async function GET(request: NextRequest) {
         course: user.course,
         department: user.department,
         librarianRole: user.librarianRole,
+        idNumber: (user as any).idNumber,
+        rosterMatched: (user as any).rosterMatched,
+        rosterEnrollmentStatus: (user as any).rosterEnrollmentStatus,
+        rosterLastMatchedAt: (user as any).rosterLastMatchedAt,
         studentPhoto: user.studentPhoto,
         idPhoto: user.idPhoto,
         deactivationReason: user.deactivationReason,
@@ -198,6 +207,7 @@ export async function POST(request: NextRequest) {
     let idPhotoBase64: string | null = null;
     let studentPhotoDirect: string | null = null; // cloudinary url or public_id
     let idPhotoDirect: string | null = null; // cloudinary url or public_id
+    let idNumber: string | null = null;
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
@@ -213,6 +223,7 @@ export async function POST(request: NextRequest) {
       course = (formData.get('course') as string) || null;
       department = (formData.get('department') as string) || null;
       librarianRole = (formData.get('librarianRole') as string) || null;
+      idNumber = (formData.get('idNumber') as string) || null;
       // Accept either profilePhoto or studentPhoto for the student profile image
       const maybeProfilePhoto = formData.get('profilePhoto');
       const maybeStudentPhoto = formData.get('studentPhoto');
@@ -233,6 +244,7 @@ export async function POST(request: NextRequest) {
       course = json.course ?? null;
       department = json.department ?? null;
       librarianRole = json.librarianRole ?? null;
+      idNumber = json.idNumber ?? null;
       // Accept base64 strings (with or without data URI prefix)
       // Also accept direct Cloudinary URL or public_id for both photos
       const sp = json.studentPhoto ?? json.profilePhoto ?? null;
@@ -295,12 +307,42 @@ export async function POST(request: NextRequest) {
         course: course || undefined,
         department: department || undefined,
         librarianRole: librarianRole || undefined,
+        idNumber: idNumber || undefined,
         studentPhoto: null,
         idPhoto: null,
         dateCreated: new Date(),
         passwordHash: passwordHash || undefined,
-      },
+      } as any,
     });
+
+    // Attempt roster match if idNumber present and role is student/teacher
+    try {
+      const roleUpperForMatch = roleUpper as any;
+      if (idNumber && (roleUpperForMatch === 'STUDENT' || roleUpperForMatch === 'TEACHER')) {
+        const roster = await (prisma as any).roster_record.findUnique({ where: { idNumber } });
+        if (roster && roster.role === roleUpperForMatch) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              rosterMatched: true,
+              rosterEnrollmentStatus: roster.enrollmentStatus,
+              rosterLastMatchedAt: new Date(),
+            } as any,
+          });
+        } else {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              rosterMatched: false,
+              rosterEnrollmentStatus: null,
+              rosterLastMatchedAt: new Date(),
+            } as any,
+          });
+        }
+      }
+    } catch (e) {
+      console.error('Roster match attempt failed:', e);
+    }
 
     // If photos provided, either set direct Cloudinary URL/public_id or upload base64/file via internal route and update user
     const uploads: Array<Promise<void>> = [];
@@ -405,6 +447,55 @@ export async function POST(request: NextRequest) {
       error: "Failed to create user",
       details: error instanceof Error ? error.message : "Unknown error",
     }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+    });
+  }
+}
+
+// Bulk approve/reject endpoint via query action
+export async function PUT(request: NextRequest) {
+  try {
+    const contentType = request.headers.get('content-type') || '';
+    let body: any = {};
+    if (contentType.includes('application/json')) {
+      body = await request.json();
+    } else {
+      body = {};
+    }
+    const { action, userIds } = body as { action: 'approve' | 'reject'; userIds: string[] };
+    if (!Array.isArray(userIds) || !userIds.length || !action) {
+      return new Response(JSON.stringify({ error: 'Missing action or userIds' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      });
+    }
+    if (action === 'approve') {
+      const updated = await prisma.user.updateMany({
+        where: { id: { in: userIds } },
+        data: { status: 'ACTIVE' as any },
+      });
+      return new Response(JSON.stringify({ updated: updated.count }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      });
+    }
+    if (action === 'reject') {
+      const updated = await prisma.user.updateMany({
+        where: { id: { in: userIds } },
+        data: { status: 'INACTIVE' as any },
+      });
+      return new Response(JSON.stringify({ updated: updated.count }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      });
+    }
+    return new Response(JSON.stringify({ error: 'Invalid action' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+    });
+  } catch (error) {
+    return new Response(JSON.stringify({ error: 'Failed to process bulk action' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
     });

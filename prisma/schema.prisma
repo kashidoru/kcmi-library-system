@@ -214,6 +214,11 @@ model user {
   status                                                    user_status
   dateCreated                                               DateTime              @default(now())
   lastLogin                                                 DateTime?
+  // School roster matching fields
+  idNumber                                                  String?
+  rosterMatched                                             Boolean              @default(false)
+  rosterEnrollmentStatus                                    String?
+  rosterLastMatchedAt                                       DateTime?
   academicLevelType                                         String?
   gradeLevel                                                String?
   course                                                    String?
@@ -254,6 +259,20 @@ model user {
   transactionLogs                                           transaction_log[]
   librarianReservations                                     bookreservation[]     @relation("LibrarianReservations")
   userSessions                                              userSession[]
+}
+
+/// School-provided roster record for matching student/teacher registrations
+model roster_record {
+  id              String    @id @default(cuid())
+  idNumber        String    @unique
+  role            user_role
+  enrollmentStatus String
+  firstName       String?
+  lastName        String?
+  department      String?
+  course          String?
+  gradeLevel      String?
+  uploadedAt      DateTime  @default(now())
 }
 
 model return_transaction {

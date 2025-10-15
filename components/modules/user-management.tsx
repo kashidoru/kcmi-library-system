@@ -2067,6 +2067,32 @@ export function UserManagement({ type }: UserManagementProps) {
                       )}
                     </div>
 
+                    {/* Roster Upload inside User Management */}
+                    <div className="mt-4 flex items-center space-x-3">
+                      <label className="text-sm font-medium text-gray-700">
+                        Upload school roster (Excel):
+                      </label>
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          if (file) {
+                            handleRosterUpload(file);
+                          }
+                          // allow selecting the same file again later
+                          e.currentTarget.value = "";
+                        }}
+                        disabled={rosterUploading}
+                        className="text-sm"
+                      />
+                      {rosterUploading && (
+                        <span className="text-sm text-gray-500">
+                          Uploading...
+                        </span>
+                      )}
+                    </div>
+
                     <div className="text-sm text-gray-600">
                       💡 <strong>Quick Tip:</strong> Click photos to zoom, use
                       checkboxes for bulk actions

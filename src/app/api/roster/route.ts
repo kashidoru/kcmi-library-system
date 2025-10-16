@@ -51,12 +51,13 @@ export async function POST(request: NextRequest) {
       };
 
       const rawId = pick(row, ['idNumber','ID','Id','ID Number']).trim();
+      const normalizedId = rawId.toUpperCase();
       const rawRole = pick(row, ['role','Role']).trim().toUpperCase();
       const enrollmentStatus = pick(row, ['enrollmentStatus','EnrollmentStatus','Enrollment Status','Status']).trim();
       if (!rawId || !rawRole) continue;
       const role = rawRole === 'STUDENT' || rawRole === 'TEACHER' ? rawRole : null;
       await prisma.roster_record.upsert({
-        where: { idNumber: rawId },
+        where: { idNumber: normalizedId },
         update: {
           role: (role || 'STUDENT') as any,
           enrollmentStatus,
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
           uploadedAt: new Date(),
         },
         create: {
-          idNumber: rawId,
+          idNumber: normalizedId,
           role: (role || 'STUDENT') as any,
           enrollmentStatus,
           firstName: row.firstName || row.FirstName || null,
@@ -85,8 +86,9 @@ export async function POST(request: NextRequest) {
     const pendingUsers = await prisma.user.findMany({ where: { status: 'PENDING' as any } });
     for (const u of pendingUsers) {
       const candidateId = (u.idNumber || u.id || '').toString().trim();
+      const candidateIdUpper = candidateId.toUpperCase();
       if (!candidateId) continue;
-      const roster = await prisma.roster_record.findUnique({ where: { idNumber: candidateId } });
+      const roster = await prisma.roster_record.findUnique({ where: { idNumber: candidateIdUpper } });
       if (roster) {
         await prisma.user.update({
           where: { id: u.id },

@@ -276,6 +276,7 @@ export function UserManagement({ type }: UserManagementProps) {
     lastName: "",
     email: "",
     password: "",
+    idNumber: "",
     status: "ACTIVE" as "ACTIVE" | "INACTIVE" | "PENDING",
     academicLevelType: "" as
       | "elementary"
@@ -666,6 +667,7 @@ export function UserManagement({ type }: UserManagementProps) {
       lastName: "",
       email: "",
       password: "",
+      idNumber: "",
       status: "ACTIVE",
       academicLevelType: "",
       gradeLevel: "",
@@ -701,6 +703,12 @@ export function UserManagement({ type }: UserManagementProps) {
     if (formData.password.length < 6)
       errors.password = "Password must be at least 6 characters";
 
+    if (
+      (type === "student" || type === "teacher") &&
+      !formData.idNumber.trim()
+    ) {
+      errors.idNumber = "Student/Teacher ID is required";
+    }
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
@@ -716,6 +724,9 @@ export function UserManagement({ type }: UserManagementProps) {
       formDataToSend.append("password", formData.password);
       formDataToSend.append("status", formData.status);
       formDataToSend.append("role", type.toUpperCase());
+      if (type === "student" || type === "teacher") {
+        formDataToSend.append("idNumber", formData.idNumber);
+      }
 
       if (type === "student") {
         formDataToSend.append("academicLevelType", formData.academicLevelType);
@@ -820,6 +831,7 @@ export function UserManagement({ type }: UserManagementProps) {
       lastName: user.lastName || "",
       email: user.email || "",
       password: "",
+      idNumber: user.idNumber || "",
       status: user.status || "ACTIVE",
       academicLevelType: user.academicLevelType || "",
       gradeLevel: user.gradeLevel || "",
@@ -1597,6 +1609,24 @@ export function UserManagement({ type }: UserManagementProps) {
                     </Select>
                   </div>
                 )}
+
+                {type === "student" || type === "teacher" ? (
+                  <div className="grid gap-2">
+                    <Label htmlFor="idNumber">ID Number</Label>
+                    <Input
+                      id="idNumber"
+                      placeholder={
+                        type === "student"
+                          ? "Enter Student ID"
+                          : "Enter Teacher ID"
+                      }
+                      value={formData.idNumber}
+                      onChange={(e) =>
+                        handleInputChange("idNumber", e.target.value)
+                      }
+                    />
+                  </div>
+                ) : null}
 
                 {/* Photo Upload Section */}
                 {type === "student" && (

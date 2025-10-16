@@ -280,22 +280,43 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Generate ID because schema uses String @id without default
-    const generatedId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    // Determine user ID: For STUDENT/TEACHER require provided idNumber and use it as primary id.
+    // For LIBRARIAN/ADMIN fallback to generated id.
+    const roleUpper = String(role).toUpperCase();
+    const requestedStatusUpper = status ? String(status).toUpperCase() : null;
+    const trimmedIdNumber = (idNumber || '').toString().trim();
+    let newUserId: string;
+    if (roleUpper === 'STUDENT' || roleUpper === 'TEACHER') {
+      if (!trimmedIdNumber) {
+        return new Response(JSON.stringify({ error: "idNumber is required for students and teachers" }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+        });
+      }
+      // Ensure the id is unique (primary key)
+      const existingById = await prisma.user.findUnique({ where: { id: trimmedIdNumber } });
+      if (existingById) {
+        return new Response(JSON.stringify({ error: "A user with this ID already exists" }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+        });
+      }
+      newUserId = trimmedIdNumber;
+    } else {
+      newUserId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
 
     // Create user with basic info first
     const passwordHash = password ? await bcrypt.hash(password, 10) : null;
 
     // Enforce pending status for student/teacher self-registrations. Allow explicit status only for librarian creation.
-    const roleUpper = String(role).toUpperCase();
-    const requestedStatusUpper = status ? String(status).toUpperCase() : null;
     const effectiveStatus = roleUpper === 'LIBRARIAN'
       ? (requestedStatusUpper || 'PENDING')
       : 'PENDING';
 
     let user = await prisma.user.create({
       data: {
-        id: generatedId,
+        id: newUserId,
         firstName: firstName!,
         middleInitial: middleInitial || undefined,
         lastName: lastName!,
@@ -307,7 +328,8 @@ export async function POST(request: NextRequest) {
         course: course || undefined,
         department: department || undefined,
         librarianRole: librarianRole || undefined,
-        idNumber: idNumber || undefined,
+        // Mirror provided idNumber; for students/teachers this equals primary id
+        idNumber: trimmedIdNumber || undefined,
         studentPhoto: null,
         idPhoto: null,
         dateCreated: new Date(),

@@ -80,7 +80,16 @@ export async function POST(request: NextRequest) {
             rosterMatched: true,
             rosterEnrollmentStatus: roster.enrollmentStatus,
             rosterLastMatchedAt: new Date(),
-          },
+          } as any,
+        });
+      } else {
+        await prisma.user.update({
+          where: { id: u.id },
+          data: {
+            rosterMatched: false,
+            rosterEnrollmentStatus: null,
+            rosterLastMatchedAt: new Date(),
+          } as any,
         });
       }
     }

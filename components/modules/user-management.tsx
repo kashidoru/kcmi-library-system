@@ -2141,6 +2141,7 @@ export function UserManagement({ type }: UserManagementProps) {
                             : "Role"}
                         </TableHead>
                         <TableHead className="w-28">Created</TableHead>
+                        <TableHead className="w-40">Roster Match</TableHead>
                         <TableHead className="w-48">Photos Preview</TableHead>
                         <TableHead className="w-32">Quick Actions</TableHead>
                       </TableRow>
@@ -2184,6 +2185,29 @@ export function UserManagement({ type }: UserManagementProps) {
                           </TableCell>
                           <TableCell className="text-sm text-gray-500">
                             {new Date(user.dateCreated).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell>
+                            {/* Roster match indicator */}
+                            <div className="flex items-center space-x-2">
+                              {typeof user.rosterMatched === "boolean" ? (
+                                user.rosterMatched ? (
+                                  <Badge className="bg-green-100 text-green-800 border border-green-300">
+                                    Found
+                                    {user.rosterEnrollmentStatus
+                                      ? ` • ${user.rosterEnrollmentStatus}`
+                                      : ""}
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-red-100 text-red-800 border border-red-300">
+                                    Not found
+                                  </Badge>
+                                )
+                              ) : (
+                                <Badge className="bg-gray-100 text-gray-700 border border-gray-200">
+                                  Unknown
+                                </Badge>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center space-x-3">

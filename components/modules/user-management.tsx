@@ -242,6 +242,10 @@ export function UserManagement({ type }: UserManagementProps) {
     enrollmentStatus: null,
     userData: null,
   });
+  const [emailErrorDialog, setEmailErrorDialog] = useState<{
+    isOpen: boolean;
+    message: string;
+  }>({ isOpen: false, message: "" });
   const isActionLoading = useCallback(
     (key: string) => !!loadingAction[key],
     [loadingAction]
@@ -752,6 +756,26 @@ export function UserManagement({ type }: UserManagementProps) {
         console.error("Roster check failed:", e);
         // Continue with creation if roster check fails
       }
+    }
+
+    // Pre-probe email deliverability for Gmail
+    try {
+      const probeRes = await fetch("/api/email/probe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim() }),
+      });
+      const probe = await probeRes.json();
+      if (!probeRes.ok || probe.deliverable === false) {
+        setEmailErrorDialog({
+          isOpen: true,
+          message:
+            "We could not verify this Gmail address can receive email. Please confirm the address.",
+        });
+        return;
+      }
+    } catch (e) {
+      // continue silently
     }
 
     // Proceed with user creation
@@ -4144,6 +4168,33 @@ export function UserManagement({ type }: UserManagementProps) {
               {isActionLoading("add")
                 ? "Creating..."
                 : "Continue & Create User"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Email Error Dialog */}
+      <Dialog
+        open={emailErrorDialog.isOpen}
+        onOpenChange={(open) =>
+          setEmailErrorDialog({ isOpen: open, message: "" })
+        }
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Email Verification Failed</DialogTitle>
+            <DialogDescription>
+              {emailErrorDialog.message ||
+                "Email already exists or cannot be verified. Please check the address."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              onClick={() =>
+                setEmailErrorDialog({ isOpen: false, message: "" })
+              }
+            >
+              OK
             </Button>
           </DialogFooter>
         </DialogContent>

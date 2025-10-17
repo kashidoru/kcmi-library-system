@@ -296,13 +296,56 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Probe Gmail deliverability for gmail.com/googlemail.com addresses
-    async function probeGmailDeliverability(toEmail: string): Promise<boolean> {
+    // Enhanced Gmail validation using the same logic as email probe API
+    async function validateGmailStrict(toEmail: string): Promise<{ valid: boolean; error?: string }> {
       try {
         const [, domain] = toEmail.split('@');
         const lowerDomain = (domain || '').toLowerCase();
-        if (!(lowerDomain === 'gmail.com' || lowerDomain === 'googlemail.com')) return true; // only probe gmail
-
+        
+        // Only validate Gmail addresses
+        if (!(lowerDomain === 'gmail.com' || lowerDomain === 'googlemail.com')) {
+          return { valid: true }; // Skip non-Gmail addresses
+        }
+        
+        // Check for Gmail typos
+        const gmailTypos = ['gmaiI.com', 'gma1l.com', 'gmial.com', 'gamil.com', 'gmal.com', 'gmai.com', 'gmaill.com'];
+        if (gmailTypos.some(typo => lowerDomain.includes(typo))) {
+          return { valid: false, error: 'Possible Gmail typo detected' };
+        }
+        
+        const [localPart] = toEmail.split('@');
+        
+        // Check for suspicious patterns
+        const suspiciousPatterns = [
+          /^[0-9]+$/,  // All numbers
+          /^[a-z]+[0-9]+$/,  // Letters followed by numbers
+          /^[0-9]+[a-z]+$/,  // Numbers followed by letters
+          /^[a-z]{1,3}[0-9]{6,}$/,  // Short letters + long numbers
+          /^[a-z]{6,}[0-9]{1,3}$/,  // Long letters + short numbers
+          /^[a-z]+[0-9]+[a-z]+$/,  // Mixed pattern
+          /^[a-z]{1,2}[0-9]{8,}$/,  // Very short letters + very long numbers
+        ];
+        
+        if (suspiciousPatterns.some(pattern => pattern.test(localPart))) {
+          return { valid: false, error: 'Suspicious email pattern detected' };
+        }
+        
+        // Check for fake keywords
+        const fakePatterns = [
+          'test', 'fake', 'dummy', 'temp', 'temporary', 'sample', 'example',
+          'asdf', 'qwerty', '123456', 'abcdef', 'random', 'generated'
+        ];
+        
+        if (fakePatterns.some(pattern => localPart.toLowerCase().includes(pattern))) {
+          return { valid: false, error: 'Fake email pattern detected' };
+        }
+        
+        // Length validation
+        if (localPart.length < 3 || localPart.length > 30) {
+          return { valid: false, error: 'Invalid Gmail username length' };
+        }
+        
+        // Try to send verification email
         const transporter = nodemailer.createTransport({
           service: 'gmail',
           auth: {
@@ -311,25 +354,65 @@ export async function POST(request: NextRequest) {
           },
           tls: { rejectUnauthorized: false },
         });
+        
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 7000);
+        const timeout = setTimeout(() => controller.abort(), 15000); // 15 second timeout
+        
         await transporter.sendMail({
           from: 'KCMI Library <renzmariscal031417@gmail.com>',
           to: toEmail,
-          subject: 'Email verification check',
-          text: 'This message confirms your email can receive mail from KCMI Library.',
+          subject: 'Email Verification Test - DO NOT REPLY',
+          text: 'This is a verification test. If you receive this, your email is valid.',
+          html: '<p>This is a verification test. If you receive this, your email is valid.</p>',
+          envelope: {
+            from: 'renzmariscal031417@gmail.com',
+            to: toEmail
+          },
+          headers: {
+            'X-Mailer': 'KCMI-Library-Verification',
+            'X-Priority': '1',
+            'Return-Path': 'renzmariscal031417@gmail.com'
+          }
         });
+        
         clearTimeout(timeout);
-        return true;
-      } catch (e) {
-        console.error('Gmail deliverability probe failed for', toEmail, e);
-        return false;
+        return { valid: true };
+        
+      } catch (e: any) {
+        console.error('Gmail validation failed for:', toEmail, e.message);
+        
+        // Check for specific error codes that indicate invalid email
+        if (e.responseCode === 550 || 
+            e.responseCode === 551 || 
+            e.responseCode === 553 ||
+            e.responseCode === 554 ||
+            e.message?.includes('User unknown') ||
+            e.message?.includes('Invalid recipient') ||
+            e.message?.includes('Recipient address rejected') ||
+            e.message?.includes('No such user') ||
+            e.message?.includes('Mailbox unavailable') ||
+            e.message?.includes('User not found') ||
+            e.message?.includes('Address not found') ||
+            e.message?.includes('Invalid address') ||
+            e.message?.includes('User does not exist')) {
+          return { valid: false, error: 'Gmail address does not exist' };
+        }
+        
+        // For timeout or other errors, consider it invalid
+        if (e.name === 'AbortError' || e.message?.includes('timeout')) {
+          return { valid: false, error: 'Email verification timeout' };
+        }
+        
+        return { valid: false, error: 'Email verification failed' };
       }
     }
 
-    const deliverable = await probeGmailDeliverability(email);
-    if (!deliverable) {
-      return new Response(JSON.stringify({ error: 'We could not verify this Gmail address can receive email. Please check the address.' }), {
+    const gmailValidation = await validateGmailStrict(email);
+    if (!gmailValidation.valid) {
+      return new Response(JSON.stringify({ 
+        error: gmailValidation.error || 'Gmail address validation failed',
+        message: 'This Gmail address cannot be verified. Please use a real Gmail account.'
+      }), {
         status: 400,
         headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
       });

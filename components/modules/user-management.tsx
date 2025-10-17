@@ -1922,7 +1922,7 @@ export function UserManagement({ type }: UserManagementProps) {
       >
         <TabsList>
           <TabsTrigger value="active">
-            Active Users ({activeUsersPagination.totalItems})
+            Borrowers ({activeUsersPagination.totalItems})
           </TabsTrigger>
           {type !== "librarian" && (
             <TabsTrigger value="pending">

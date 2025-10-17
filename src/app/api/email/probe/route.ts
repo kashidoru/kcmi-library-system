@@ -76,36 +76,31 @@ export async function POST(request: NextRequest) {
       // Method 2: Additional validation - check if the email looks suspicious
       const [localPart, domain] = email.split('@');
       
-      // Check for obviously fake patterns
-      const suspiciousPatterns = [
-        /^[0-9]+$/,  // All numbers
-        /^[a-z]+[0-9]+$/,  // Letters followed by numbers
-        /^[0-9]+[a-z]+$/,  // Numbers followed by letters
-        /^[a-z]{1,3}[0-9]{6,}$/,  // Short letters + long numbers
-        /^[a-z]{6,}[0-9]{1,3}$/,  // Long letters + short numbers
-        /^[a-z]+[0-9]+[a-z]+$/,  // Mixed pattern
-        /^[a-z]{1,2}[0-9]{8,}$/,  // Very short letters + very long numbers
+      // Only check for obviously fake patterns (very strict)
+      const obviouslyFakePatterns = [
+        /^[0-9]{10,}$/,  // Only numbers (10+ digits)
+        /^[a-z]{1,2}[0-9]{10,}$/,  // Very short letters + very long numbers
       ];
       
-      if (suspiciousPatterns.some(pattern => pattern.test(localPart))) {
+      if (obviouslyFakePatterns.some(pattern => pattern.test(localPart))) {
         return new Response(JSON.stringify({ 
           deliverable: false, 
           error: 'Suspicious email pattern detected',
-          message: 'This Gmail address appears to be fake or auto-generated. Please use a real Gmail account.'
+          message: 'This Gmail address appears to be fake. Please use a real Gmail account.'
         }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string,string>) } });
       }
       
-      // Method 3: Check for common fake email patterns
-      const fakePatterns = [
-        'test', 'fake', 'dummy', 'temp', 'temporary', 'sample', 'example',
-        'asdf', 'qwerty', '123456', 'abcdef', 'random', 'generated'
+      // Only check for obviously fake keywords (very strict)
+      const obviouslyFakeKeywords = [
+        'fake', 'dummy', 'temp', 'temporary', 'sample', 'example',
+        'asdf', 'qwerty', 'random', 'generated'
       ];
       
-      if (fakePatterns.some(pattern => localPart.toLowerCase().includes(pattern))) {
+      if (obviouslyFakeKeywords.some(keyword => localPart.toLowerCase().includes(keyword))) {
         return new Response(JSON.stringify({ 
           deliverable: false, 
           error: 'Fake email pattern detected',
-          message: 'This appears to be a test or fake email address. Please use a real Gmail account.'
+          message: 'This appears to be a fake Gmail address. Please use a real Gmail account.'
         }), { status: 200, headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string,string>) } });
       }
       

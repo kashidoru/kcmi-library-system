@@ -315,29 +315,24 @@ export async function POST(request: NextRequest) {
         
         const [localPart] = toEmail.split('@');
         
-        // Check for suspicious patterns
-        const suspiciousPatterns = [
-          /^[0-9]+$/,  // All numbers
-          /^[a-z]+[0-9]+$/,  // Letters followed by numbers
-          /^[0-9]+[a-z]+$/,  // Numbers followed by letters
-          /^[a-z]{1,3}[0-9]{6,}$/,  // Short letters + long numbers
-          /^[a-z]{6,}[0-9]{1,3}$/,  // Long letters + short numbers
-          /^[a-z]+[0-9]+[a-z]+$/,  // Mixed pattern
-          /^[a-z]{1,2}[0-9]{8,}$/,  // Very short letters + very long numbers
+        // Only check for obviously fake patterns (very strict)
+        const obviouslyFakePatterns = [
+          /^[0-9]{10,}$/,  // Only numbers (10+ digits)
+          /^[a-z]{1,2}[0-9]{10,}$/,  // Very short letters + very long numbers
         ];
         
-        if (suspiciousPatterns.some(pattern => pattern.test(localPart))) {
-          return { valid: false, error: 'Suspicious email pattern detected' };
+        if (obviouslyFakePatterns.some(pattern => pattern.test(localPart))) {
+          return { valid: false, error: 'This appears to be a fake Gmail address' };
         }
         
-        // Check for fake keywords
-        const fakePatterns = [
-          'test', 'fake', 'dummy', 'temp', 'temporary', 'sample', 'example',
-          'asdf', 'qwerty', '123456', 'abcdef', 'random', 'generated'
+        // Only check for obviously fake keywords (very strict)
+        const obviouslyFakeKeywords = [
+          'fake', 'dummy', 'temp', 'temporary', 'sample', 'example',
+          'asdf', 'qwerty', 'random', 'generated'
         ];
         
-        if (fakePatterns.some(pattern => localPart.toLowerCase().includes(pattern))) {
-          return { valid: false, error: 'Fake email pattern detected' };
+        if (obviouslyFakeKeywords.some(keyword => localPart.toLowerCase().includes(keyword))) {
+          return { valid: false, error: 'This appears to be a fake Gmail address' };
         }
         
         // Length validation
@@ -398,12 +393,14 @@ export async function POST(request: NextRequest) {
           return { valid: false, error: 'Gmail address does not exist' };
         }
         
-        // For timeout or other errors, consider it invalid
+        // For timeout or other errors, be more lenient
         if (e.name === 'AbortError' || e.message?.includes('timeout')) {
-          return { valid: false, error: 'Email verification timeout' };
+          return { valid: true }; // Allow if timeout (server might be slow)
         }
         
-        return { valid: false, error: 'Email verification failed' };
+        // For other errors, be conservative and allow
+        console.warn('Gmail verification error (allowing):', e.message);
+        return { valid: true };
       }
     }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
+import nodemailer from "nodemailer";
 import { corsHeaders } from "../_utils/cors";
 import { NotificationService } from "@/lib/notification-service";
 
@@ -266,6 +267,66 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     if (!firstName || !lastName || !email || !role) {
       return new Response(JSON.stringify({ error: "Missing required fields: firstName, lastName, email, role" }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      });
+    }
+
+    // Gmail-aware email validation (prevent obvious fake gmail typos)
+    function validateEmailStrict(value: string): { valid: boolean; reason?: string } {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(value)) return { valid: false, reason: 'Invalid email format' };
+      const [, domain] = value.split('@');
+      const lowerDomain = (domain || '').toLowerCase();
+      const isGmail = lowerDomain === 'gmail.com' || lowerDomain === 'googlemail.com';
+      const looksLikeMisspelledGmail = /g.?m.?a.?i.?l\./i.test(lowerDomain) && !isGmail;
+      if (looksLikeMisspelledGmail) return { valid: false, reason: 'Please use a valid Gmail domain (gmail.com)' };
+      // Allow other domains; for real gmail addresses we already accept gmail.com/googlemail.com
+      return { valid: true };
+    }
+
+    const emailCheck = validateEmailStrict(email);
+    if (!emailCheck.valid) {
+      return new Response(JSON.stringify({ error: emailCheck.reason || 'Invalid email' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+      });
+    }
+
+    // Probe Gmail deliverability for gmail.com/googlemail.com addresses
+    async function probeGmailDeliverability(toEmail: string): Promise<boolean> {
+      try {
+        const [, domain] = toEmail.split('@');
+        const lowerDomain = (domain || '').toLowerCase();
+        if (!(lowerDomain === 'gmail.com' || lowerDomain === 'googlemail.com')) return true; // only probe gmail
+
+        const transporter = nodemailer.createTransport({
+          service: 'gmail',
+          auth: {
+            user: 'renzmariscal031417@gmail.com',
+            pass: 'tptv psmb jaky valk',
+          },
+          tls: { rejectUnauthorized: false },
+        });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 7000);
+        await transporter.sendMail({
+          from: 'KCMI Library <renzmariscal031417@gmail.com>',
+          to: toEmail,
+          subject: 'Email verification check',
+          text: 'This message confirms your email can receive mail from KCMI Library.',
+        });
+        clearTimeout(timeout);
+        return true;
+      } catch (e) {
+        console.error('Gmail deliverability probe failed for', toEmail, e);
+        return false;
+      }
+    }
+
+    const deliverable = await probeGmailDeliverability(email);
+    if (!deliverable) {
+      return new Response(JSON.stringify({ error: 'We could not verify this Gmail address can receive email. Please check the address.' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
       });

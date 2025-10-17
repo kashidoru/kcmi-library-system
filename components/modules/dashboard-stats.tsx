@@ -472,8 +472,8 @@ export function DashboardStats() {
 
   const availablePct =
     safeStats.totalCopies > 0
-      ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
-      : 0;
+    ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
+    : 0;
 
   const barChartData = {
     labels: (safeStats.mostBorrowedBooks || []).map((book) =>

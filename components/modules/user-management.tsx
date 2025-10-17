@@ -690,10 +690,13 @@ export function UserManagement({ type }: UserManagementProps) {
             });
             const probe = await probeRes.json();
             if (!probeRes.ok || probe.deliverable === false) {
+              const errorMessage =
+                probe.message ||
+                probe.error ||
+                "This Gmail address cannot receive emails. Please check the address.";
               setFormErrors((prev) => ({
                 ...prev,
-                email:
-                  "This Gmail address cannot receive emails. Please check the address.",
+                email: errorMessage,
               }));
             } else {
               setFormErrors((prev) => ({ ...prev, email: "" }));
@@ -777,10 +780,13 @@ export function UserManagement({ type }: UserManagementProps) {
       });
       const probe = await probeRes.json();
       if (!probeRes.ok || probe.deliverable === false) {
+        const errorMessage =
+          probe.message ||
+          probe.error ||
+          "We could not verify this Gmail address can receive email. Please confirm the address.";
         setEmailErrorDialog({
           isOpen: true,
-          message:
-            "We could not verify this Gmail address can receive email. Please confirm the address.",
+          message: errorMessage,
         });
         return;
       }

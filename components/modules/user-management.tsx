@@ -246,6 +246,8 @@ export function UserManagement({ type }: UserManagementProps) {
     isOpen: boolean;
     message: string;
   }>({ isOpen: false, message: "" });
+  const [emailValidationTimeout, setEmailValidationTimeout] =
+    useState<NodeJS.Timeout | null>(null);
   const isActionLoading = useCallback(
     (key: string) => !!loadingAction[key],
     [loadingAction]
@@ -666,6 +668,43 @@ export function UserManagement({ type }: UserManagementProps) {
     if (formErrors[field]) {
       setFormErrors((prev) => ({ ...prev, [field]: "" }));
     }
+
+    // Real-time email validation for Gmail addresses
+    if (field === "email" && value.includes("@")) {
+      const [, domain] = value.split("@");
+      const lowerDomain = (domain || "").toLowerCase();
+      const isGmail =
+        lowerDomain === "gmail.com" || lowerDomain === "googlemail.com";
+
+      if (isGmail) {
+        // Debounce the email validation
+        if (emailValidationTimeout) {
+          clearTimeout(emailValidationTimeout);
+        }
+        const timeout = setTimeout(async () => {
+          try {
+            const probeRes = await fetch("/api/email/probe", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: value.trim() }),
+            });
+            const probe = await probeRes.json();
+            if (!probeRes.ok || probe.deliverable === false) {
+              setFormErrors((prev) => ({
+                ...prev,
+                email:
+                  "This Gmail address cannot receive emails. Please check the address.",
+              }));
+            } else {
+              setFormErrors((prev) => ({ ...prev, email: "" }));
+            }
+          } catch (e) {
+            // Silently fail for real-time validation
+          }
+        }, 1000);
+        setEmailValidationTimeout(timeout);
+      }
+    }
   };
 
   const handleFileChange = (
@@ -729,36 +768,7 @@ export function UserManagement({ type }: UserManagementProps) {
       return;
     }
 
-    // Check roster for enrollment status before creating user
-    if (
-      (type === "student" || type === "teacher") &&
-      formData.idNumber.trim()
-    ) {
-      try {
-        const rosterResponse = await fetch(
-          `/api/roster/check?idNumber=${encodeURIComponent(
-            formData.idNumber.trim().toUpperCase()
-          )}`
-        );
-        if (rosterResponse.ok) {
-          const rosterData = await rosterResponse.json();
-          if (rosterData.found) {
-            setEnrollmentDialog({
-              isOpen: true,
-              idNumber: formData.idNumber.trim(),
-              enrollmentStatus: rosterData.enrollmentStatus,
-              userData: { ...formData, type },
-            });
-            return; // Don't create yet, wait for dialog decision
-          }
-        }
-      } catch (e) {
-        console.error("Roster check failed:", e);
-        // Continue with creation if roster check fails
-      }
-    }
-
-    // Pre-probe email deliverability for Gmail
+    // Pre-probe email deliverability for Gmail FIRST
     try {
       const probeRes = await fetch("/api/email/probe", {
         method: "POST",
@@ -775,14 +785,56 @@ export function UserManagement({ type }: UserManagementProps) {
         return;
       }
     } catch (e) {
-      // continue silently
+      console.error("Email probe failed:", e);
+      setEmailErrorDialog({
+        isOpen: true,
+        message: "Email validation failed. Please try again.",
+      });
+      return;
     }
 
-    // Proceed with user creation
+    // Check roster for enrollment status before creating user
+    if (
+      (type === "student" || type === "teacher") &&
+      formData.idNumber.trim()
+    ) {
+      try {
+        const rosterResponse = await fetch(
+          `/api/roster/check?idNumber=${encodeURIComponent(
+            formData.idNumber.trim().toUpperCase()
+          )}`
+        );
+        if (rosterResponse.ok) {
+          const rosterData = await rosterResponse.json();
+          // Show dialog for BOTH found and not found cases
+          setEnrollmentDialog({
+            isOpen: true,
+            idNumber: formData.idNumber.trim(),
+            enrollmentStatus: rosterData.found
+              ? rosterData.enrollmentStatus || "Found in Roster"
+              : "Not Found in Roster",
+            userData: { ...formData, type },
+          });
+          return; // Don't create yet, wait for dialog decision
+        }
+      } catch (e) {
+        console.error("Roster check failed:", e);
+        // Show dialog even if roster check fails
+        setEnrollmentDialog({
+          isOpen: true,
+          idNumber: formData.idNumber.trim(),
+          enrollmentStatus: "Roster Check Failed",
+          userData: { ...formData, type },
+        });
+        return;
+      }
+    }
+
+    // Proceed with user creation (for non-student/teacher or if no ID provided)
     await createUser();
   };
 
-  const createUser = async () => {
+  const createUser = async (rosterStatus?: string) => {
     startAction("add");
     try {
       const formDataToSend = new FormData();
@@ -795,6 +847,10 @@ export function UserManagement({ type }: UserManagementProps) {
       formDataToSend.append("role", type.toUpperCase());
       if (type === "student" || type === "teacher") {
         formDataToSend.append("idNumber", formData.idNumber);
+        // Pass roster status to backend
+        if (rosterStatus) {
+          formDataToSend.append("rosterStatus", rosterStatus);
+        }
       }
 
       if (type === "student") {
@@ -4114,26 +4170,60 @@ export function UserManagement({ type }: UserManagementProps) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>User Found in Roster</DialogTitle>
+            <DialogTitle>
+              {enrollmentDialog.enrollmentStatus === "Not Found in Roster" ||
+              enrollmentDialog.enrollmentStatus === "Roster Check Failed"
+                ? "User Not Found in Roster"
+                : "User Found in Roster"}
+            </DialogTitle>
             <DialogDescription>
-              ID Number <strong>{enrollmentDialog.idNumber}</strong> was found
-              in the school roster.
+              ID Number <strong>{enrollmentDialog.idNumber}</strong>{" "}
+              {enrollmentDialog.enrollmentStatus === "Not Found in Roster" ||
+              enrollmentDialog.enrollmentStatus === "Roster Check Failed"
+                ? "was not found in the school roster."
+                : "was found in the school roster."}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="p-4 bg-blue-50 rounded-lg">
+            <div
+              className={`p-4 rounded-lg ${
+                enrollmentDialog.enrollmentStatus === "Not Found in Roster" ||
+                enrollmentDialog.enrollmentStatus === "Roster Check Failed"
+                  ? "bg-red-50 border border-red-200"
+                  : "bg-blue-50 border border-blue-200"
+              }`}
+            >
               <p>
-                <strong>Enrollment Status:</strong>{" "}
+                <strong>Roster Status:</strong>{" "}
                 {enrollmentDialog.enrollmentStatus || "Not specified"}
               </p>
             </div>
 
-            <p className="text-sm text-gray-600">
-              The user will be created as <strong>ACTIVE</strong> since this is
-              a web admin creation. If the enrollment status indicates they
-              should not be active, you can manually adjust after creation.
-            </p>
+            {enrollmentDialog.enrollmentStatus === "Not Found in Roster" ? (
+              <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <p className="text-sm text-yellow-800">
+                  <strong>Note:</strong> This user is not in the current roster.
+                  They will be created as <strong>PENDING</strong> and require
+                  manual approval by a librarian.
+                </p>
+              </div>
+            ) : enrollmentDialog.enrollmentStatus === "Roster Check Failed" ? (
+              <div className="p-4 bg-orange-50 border border-orange-200 rounded-lg">
+                <p className="text-sm text-orange-800">
+                  <strong>Note:</strong> Unable to verify roster status. The
+                  user will be created as <strong>ACTIVE</strong> since this is
+                  a web admin creation, but you may want to verify their status
+                  manually.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-600">
+                The user will be created as <strong>ACTIVE</strong> since this
+                is a web admin creation. If the enrollment status indicates they
+                should not be active, you can manually adjust after creation.
+              </p>
+            )}
           </div>
 
           <DialogFooter>
@@ -4154,7 +4244,9 @@ export function UserManagement({ type }: UserManagementProps) {
               onClick={async () => {
                 if (enrollmentDialog.userData) {
                   setFormData(enrollmentDialog.userData);
-                  await createUser();
+                  await createUser(
+                    enrollmentDialog.enrollmentStatus || undefined
+                  );
                   setEnrollmentDialog({
                     isOpen: false,
                     idNumber: "",
@@ -4167,6 +4259,8 @@ export function UserManagement({ type }: UserManagementProps) {
             >
               {isActionLoading("add")
                 ? "Creating..."
+                : enrollmentDialog.enrollmentStatus === "Not Found in Roster"
+                ? "Create as PENDING"
                 : "Continue & Create User"}
             </Button>
           </DialogFooter>

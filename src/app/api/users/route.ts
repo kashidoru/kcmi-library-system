@@ -209,6 +209,7 @@ export async function POST(request: NextRequest) {
     let studentPhotoDirect: string | null = null; // cloudinary url or public_id
     let idPhotoDirect: string | null = null; // cloudinary url or public_id
     let idNumber: string | null = null;
+    let rosterStatus: string | null = null;
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
@@ -225,6 +226,8 @@ export async function POST(request: NextRequest) {
       department = (formData.get('department') as string) || null;
       librarianRole = (formData.get('librarianRole') as string) || null;
       idNumber = (formData.get('idNumber') as string) || null;
+      rosterStatus = (formData.get('rosterStatus') as string) || null;
+      
       // Accept either profilePhoto or studentPhoto for the student profile image
       const maybeProfilePhoto = formData.get('profilePhoto');
       const maybeStudentPhoto = formData.get('studentPhoto');
@@ -346,6 +349,7 @@ export async function POST(request: NextRequest) {
     const roleUpper = String(role).toUpperCase();
     const requestedStatusUpper = status ? String(status).toUpperCase() : null;
     const trimmedIdNumber = (idNumber || '').toString().trim();
+    
     let newUserId: string;
     if (roleUpper === 'STUDENT' || roleUpper === 'TEACHER') {
       if (!trimmedIdNumber) {
@@ -375,10 +379,22 @@ export async function POST(request: NextRequest) {
     const clientHint = (request.headers.get('x-client-type') || '').toLowerCase();
     const isMobileClient = clientHint === 'mobile' || /okhttp|reactnative|cordova|capacitor|expo|cfnetwork|iphone|android/i.test(ua);
     
-    // Web admin/librarian creation = ACTIVE, Mobile registration = PENDING
-    const effectiveStatus = isMobileClient 
-      ? 'PENDING' 
-      : (roleUpper === 'LIBRARIAN' ? (requestedStatusUpper || 'ACTIVE') : 'ACTIVE');
+    // Determine effective status:
+    // - Mobile clients: PENDING
+    // - Web admin + not found in roster: PENDING  
+    // - Web admin + found in roster: ACTIVE
+    // - Librarians: ACTIVE (unless specified otherwise)
+    let effectiveStatus = 'ACTIVE';
+    if (isMobileClient) {
+      effectiveStatus = 'PENDING';
+    } else if (roleUpper === 'LIBRARIAN') {
+      effectiveStatus = requestedStatusUpper || 'ACTIVE';
+    }
+    
+    // Adjust effective status for students/teachers based on roster status
+    if ((roleUpper === 'STUDENT' || roleUpper === 'TEACHER') && rosterStatus === 'Not Found in Roster') {
+      effectiveStatus = 'PENDING';
+    }
 
     let user = await prisma.user.create({
       data: {

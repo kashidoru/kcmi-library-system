@@ -309,10 +309,15 @@ export async function POST(request: NextRequest) {
     // Create user with basic info first
     const passwordHash = password ? await bcrypt.hash(password, 10) : null;
 
-    // Enforce pending status for student/teacher self-registrations. Allow explicit status only for librarian creation.
-    const effectiveStatus = roleUpper === 'LIBRARIAN'
-      ? (requestedStatusUpper || 'PENDING')
-      : 'PENDING';
+    // Detect if request is from mobile app
+    const ua = request.headers.get('user-agent') || '';
+    const clientHint = (request.headers.get('x-client-type') || '').toLowerCase();
+    const isMobileClient = clientHint === 'mobile' || /okhttp|reactnative|cordova|capacitor|expo|cfnetwork|iphone|android/i.test(ua);
+    
+    // Web admin/librarian creation = ACTIVE, Mobile registration = PENDING
+    const effectiveStatus = isMobileClient 
+      ? 'PENDING' 
+      : (roleUpper === 'LIBRARIAN' ? (requestedStatusUpper || 'ACTIVE') : 'ACTIVE');
 
     let user = await prisma.user.create({
       data: {

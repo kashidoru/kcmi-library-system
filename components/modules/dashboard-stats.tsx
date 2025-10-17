@@ -99,44 +99,44 @@ export function DashboardStats() {
     try {
       setLoading(true);
 
-      // Create a timeout promise for 6 seconds (faster failover)
+      // Create a timeout promise for 15 seconds (more reasonable)
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(
           () => reject(new Error("Request timeout - taking too long")),
-          6000
+          15000
         );
       });
 
-      // Fetch essential data first; defer heavy lists to reduce payload
+      // Fetch essential data first with reduced limits
       const fetchPromise = Promise.all([
-        fetch("/api/books?limit=100").then((res) =>
+        fetch("/api/books?limit=20").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Books: ${res.status}`))
         ),
-        fetch("/api/book-copies?limit=50").then((res) =>
+        fetch("/api/book-copies?limit=20").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Copies: ${res.status}`))
         ),
-        fetch("/api/users?limit=50").then((res) =>
+        fetch("/api/users?limit=20").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Users: ${res.status}`))
         ),
-        fetch("/api/borrow-transactions?limit=50").then((res) =>
+        fetch("/api/borrow-transactions?limit=20").then((res) =>
           res.ok
             ? res.json()
             : Promise.reject(new Error(`Transactions: ${res.status}`))
         ),
-        fetch("/api/activity?limit=5")
+        fetch("/api/activity?limit=3")
           .then((res) =>
             res.ok
               ? res.json()
               : Promise.reject(new Error(`Activity: ${res.status}`))
           )
           .catch(() => ({ activities: [] })),
-        fetch("/api/fines?limit=50")
+        fetch("/api/fines?limit=20")
           .then((res) =>
             res.ok
               ? res.json()
@@ -472,8 +472,8 @@ export function DashboardStats() {
 
   const availablePct =
     safeStats.totalCopies > 0
-    ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
-    : 0;
+      ? Math.round((safeStats.availableCopies / safeStats.totalCopies) * 100)
+      : 0;
 
   const barChartData = {
     labels: (safeStats.mostBorrowedBooks || []).map((book) =>

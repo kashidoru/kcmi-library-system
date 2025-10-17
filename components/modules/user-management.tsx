@@ -231,6 +231,17 @@ export function UserManagement({ type }: UserManagementProps) {
   const [bulkRejectionReason, setBulkRejectionReason] = useState("");
   const [isBulkRejectDialogOpen, setIsBulkRejectDialogOpen] = useState(false);
   const [rosterUploading, setRosterUploading] = useState(false);
+  const [enrollmentDialog, setEnrollmentDialog] = useState<{
+    isOpen: boolean;
+    idNumber: string;
+    enrollmentStatus: string | null;
+    userData: any;
+  }>({
+    isOpen: false,
+    idNumber: "",
+    enrollmentStatus: null,
+    userData: null,
+  });
   const isActionLoading = useCallback(
     (key: string) => !!loadingAction[key],
     [loadingAction]
@@ -714,6 +725,40 @@ export function UserManagement({ type }: UserManagementProps) {
       return;
     }
 
+    // Check roster for enrollment status before creating user
+    if (
+      (type === "student" || type === "teacher") &&
+      formData.idNumber.trim()
+    ) {
+      try {
+        const rosterResponse = await fetch(
+          `/api/roster/check?idNumber=${encodeURIComponent(
+            formData.idNumber.trim().toUpperCase()
+          )}`
+        );
+        if (rosterResponse.ok) {
+          const rosterData = await rosterResponse.json();
+          if (rosterData.found) {
+            setEnrollmentDialog({
+              isOpen: true,
+              idNumber: formData.idNumber.trim(),
+              enrollmentStatus: rosterData.enrollmentStatus,
+              userData: { ...formData, type },
+            });
+            return; // Don't create yet, wait for dialog decision
+          }
+        }
+      } catch (e) {
+        console.error("Roster check failed:", e);
+        // Continue with creation if roster check fails
+      }
+    }
+
+    // Proceed with user creation
+    await createUser();
+  };
+
+  const createUser = async () => {
     startAction("add");
     try {
       const formDataToSend = new FormData();
@@ -1425,26 +1470,7 @@ export function UserManagement({ type }: UserManagementProps) {
                   )}
                 </div>
 
-                <div className="grid gap-2">
-                  <Label htmlFor="status">Status</Label>
-                  <Select
-                    value={formData.status}
-                    onValueChange={(value) =>
-                      handleInputChange("status", value)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ACTIVE">Active</SelectItem>
-                      <SelectItem value="PENDING">
-                        Pending Verification
-                      </SelectItem>
-                      <SelectItem value="INACTIVE">Inactive</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                {/* Status is auto-set: Web creation = ACTIVE, Mobile = PENDING */}
 
                 {type === "student" && (
                   <>
@@ -2121,11 +2147,6 @@ export function UserManagement({ type }: UserManagementProps) {
                           Uploading...
                         </span>
                       )}
-                    </div>
-
-                    <div className="text-sm text-gray-600">
-                      💡 <strong>Quick Tip:</strong> Click photos to zoom, use
-                      checkboxes for bulk actions
                     </div>
                   </div>
                 </div>
@@ -4053,6 +4074,80 @@ export function UserManagement({ type }: UserManagementProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Enrollment Status Dialog */}
+      <Dialog
+        open={enrollmentDialog.isOpen}
+        onOpenChange={(open) => {
+          if (!open)
+            setEnrollmentDialog({
+              isOpen: false,
+              idNumber: "",
+              enrollmentStatus: null,
+              userData: null,
+            });
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>User Found in Roster</DialogTitle>
+            <DialogDescription>
+              ID Number <strong>{enrollmentDialog.idNumber}</strong> was found
+              in the school roster.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="p-4 bg-blue-50 rounded-lg">
+              <p>
+                <strong>Enrollment Status:</strong>{" "}
+                {enrollmentDialog.enrollmentStatus || "Not specified"}
+              </p>
+            </div>
+
+            <p className="text-sm text-gray-600">
+              The user will be created as <strong>ACTIVE</strong> since this is
+              a web admin creation. If the enrollment status indicates they
+              should not be active, you can manually adjust after creation.
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() =>
+                setEnrollmentDialog({
+                  isOpen: false,
+                  idNumber: "",
+                  enrollmentStatus: null,
+                  userData: null,
+                })
+              }
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={async () => {
+                if (enrollmentDialog.userData) {
+                  setFormData(enrollmentDialog.userData);
+                  await createUser();
+                  setEnrollmentDialog({
+                    isOpen: false,
+                    idNumber: "",
+                    enrollmentStatus: null,
+                    userData: null,
+                  });
+                }
+              }}
+              disabled={isActionLoading("add")}
+            >
+              {isActionLoading("add")
+                ? "Creating..."
+                : "Continue & Create User"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

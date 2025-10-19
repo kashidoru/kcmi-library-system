@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { book_condition } from '@prisma/client'
 import { BookConditionService } from '../../../../../lib/services/book-condition-service'
 
-// Define condition hierarchy for validation
+// Define condition hierarchy for validation (strict - no improvements allowed)
 const CONDITION_HIERARCHY: Record<book_condition, number> = {
   'EXCELLENT': 5,
   'GOOD': 4,
@@ -12,34 +12,31 @@ const CONDITION_HIERARCHY: Record<book_condition, number> = {
   'DAMAGED': 1
 }
 
-// Function to validate condition change
+// Function to validate condition change (strict hierarchy - no improvements)
 function isValidConditionChange(currentCondition: book_condition, newCondition: book_condition): boolean {
-  const currentLevel = CONDITION_HIERARCHY[currentCondition]
-  const newLevel = CONDITION_HIERARCHY[newCondition]
-  
-  // EXCELLENT can go to any condition
+  // EXCELLENT → Any condition (can deteriorate to any level)
   if (currentCondition === 'EXCELLENT') {
     return true
   }
   
-  // GOOD can go to FAIR, POOR, or DAMAGED (but not EXCELLENT)
+  // GOOD → Only FAIR, POOR, DAMAGED (cannot improve to EXCELLENT)
   if (currentCondition === 'GOOD') {
-    return newLevel <= 3
+    return ['FAIR', 'POOR', 'DAMAGED'].includes(newCondition)
   }
   
-  // FAIR can go to POOR or DAMAGED (but not GOOD or EXCELLENT)
+  // FAIR → Only POOR, DAMAGED (cannot improve to GOOD or EXCELLENT)
   if (currentCondition === 'FAIR') {
-    return newLevel <= 2
+    return ['POOR', 'DAMAGED'].includes(newCondition)
   }
   
-  // POOR can go to DAMAGED (but not FAIR, GOOD, or EXCELLENT)
+  // POOR → Only DAMAGED (cannot improve to FAIR, GOOD, or EXCELLENT)
   if (currentCondition === 'POOR') {
-    return newLevel <= 1
+    return newCondition === 'DAMAGED'
   }
   
-  // DAMAGED can only stay DAMAGED or go to EXCELLENT (if restored)
+  // DAMAGED → Only DAMAGED (cannot improve at all - book is permanently damaged)
   if (currentCondition === 'DAMAGED') {
-    return newCondition === 'DAMAGED' || newCondition === 'EXCELLENT'
+    return newCondition === 'DAMAGED'
   }
   
   return false
@@ -78,7 +75,7 @@ export async function PATCH(
     // Validate the condition change
     if (!isValidConditionChange(book.condition as book_condition, data.newCondition.toUpperCase() as book_condition)) {
       return NextResponse.json(
-        { error: `Invalid condition change: ${book.condition} cannot be changed to ${data.newCondition}. Please check the condition hierarchy rules.` },
+        { error: `Invalid condition change: ${book.condition} cannot be changed to ${data.newCondition}. Books cannot improve in condition - only deteriorate or stay the same.` },
         { status: 400 }
       )
     }

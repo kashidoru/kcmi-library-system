@@ -27,64 +27,70 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log("Login API received body:", body);
     
-    const { username, password } = body;
+    const { username, password, idNumber } = body;
 
-    if (!username || !password) {
-      console.log("Missing username or password:", { username: !!username, password: !!password });
-      return json(request, { error: "Username and password are required" }, 400);
+    if ((!username && !idNumber) || !password) {
+      console.log("Missing credentials:", { username: !!username, idNumber: !!idNumber, password: !!password });
+      return json(request, { error: "Username/ID and password are required" }, 400);
     }
 
-    console.log("Login attempt for:", { username, password });
+    console.log("Login attempt for:", { username, idNumber, password });
 
-    // Handle both email and username inputs
+    // Detect mobile client
+    const ua = request.headers.get('user-agent') || '';
+    const clientHint = (request.headers.get('x-client-type') || '').toLowerCase();
+    const isMobileClient = clientHint === 'mobile' || /okhttp|reactnative|cordova|capacitor|expo|cfnetwork|iphone|android/i.test(ua);
+
     let email = username;
-    
-    // If username doesn't contain @, it might be a username that needs conversion
-    if (!username.includes('@')) {
-      // Check if it's a known username pattern
-      if (username.toLowerCase() === 'admin') {
-        email = 'admin@kcmi.edu';
-      } else if (username.toLowerCase() === 'librarian' || username.toLowerCase() === 'davie') {
-        email = 'davie@school.edu';
-      } else {
-        // For other usernames, try the school.edu format
-        email = `${username}@school.edu`;
+    let userQuery: any = { status: 'ACTIVE' as any };
+
+    // Mobile authentication using ID number
+    if (isMobileClient && idNumber) {
+      console.log("Mobile login with ID number:", idNumber);
+      userQuery.idNumber = idNumber;
+      userQuery.role = { in: ['STUDENT', 'TEACHER'] };
+    } else {
+      // Web authentication using email/username
+      // Handle both email and username inputs
+      if (!username.includes('@')) {
+        // Check if it's a known username pattern
+        if (username.toLowerCase() === 'admin') {
+          email = 'admin@kcmi.edu';
+        } else if (username.toLowerCase() === 'librarian' || username.toLowerCase() === 'davie') {
+          email = 'davie@school.edu';
+        } else {
+          // For other usernames, try the school.edu format
+          email = `${username}@school.edu`;
+        }
       }
+      userQuery.email = email;
     }
 
-    console.log("Login attempt for:", { username, email });
+    console.log("Login attempt for:", { username, email, idNumber, isMobileClient });
 
     // REQ101: Lockout check before any DB work
-    const key = (email || username || '').toLowerCase();
+    const lockoutKey = (email || idNumber || username || '').toLowerCase();
     const now = Date.now();
-    const rec = FAILED_ATTEMPTS.get(key);
+    const rec = FAILED_ATTEMPTS.get(lockoutKey);
     if (rec && rec.lockedUntil && now < rec.lockedUntil) {
       const remainingMs = rec.lockedUntil - now;
       const remainingMin = Math.ceil(remainingMs / 60000);
       return json(request, { error: `Account locked. Try again in ${remainingMin} minute(s).`, code: 'LOCKED' }, 429);
     }
 
-    // Find user in database - allow all roles but require ACTIVE status
+    // Find user in database
     const user = await prisma.user.findFirst({
-      where: {
-        email,
-        status: 'ACTIVE' as any,
-      },
+      where: userQuery,
     });
 
     if (!user) {
-      console.log("User not found for email:", email);
-      return json(request, { error: "Invalid username or password" }, 401);
+      console.log("User not found for credentials:", { email, idNumber });
+      return json(request, { error: "Invalid credentials" }, 401);
     }
 
-    console.log("User found:", { id: user.id, email: user.email, role: user.role });
+    console.log("User found:", { id: user.id, email: user.email, idNumber: user.idNumber, role: user.role });
 
     // Restrict WEB login to LIBRARIAN/ADMIN only (students/teachers use mobile)
-    // Allow mobile clients to login (detected via header or user-agent)
-    const ua = request.headers.get('user-agent') || '';
-    const clientHint = (request.headers.get('x-client-type') || '').toLowerCase();
-    const isMobileClient = clientHint === 'mobile' || /okhttp|reactnative|cordova|capacitor|expo|cfnetwork|iphone|android/i.test(ua);
-
     if (['STUDENT', 'TEACHER'].includes(String(user.role)) && !isMobileClient) {
       return json(request, { error: "Please login via the mobile app." }, 403);
     }
@@ -104,11 +110,11 @@ export async function POST(request: NextRequest) {
     }
     
     if (!isValidPassword) {
-      console.log("Invalid password for user:", email);
+      console.log("Invalid password for user:", { email, idNumber });
       // REQ101: Increment failed attempts and potentially lock
-      const current = FAILED_ATTEMPTS.get(key);
+      const current = FAILED_ATTEMPTS.get(lockoutKey);
       if (!current) {
-        FAILED_ATTEMPTS.set(key, { count: 1, firstAt: now });
+        FAILED_ATTEMPTS.set(lockoutKey, { count: 1, firstAt: now });
       } else {
         // Reset window after 15 minutes
         const windowExpired = now - current.firstAt > LOCK_MINUTES * 60000;
@@ -116,18 +122,18 @@ export async function POST(request: NextRequest) {
         // Lock if threshold reached within window
         if (next.count >= MAX_ATTEMPTS) {
           next.lockedUntil = now + LOCK_MINUTES * 60000;
-          FAILED_ATTEMPTS.set(key, next);
+          FAILED_ATTEMPTS.set(lockoutKey, next);
           return json(request, { error: `Account locked for ${LOCK_MINUTES} minutes due to multiple failed attempts.`, code: 'LOCKED' }, 429);
         }
-        FAILED_ATTEMPTS.set(key, next);
+        FAILED_ATTEMPTS.set(lockoutKey, next);
       }
-      return json(request, { error: "Invalid username or password" }, 401);
+      return json(request, { error: "Invalid credentials" }, 401);
     }
 
-    console.log("Login successful for user:", email);
+    console.log("Login successful for user:", { email, idNumber });
 
     // REQ101: Reset failed attempts on success
-    FAILED_ATTEMPTS.delete(key);
+    FAILED_ATTEMPTS.delete(lockoutKey);
 
     // Update last login using Prisma client to avoid raw SQL on serverless
     await prisma.user.update({

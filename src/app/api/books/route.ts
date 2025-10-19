@@ -37,10 +37,20 @@ export async function GET(request: Request) {
       whereClause.OR = [
         { title: { contains: search } },
         { author: { contains: search } },
+        { id: { contains: search } }, // Search by ID (which is now ISBN for regular books)
         { isbn: { contains: search } },
         { callNumber: { contains: search } },
         { category: { contains: search } },
+        { specialBookType: { contains: search } },
       ]
+    }
+
+    // Add special books filter
+    const specialBooksFilter = searchParams.get('specialBooks');
+    if (specialBooksFilter === 'only') {
+      whereClause.isSpecialBook = true;
+    } else if (specialBooksFilter === 'exclude') {
+      whereClause.isSpecialBook = false;
     }
 
     // Add availability filter
@@ -187,6 +197,8 @@ export async function GET(request: Request) {
         availableCopies: book.availableCopies,
         borrowedCopies: book.borrowedCopies,
         isbn: book.isbn,
+        isSpecialBook: (book as any).isSpecialBook,
+        specialBookType: (book as any).specialBookType,
         publicationYear: parseInt(book.year) || 2024,
         publisher: book.publisher,
         description: book.subtitle || '',
@@ -251,42 +263,45 @@ export async function POST(request: Request) {
     console.log('Books API: Received data:', data)
     
     // Basic guard rails
-    if (!data.isbn || !data.title || !data.author || !data.publisher) {
+    if (!data.title || !data.author || !data.publisher) {
       return NextResponse.json(
-        { error: 'Missing required fields: isbn, title, author, publisher' },
+        { error: 'Missing required fields: title, author, publisher' },
         { status: 400 }
       )
     }
 
-    // Check if ISBN already exists
-    const existingBook = await prisma.book.findUnique({
-      where: { isbn: String(data.isbn) },
-    })
+    // Determine book ID and special book status
+    let id: string;
+    let isSpecialBook = false;
+    let specialBookType: string | null = null;
 
-    if (existingBook) {
-      return NextResponse.json(
-        { error: 'A book with this ISBN already exists. Please use a different ISBN.' },
-        { status: 409 }
-      )
-    }
-
-    // Generate sequential ID if not provided
-    let id = data.id;
-    if (!id) {
-      // Get the highest existing book ID and increment it
-      const lastBook = await prisma.book.findFirst({
-        orderBy: { id: 'desc' },
-        select: { id: true }
-      });
+    if (data.isbn && data.isbn.trim() !== '') {
+      // Book has ISBN - use ISBN as ID
+      id = String(data.isbn).trim();
+      isSpecialBook = false;
       
-      if (lastBook && lastBook.id.startsWith('bk')) {
-        // Extract number from existing ID (e.g., "bk007" -> 7)
-        const lastNumber = parseInt(lastBook.id.replace('bk', ''));
-        const nextNumber = lastNumber + 1;
-        id = `bk${String(nextNumber).padStart(3, '0')}`;
-      } else {
-        // Start from bk001 if no existing books
-        id = 'bk001';
+      // Check if ISBN already exists
+      const existingBook = await prisma.book.findUnique({
+        where: { id: id },
+      });
+
+      if (existingBook) {
+        return NextResponse.json(
+          { error: 'A book with this ISBN already exists. Please use a different ISBN.' },
+          { status: 409 }
+        );
+      }
+    } else {
+      // Book has no ISBN - create special book ID
+      id = `SPECIAL-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
+      isSpecialBook = true;
+      specialBookType = data.specialBookType || 'General';
+      
+      if (!data.specialBookType) {
+        return NextResponse.json(
+          { error: 'Special book type is required when ISBN is not provided' },
+          { status: 400 }
+        );
       }
     }
 
@@ -294,9 +309,11 @@ export async function POST(request: Request) {
     const numberOfCopies = Number.isFinite(Number(data.copies)) ? Number(data.copies) : 1
 
     // Map form fields to database fields
-    const bookData = {
+    const bookData: any = {
       id,
-      isbn: String(data.isbn),
+      isbn: data.isbn ? String(data.isbn).trim() : null,
+      isSpecialBook,
+      specialBookType,
       title: String(data.title),
       subtitle: data.subtitle || null,
       author: String(data.author),

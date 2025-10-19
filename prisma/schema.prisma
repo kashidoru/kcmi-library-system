@@ -8,8 +8,10 @@ datasource db {
 }
 
 model book {
-  id                  String                  @id
-  isbn                String                  @unique(map: "Book_isbn_key")
+  id                  String                  @id  // Now stores ISBN or special identifier
+  isbn                String?                 @unique(map: "Book_isbn_key")  // Made optional for special books
+  isSpecialBook       Boolean                 @default(false)  // Flag for books without ISBN
+  specialBookType     String?                 // Type like "Manuscript", "Rare Book", "Thesis"
   title               String
   subtitle            String?
   author              String
@@ -214,6 +216,12 @@ model user {
   status                                                    user_status
   dateCreated                                               DateTime              @default(now())
   lastLogin                                                 DateTime?
+  // Email verification flow
+  emailVerifiedAt                                          DateTime?
+  emailVerificationToken                                   String?               @unique
+  emailVerificationExpires                                 DateTime?
+  preApprovedByLibrarian                                   Boolean              @default(false)
+  statusDetail                                              String?
   // School roster matching fields
   idNumber                                                  String?
   rosterMatched                                             Boolean              @default(false)
@@ -344,6 +352,10 @@ model lost_damaged_report {
   replacementBookCopyId                      String?
   replacementVerifiedDate                    DateTime?
   replacementVerifiedBy                      String?
+  recoveryDate                               DateTime?                           // When book was found/recovered
+  recoveryCondition                          String?                             // Condition when book was found
+  recoveryNotes                              String?                             // Notes about recovery
+  recoveredBy                                String?                             // User/librarian who marked as recovered
   createdAt                                  DateTime                            @default(now())
   updatedAt                                  DateTime                            @updatedAt
   bookcopy                                   bookcopy                            @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)

@@ -265,48 +265,39 @@ export class BookConditionService {
   }
 
   /**
-   * Validate condition change based on hierarchy rules
+   * Validate condition change based on strict hierarchy rules (no improvements allowed)
    */
   private static isValidConditionChange(
     currentCondition: book_condition,
     newCondition: book_condition
   ): boolean {
-    const CONDITION_HIERARCHY: Record<book_condition, number> = {
-      'EXCELLENT': 5,
-      'GOOD': 4,
-      'FAIR': 3,
-      'POOR': 2,
-      'DAMAGED': 1
-    }
-
-    const currentLevel = CONDITION_HIERARCHY[currentCondition]
-    const newLevel = CONDITION_HIERARCHY[newCondition]
-
-    // EXCELLENT can go to any condition
+    const HIERARCHY = { EXCELLENT: 5, GOOD: 4, FAIR: 3, POOR: 2, DAMAGED: 1 }
+    
+    // EXCELLENT → Any condition (can deteriorate to any level)
     if (currentCondition === 'EXCELLENT') {
       return true
     }
-
-    // GOOD can go to FAIR, POOR, or DAMAGED (but not EXCELLENT)
+    
+    // GOOD → Only FAIR, POOR, DAMAGED (cannot improve to EXCELLENT)
     if (currentCondition === 'GOOD') {
-      return newLevel <= 3
+      return ['FAIR', 'POOR', 'DAMAGED'].includes(newCondition)
     }
-
-    // FAIR can go to POOR or DAMAGED (but not GOOD or EXCELLENT)
+    
+    // FAIR → Only POOR, DAMAGED (cannot improve to GOOD or EXCELLENT)
     if (currentCondition === 'FAIR') {
-      return newLevel <= 2
+      return ['POOR', 'DAMAGED'].includes(newCondition)
     }
-
-    // POOR can go to DAMAGED (but not FAIR, GOOD, or EXCELLENT)
+    
+    // POOR → Only DAMAGED (cannot improve to FAIR, GOOD, or EXCELLENT)
     if (currentCondition === 'POOR') {
-      return newLevel <= 1
+      return newCondition === 'DAMAGED'
     }
-
-    // DAMAGED can only stay DAMAGED or go to EXCELLENT (if restored)
+    
+    // DAMAGED → Only DAMAGED (cannot improve at all - book is permanently damaged)
     if (currentCondition === 'DAMAGED') {
-      return newCondition === 'DAMAGED' || newCondition === 'EXCELLENT'
+      return newCondition === 'DAMAGED'
     }
-
+    
     return false
   }
 

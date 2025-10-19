@@ -4909,7 +4909,7 @@ export function BookInventoryEnhanced() {
             >
               Cancel
             </Button>
-            <Button 
+            <Button
               onClick={handleProcessRecovery}
               disabled={isRecoveryLoading}
             >
@@ -4919,7 +4919,9 @@ export function BookInventoryEnhanced() {
                   Restoring...
                 </>
               ) : (
-                `Restore ${selectedRecoveryItem?.type === "book" ? "Book" : "Copy"}`
+                `Restore ${
+                  selectedRecoveryItem?.type === "book" ? "Book" : "Copy"
+                }`
               )}
             </Button>
           </DialogFooter>

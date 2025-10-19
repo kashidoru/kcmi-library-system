@@ -154,27 +154,27 @@ export function Sidebar({
   return (
     <div
       className={`${
-        collapsed ? "w-20" : "w-56"
-      } bg-white border-r border-slate-200 flex flex-col transition-all duration-200`}
+        collapsed ? "w-20" : "w-64"
+      } purity-sidebar flex flex-col transition-all duration-300 ease-in-out`}
     >
       {/* Header */}
-      <div className="p-6 border-b border-slate-200 bg-white">
-        <div className="flex items-center space-x-3">
+      <div className="purity-card-header">
+        <div className="flex items-center space-x-4">
           <button
             type="button"
             onClick={() => setCollapsed(!collapsed)}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+            className="w-14 h-14 bg-gradient-to-br from-brand-600 to-brand-700 rounded-xl flex items-center justify-center shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-400 transition-all duration-200"
           >
-            <Home className="w-7 h-7 text-white" />
+            <Home className="w-8 h-8 text-white" />
           </button>
           {!collapsed && (
             <div>
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-xl font-bold text-sidebar-foreground">
                 Library Management
               </h2>
-              <p className="text-sm text-slate-600 font-medium">
+              <p className="text-sm text-sidebar-foreground/70 font-medium">
                 King's College of Marbel
               </p>
             </div>
@@ -183,17 +183,17 @@ export function Sidebar({
       </div>
 
       {/* Navigation */}
-      <ScrollArea className="flex-1 py-3">
-        <div className="px-2 space-y-1">
+      <ScrollArea className="flex-1 py-4">
+        <div className="px-3 space-y-2">
           {modules.map((module) => (
             <div key={module.id} className="space-y-1">
               <Button
                 variant="ghost"
                 title={module.name}
-                className={`w-full justify-start px-3 py-2 h-auto rounded-lg transition-colors group items-start relative ${
+                className={`w-full justify-start px-4 py-3 h-auto rounded-xl transition-all duration-200 group items-start relative ${
                   activeModule === module.id && !activeSubmodule
-                    ? "bg-slate-100 text-slate-900 shadow-sm"
-                    : "text-slate-700 hover:bg-slate-50"
+                    ? "purity-sidebar-item-active"
+                    : "purity-sidebar-item"
                 }`}
                 onClick={() => {
                   if (module.submodules.length > 0) {
@@ -214,19 +214,19 @@ export function Sidebar({
                 <module.icon
                   className={`w-5 h-5 ${
                     collapsed ? "" : "mr-3"
-                  } text-slate-600`}
+                  } text-sidebar-foreground/70 group-hover:text-sidebar-foreground transition-colors duration-200`}
                 />
                 {!collapsed && (
-                  <span className="flex-1 text-left font-medium whitespace-normal break-words leading-snug">
+                  <span className="flex-1 text-left font-semibold whitespace-normal break-words leading-snug text-sidebar-foreground">
                     {module.name}
                   </span>
                 )}
                 {module.submodules.length > 0 &&
                   !collapsed &&
                   (expandedModules.includes(module.id) ? (
-                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                    <ChevronDown className="w-4 h-4 text-sidebar-foreground/50" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className="w-4 h-4 text-sidebar-foreground/50" />
                   ))}
                 {!collapsed && module.badgeCount && module.badgeCount > 0 && (
                   <NotificationBadge count={module.badgeCount} />
@@ -236,15 +236,15 @@ export function Sidebar({
               {module.submodules.length > 0 &&
                 expandedModules.includes(module.id) &&
                 !collapsed && (
-                  <div className="ml-6 mt-1 space-y-1 border-l border-slate-200 pl-3">
+                  <div className="ml-6 mt-2 space-y-1 border-l-2 border-sidebar-border pl-4">
                     {module.submodules.map((submodule) => (
                       <Button
                         key={submodule.id}
                         variant="ghost"
-                        className={`w-full justify-start p-2 h-auto text-sm rounded-lg transition-colors relative ${
+                        className={`w-full justify-start p-3 h-auto text-sm rounded-lg transition-all duration-200 relative ${
                           activeSubmodule === submodule.id
-                            ? "bg-slate-100 text-slate-900"
-                            : "text-slate-600 hover:bg-slate-50"
+                            ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+                            : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                         }`}
                         onClick={() => {
                           if (module.id === "reports") {
@@ -277,21 +277,21 @@ export function Sidebar({
       </ScrollArea>
 
       {/* Special Profile Section - Bottom Left */}
-      <div className="border-t border-slate-200 bg-white p-3">
+      <div className="border-t border-sidebar-border bg-sidebar-background p-4">
         <Button
           variant="ghost"
-          className={`w-full justify-start p-2 h-auto rounded-md transition-colors group ${
+          className={`w-full justify-start p-3 h-auto rounded-xl transition-all duration-200 group ${
             activeModule === "librarian-profile"
-              ? "bg-slate-100 text-slate-900"
-              : "text-slate-700 hover:bg-slate-50"
+              ? "purity-sidebar-item-active"
+              : "purity-sidebar-item"
           }`}
           onClick={() => handleModuleClick("librarian-profile")}
         >
           <User
-            className={`w-5 h-5 ${collapsed ? "" : "mr-3"} text-slate-600`}
+            className={`w-5 h-5 ${collapsed ? "" : "mr-3"} text-sidebar-foreground/70 group-hover:text-sidebar-foreground transition-colors duration-200`}
           />
           {!collapsed && (
-            <span className="flex-1 text-left font-semibold">My Profile</span>
+            <span className="flex-1 text-left font-semibold text-sidebar-foreground">My Profile</span>
           )}
         </Button>
         {/* Collapse button removed; the Home icon in the header is now the toggle */}

@@ -63,7 +63,13 @@ export function Header({
         <div className="flex items-center space-x-4">
           <div className="flex items-center space-x-4">
             <div className="w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-brand-500 to-brand-600 flex items-center justify-center shadow-md">
-              <BookOpen className="w-6 h-6 text-white" />
+              <Image 
+                src="/images/logo.png" 
+                alt="KCMI Logo" 
+                width={24} 
+                height={24}
+                className="w-6 h-6 object-contain"
+              />
             </div>
             <div>
               <h1 className="text-lg font-bold text-card-foreground">

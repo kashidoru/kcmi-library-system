@@ -21,6 +21,7 @@ import {
   User,
   UserCheck,
 } from "lucide-react";
+import Image from "next/image";
 
 interface SidebarProps {
   activeModule: string;
@@ -165,9 +166,15 @@ export function Sidebar({
             onClick={() => setCollapsed(!collapsed)}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="w-14 h-14 bg-gradient-to-br from-brand-600 to-brand-700 rounded-xl flex items-center justify-center shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-400 transition-all duration-200"
+            className="w-14 h-14 bg-gradient-to-br from-brand-600 to-brand-700 rounded-xl flex items-center justify-center shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-400 transition-all duration-200 overflow-hidden"
           >
-            <Home className="w-8 h-8 text-white" />
+            <Image 
+              src="/images/logo.png" 
+              alt="KCMI Logo" 
+              width={32} 
+              height={32}
+              className="w-8 h-8 object-contain"
+            />
           </button>
           {!collapsed && (
             <div>
@@ -216,11 +223,11 @@ export function Sidebar({
                     collapsed ? "" : "mr-3"
                   } text-muted-foreground group-hover:text-foreground transition-colors duration-200`}
                 />
-                {!collapsed && (
-                  <span className="flex-1 text-left font-semibold whitespace-normal break-words leading-snug text-foreground">
-                    {module.name}
-                  </span>
-                )}
+                <span className={`flex-1 text-left font-semibold whitespace-normal break-words leading-snug text-foreground ${
+                  collapsed ? "sr-only" : ""
+                }`}>
+                  {module.name}
+                </span>
                 {module.submodules.length > 0 &&
                   !collapsed &&
                   (expandedModules.includes(module.id) ? (

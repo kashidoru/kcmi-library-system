@@ -4,7 +4,7 @@ export async function GET(request: NextRequest) {
   try {
     // Read from environment to allow updating without code changes
     const envUrl = process.env.ANDROID_APK_URL;
-    const fallbackUrl = "https://expo.dev/artifacts/eas/3p5hFDiSWBGypkZ4hAh1Rg.apk";
+    const fallbackUrl = "https://expo.dev/artifacts/eas/rRY66CADxsKLuY8xy1BSP2.apk";
     const apkUrl = (envUrl && envUrl.trim().length > 0) ? envUrl : fallbackUrl;
 
     return NextResponse.redirect(apkUrl);

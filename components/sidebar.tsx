@@ -168,10 +168,10 @@ export function Sidebar({
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className="w-16 h-16 rounded-full flex items-center justify-center shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-400 transition-all duration-200 overflow-hidden"
           >
-            <Image 
-              src="/images/logo.png" 
-              alt="KCMI Logo" 
-              width={48} 
+            <Image
+              src="/images/logo.png"
+              alt="KCMI Logo"
+              width={48}
               height={48}
               className="w-12 h-12 object-contain rounded-full"
             />
@@ -219,9 +219,7 @@ export function Sidebar({
                 }}
               >
                 <module.icon
-                  className={`w-5 h-5 ${
-                    collapsed ? "" : "mr-3"
-                  } ${
+                  className={`w-5 h-5 ${collapsed ? "" : "mr-3"} ${
                     activeModule === module.id && !activeSubmodule
                       ? "text-primary-foreground"
                       : "text-muted-foreground group-hover:text-foreground"

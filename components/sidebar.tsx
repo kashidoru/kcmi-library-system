@@ -171,10 +171,10 @@ export function Sidebar({
           </button>
           {!collapsed && (
             <div>
-              <h2 className="text-xl font-bold text-sidebar-foreground">
+              <h2 className="text-xl font-bold text-foreground">
                 Library Management
               </h2>
-              <p className="text-sm text-sidebar-foreground/70 font-medium">
+              <p className="text-sm text-muted-foreground font-medium">
                 King's College of Marbel
               </p>
             </div>
@@ -214,19 +214,19 @@ export function Sidebar({
                 <module.icon
                   className={`w-5 h-5 ${
                     collapsed ? "" : "mr-3"
-                  } text-sidebar-foreground/70 group-hover:text-sidebar-foreground transition-colors duration-200`}
+                  } text-muted-foreground group-hover:text-foreground transition-colors duration-200`}
                 />
                 {!collapsed && (
-                  <span className="flex-1 text-left font-semibold whitespace-normal break-words leading-snug text-sidebar-foreground">
+                  <span className="flex-1 text-left font-semibold whitespace-normal break-words leading-snug text-foreground">
                     {module.name}
                   </span>
                 )}
                 {module.submodules.length > 0 &&
                   !collapsed &&
                   (expandedModules.includes(module.id) ? (
-                    <ChevronDown className="w-4 h-4 text-sidebar-foreground/50" />
+                    <ChevronDown className="w-4 h-4 text-muted-foreground" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-sidebar-foreground/50" />
+                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
                   ))}
                 {!collapsed && module.badgeCount && module.badgeCount > 0 && (
                   <NotificationBadge count={module.badgeCount} />
@@ -236,15 +236,15 @@ export function Sidebar({
               {module.submodules.length > 0 &&
                 expandedModules.includes(module.id) &&
                 !collapsed && (
-                  <div className="ml-6 mt-2 space-y-1 border-l-2 border-sidebar-border pl-4">
+                  <div className="ml-6 mt-2 space-y-1 border-l-2 border-border pl-4">
                     {module.submodules.map((submodule) => (
                       <Button
                         key={submodule.id}
                         variant="ghost"
                         className={`w-full justify-start p-3 h-auto text-sm rounded-lg transition-all duration-200 relative ${
                           activeSubmodule === submodule.id
-                            ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                            : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            ? "bg-accent text-accent-foreground shadow-sm"
+                            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                         }`}
                         onClick={() => {
                           if (module.id === "reports") {
@@ -277,7 +277,7 @@ export function Sidebar({
       </ScrollArea>
 
       {/* Special Profile Section - Bottom Left */}
-      <div className="border-t border-sidebar-border bg-sidebar-background p-4">
+      <div className="border-t border-border bg-card p-4">
         <Button
           variant="ghost"
           className={`w-full justify-start p-3 h-auto rounded-xl transition-all duration-200 group ${
@@ -288,10 +288,14 @@ export function Sidebar({
           onClick={() => handleModuleClick("librarian-profile")}
         >
           <User
-            className={`w-5 h-5 ${collapsed ? "" : "mr-3"} text-sidebar-foreground/70 group-hover:text-sidebar-foreground transition-colors duration-200`}
+            className={`w-5 h-5 ${
+              collapsed ? "" : "mr-3"
+            } text-muted-foreground group-hover:text-foreground transition-colors duration-200`}
           />
           {!collapsed && (
-            <span className="flex-1 text-left font-semibold text-sidebar-foreground">My Profile</span>
+            <span className="flex-1 text-left font-semibold text-foreground">
+              My Profile
+            </span>
           )}
         </Button>
         {/* Collapse button removed; the Home icon in the header is now the toggle */}

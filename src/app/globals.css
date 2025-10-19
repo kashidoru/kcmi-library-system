@@ -234,15 +234,15 @@ html[style*="visibility: hidden"] {
   
   /* Purity UI Sidebar Styles */
   .purity-sidebar {
-    @apply bg-sidebar-background border-r border-sidebar-border;
+    @apply bg-card border-r border-border;
   }
   
   .purity-sidebar-item {
-    @apply flex items-center px-4 py-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground rounded-lg transition-all duration-200;
+    @apply flex items-center px-4 py-3 text-foreground hover:bg-accent hover:text-accent-foreground rounded-lg transition-all duration-200;
   }
   
   .purity-sidebar-item-active {
-    @apply bg-sidebar-primary text-sidebar-primary-foreground shadow-sm;
+    @apply bg-primary text-primary-foreground shadow-sm;
   }
   
   /* Purity UI Button Styles */

@@ -1961,10 +1961,7 @@ export function ReportsAnalysis({
                         : 0;
 
                       return (
-                        <TableRow
-                          key={item.id}
-                          className="purity-table-row"
-                        >
+                        <TableRow key={item.id} className="purity-table-row">
                           <TableCell className="purity-table-cell">
                             <div className="space-y-2">
                               <div className="font-semibold text-foreground">
@@ -1993,7 +1990,10 @@ export function ReportsAnalysis({
                                 </div>
                               )}
                               {item.user?.role && (
-                                <Badge variant="outline" className="text-xs purity-badge">
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs purity-badge"
+                                >
                                   {item.user.role}
                                 </Badge>
                               )}
@@ -2002,16 +2002,22 @@ export function ReportsAnalysis({
                           <TableCell className="purity-table-cell">
                             <div className="space-y-2">
                               <div className="text-sm">
-                                <span className="text-muted-foreground">Borrowed:</span>
+                                <span className="text-muted-foreground">
+                                  Borrowed:
+                                </span>
                                 <span className="ml-2 font-medium text-foreground">
                                   {borrowDate.toLocaleDateString()}
                                 </span>
                               </div>
                               <div className="text-sm">
-                                <span className="text-muted-foreground">Due:</span>
+                                <span className="text-muted-foreground">
+                                  Due:
+                                </span>
                                 <span
                                   className={`ml-2 font-medium ${
-                                    isOverdue ? "text-error-600" : "text-foreground"
+                                    isOverdue
+                                      ? "text-error-600"
+                                      : "text-foreground"
                                   }`}
                                 >
                                   {dueDate.toLocaleDateString()}

@@ -192,6 +192,8 @@ export function BookInventoryEnhanced() {
     type: "book" | "copy";
     item: Book | BookCopy;
   } | null>(null);
+  const [isRecoveryLoading, setIsRecoveryLoading] = useState(false);
+  const [isArchiveLoading, setIsArchiveLoading] = useState<string | null>(null);
 
   // Pagination state
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -1715,6 +1717,7 @@ export function BookInventoryEnhanced() {
       return;
     }
 
+    setIsArchiveLoading(copy.id);
     try {
       console.log(
         "Sending archive request for copy:",
@@ -1763,6 +1766,8 @@ export function BookInventoryEnhanced() {
           error instanceof Error ? error.message : "Failed to archive copy",
         variant: "destructive",
       });
+    } finally {
+      setIsArchiveLoading(null);
     }
   };
 
@@ -2386,6 +2391,7 @@ export function BookInventoryEnhanced() {
       return;
     }
 
+    setIsRecoveryLoading(true);
     try {
       const endpoint =
         selectedRecoveryItem.type === "book"
@@ -2434,6 +2440,8 @@ export function BookInventoryEnhanced() {
           error instanceof Error ? error.message : "Failed to restore item",
         variant: "destructive",
       });
+    } finally {
+      setIsRecoveryLoading(false);
     }
   };
 
@@ -3424,10 +3432,18 @@ export function BookInventoryEnhanced() {
                                   disabled={
                                     !(selectedCopy?.id === copy.id
                                       ? selectedCopy?.archiveReason || ""
-                                      : copy.archiveReason || "")
+                                      : copy.archiveReason || "") ||
+                                    isArchiveLoading === copy.id
                                   }
                                 >
-                                  Archive Copy
+                                  {isArchiveLoading === copy.id ? (
+                                    <>
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      Archiving...
+                                    </>
+                                  ) : (
+                                    "Archive Copy"
+                                  )}
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
@@ -4893,8 +4909,18 @@ export function BookInventoryEnhanced() {
             >
               Cancel
             </Button>
-            <Button onClick={handleProcessRecovery}>
-              Restore {selectedRecoveryItem?.type === "book" ? "Book" : "Copy"}
+            <Button 
+              onClick={handleProcessRecovery}
+              disabled={isRecoveryLoading}
+            >
+              {isRecoveryLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Restoring...
+                </>
+              ) : (
+                `Restore ${selectedRecoveryItem?.type === "book" ? "Book" : "Copy"}`
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

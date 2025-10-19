@@ -1426,139 +1426,107 @@ export function ReportsAnalysis({
     if (!analyticsData || !analyticsData.monthlyTrend) return null;
 
     const trendData = analyticsData.monthlyTrend;
-    if (!trendData.monthly || trendData.monthly.length === 0) return null;
+    if (!trendData.weekly || trendData.weekly.length === 0) return null;
 
-    const monthlyLabels = trendData.monthly.map(([month]: [string, any]) => {
-      const [year, monthNum] = month.split("-");
-      const date = new Date(parseInt(year), parseInt(monthNum) - 1);
-      return date.toLocaleDateString("en-US", {
-        month: "short",
-        year: "2-digit",
-      });
+    const weeklyLabels = trendData.weekly.map(([week]: [string, any]) => {
+      const [year, weekNum] = week.split("-W");
+      return `W${weekNum}`;
     });
-    const monthlyValues = trendData.monthly.map(
-      ([, value]: [string, any]) => value
-    );
-
-    const weeklyLabels =
-      trendData.weekly?.map(([week]: [string, any]) => {
-        const [year, weekNum] = week.split("-W");
-        return `W${weekNum}`;
-      }) || [];
-    const weeklyValues =
-      trendData.weekly?.map(([, value]: [string, any]) => value) || [];
+    const weeklyValues = trendData.weekly.map(([, value]: [string, any]) => value);
 
     return (
       <div className="space-y-6 mb-6">
-        {/* Monthly Trend */}
+        {/* Weekly Trend */}
         <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-gray-800">
-              <TrendingUp className="w-5 h-5 text-gray-700" />
-              Monthly Trend Analysis
+              <BarChart3 className="w-5 h-5 text-gray-700" />
+              Weekly Trend Analysis
             </CardTitle>
             <CardDescription className="text-gray-600">
-              Data trends over the last 6 months (Average:{" "}
-              {trendData.averagePerMonth} per month)
+              Data trends over the last 12 weeks (Average:{" "}
+              {trendData.averagePerWeek} per week)
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Chart
-              type="bar"
+              type="line"
               className="h-64"
               data={{
-                labels: monthlyLabels,
+                labels: weeklyLabels,
                 datasets: [
                   {
-                    label: "Monthly Count",
-                    data: monthlyValues,
-                    borderColor: "#2563eb",
-                    backgroundColor: "rgba(37, 99, 235, 0.75)",
-                    borderWidth: 1,
-                    barThickness: 24,
-                    hoverBackgroundColor: "rgba(37, 99, 235, 0.9)",
+                    label: "Weekly Count",
+                    data: weeklyValues,
+                    borderColor: "#059669",
+                    backgroundColor: "rgba(5, 150, 105, 0.1)",
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: "#059669",
+                    pointBorderColor: "#ffffff",
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
                   },
                 ],
               }}
               options={{
                 plugins: {
-                  legend: { display: false },
-                  tooltip: { enabled: true },
+                  legend: { 
+                    display: true,
+                    position: 'top',
+                    labels: {
+                      usePointStyle: true,
+                      padding: 20,
+                      font: {
+                        size: 12,
+                        weight: '500'
+                      }
+                    }
+                  },
+                  tooltip: { 
+                    enabled: true,
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    titleColor: 'white',
+                    bodyColor: 'white',
+                    borderColor: '#059669',
+                    borderWidth: 1
+                  },
                 },
                 scales: {
                   x: {
                     grid: { color: "#e5e7eb" },
                     ticks: { color: "#374151" },
+                    title: {
+                      display: true,
+                      text: 'Week Number',
+                      color: '#6b7280',
+                      font: {
+                        size: 12,
+                        weight: '500'
+                      }
+                    }
                   },
                   y: {
                     grid: { color: "#e5e7eb" },
                     ticks: { color: "#374151" },
                     beginAtZero: true,
                     precision: 0,
+                    title: {
+                      display: true,
+                      text: 'Count',
+                      color: '#6b7280',
+                      font: {
+                        size: 12,
+                        weight: '500'
+                      }
+                    }
                   },
                 },
               }}
             />
           </CardContent>
         </Card>
-
-        {/* Weekly Trend (if data available) */}
-        {trendData.weekly && trendData.weekly.length > 0 && (
-          <Card className="border-0 shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-gray-800">
-                <BarChart3 className="w-5 h-5 text-gray-700" />
-                Weekly Trend Analysis
-              </CardTitle>
-              <CardDescription className="text-gray-600">
-                Data trends over the last 12 weeks (Average:{" "}
-                {trendData.averagePerWeek} per week)
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Chart
-                type="line"
-                className="h-64"
-                data={{
-                  labels: weeklyLabels,
-                  datasets: [
-                    {
-                      label: "Weekly Count",
-                      data: weeklyValues,
-                      borderColor: "#059669",
-                      backgroundColor: "rgba(5, 150, 105, 0.1)",
-                      borderWidth: 2,
-                      fill: true,
-                      tension: 0.4,
-                      pointBackgroundColor: "#059669",
-                      pointBorderColor: "#ffffff",
-                      pointBorderWidth: 2,
-                      pointRadius: 4,
-                    },
-                  ],
-                }}
-                options={{
-                  plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: true },
-                  },
-                  scales: {
-                    x: {
-                      grid: { color: "#e5e7eb" },
-                      ticks: { color: "#374151" },
-                    },
-                    y: {
-                      grid: { color: "#e5e7eb" },
-                      ticks: { color: "#374151" },
-                      beginAtZero: true,
-                      precision: 0,
-                    },
-                  },
-                }}
-              />
-            </CardContent>
-          </Card>
-        )}
 
         {/* Trend Summary */}
         <Card className="border-0 shadow-sm">
@@ -1568,22 +1536,16 @@ export function ReportsAnalysis({
               Trend Summary
             </CardTitle>
             <CardDescription className="text-gray-600">
-              Key insights from the trend analysis
+              Key insights from the weekly trend analysis
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="text-center p-4 bg-blue-50 rounded-lg">
-                <div className="text-2xl font-bold text-blue-600">
-                  {trendData.totalMonths}
-                </div>
-                <div className="text-sm text-blue-700">Months with Data</div>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="text-center p-4 bg-green-50 rounded-lg">
                 <div className="text-2xl font-bold text-green-600">
-                  {trendData.averagePerMonth}
+                  {trendData.totalWeeks}
                 </div>
-                <div className="text-sm text-green-700">Avg per Month</div>
+                <div className="text-sm text-green-700">Weeks with Data</div>
               </div>
               <div className="text-center p-4 bg-purple-50 rounded-lg">
                 <div className="text-2xl font-bold text-purple-600">
@@ -1631,74 +1593,106 @@ export function ReportsAnalysis({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Pie Chart Visualization */}
-            <div className="flex items-center justify-center">
-              <div className="relative w-48 h-48">
-                <svg className="w-full h-full" viewBox="0 0 100 100">
-                  {categories.map(
-                    ([category, count]: [string, number], index) => {
-                      const total = categories.reduce(
-                        (sum, [, c]) => sum + (c as number),
-                        0
-                      );
-                      const percentage = (count / total) * 100;
-                      const startAngle = categories
-                        .slice(0, index)
-                        .reduce((sum, [, c]) => sum + (c / total) * 360, 0);
-                      const endAngle = startAngle + (count / total) * 360;
-
-                      const x1 =
-                        50 + 40 * Math.cos((startAngle * Math.PI) / 180);
-                      const y1 =
-                        50 + 40 * Math.sin((startAngle * Math.PI) / 180);
-                      const x2 = 50 + 40 * Math.cos((endAngle * Math.PI) / 180);
-                      const y2 = 50 + 40 * Math.sin((endAngle * Math.PI) / 180);
-
-                      const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
-
-                      const colorMap: { [key: string]: string } = {
-                        "bg-blue-600": "#2563eb",
-                        "bg-emerald-600": "#059669",
-                        "bg-amber-600": "#d97706",
-                        "bg-rose-600": "#e11d48",
-                        "bg-violet-600": "#7c3aed",
-                        "bg-sky-600": "#0284c7",
-                        "bg-teal-600": "#0d9488",
-                        "bg-stone-600": "#57534e",
-                      };
-
-                      return (
-                        <path
-                          key={category}
-                          d={`M 50 50 L ${x1} ${y1} A 40 40 0 ${largeArcFlag} 1 ${x2} ${y2} Z`}
-                          fill={colorMap[colors[index % colors.length]]}
-                          className="opacity-80 hover:opacity-100 transition-opacity"
-                        />
-                      );
-                    }
-                  )}
-                </svg>
+          <div className="space-y-4">
+            {/* Chart Legend */}
+            <div className="bg-gray-50 p-4 rounded-lg">
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Chart Legend</h4>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                {categories.map(([category, count]: [string, number], index) => {
+                  const total = categories.reduce((sum, [, c]) => sum + (c as number), 0);
+                  const percentage = ((count / total) * 100).toFixed(1);
+                  return (
+                    <div key={category} className="flex items-center gap-2 text-xs">
+                      <div
+                        className={`w-3 h-3 rounded-full ${
+                          colors[index % colors.length]
+                        }`}
+                      ></div>
+                      <span className="text-gray-600 truncate">{category}</span>
+                      <span className="text-gray-500 font-medium">{percentage}%</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Legend */}
-            <div className="space-y-2">
-              {categories.map(([category, count]: [string, number], index) => (
-                <div key={category} className="flex items-center gap-3">
-                  <div
-                    className={`w-4 h-4 rounded-full ${
-                      colors[index % colors.length]
-                    }`}
-                  ></div>
-                  <span className="text-sm font-medium text-gray-700">
-                    {category}
-                  </span>
-                  <span className="text-sm text-gray-500 ml-auto">
-                    {count} books
-                  </span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Pie Chart Visualization */}
+              <div className="flex items-center justify-center">
+                <div className="relative w-48 h-48">
+                  <svg className="w-full h-full" viewBox="0 0 100 100">
+                    {categories.map(
+                      ([category, count]: [string, number], index) => {
+                        const total = categories.reduce(
+                          (sum, [, c]) => sum + (c as number),
+                          0
+                        );
+                        const percentage = (count / total) * 100;
+                        const startAngle = categories
+                          .slice(0, index)
+                          .reduce((sum, [, c]) => sum + (c / total) * 360, 0);
+                        const endAngle = startAngle + (count / total) * 360;
+
+                        const x1 =
+                          50 + 40 * Math.cos((startAngle * Math.PI) / 180);
+                        const y1 =
+                          50 + 40 * Math.sin((startAngle * Math.PI) / 180);
+                        const x2 = 50 + 40 * Math.cos((endAngle * Math.PI) / 180);
+                        const y2 = 50 + 40 * Math.sin((endAngle * Math.PI) / 180);
+
+                        const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
+
+                        const colorMap: { [key: string]: string } = {
+                          "bg-blue-600": "#2563eb",
+                          "bg-emerald-600": "#059669",
+                          "bg-amber-600": "#d97706",
+                          "bg-rose-600": "#e11d48",
+                          "bg-violet-600": "#7c3aed",
+                          "bg-sky-600": "#0284c7",
+                          "bg-teal-600": "#0d9488",
+                          "bg-stone-600": "#57534e",
+                        };
+
+                        return (
+                          <path
+                            key={category}
+                            d={`M 50 50 L ${x1} ${y1} A 40 40 0 ${largeArcFlag} 1 ${x2} ${y2} Z`}
+                            fill={colorMap[colors[index % colors.length]]}
+                            className="opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
+                          />
+                        );
+                      }
+                    )}
+                  </svg>
                 </div>
-              ))}
+              </div>
+
+              {/* Detailed Legend */}
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-gray-700">Category Breakdown</h4>
+                {categories.map(([category, count]: [string, number], index) => {
+                  const total = categories.reduce((sum, [, c]) => sum + (c as number), 0);
+                  const percentage = ((count / total) * 100).toFixed(1);
+                  return (
+                    <div key={category} className="flex items-center justify-between p-2 bg-white rounded border">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-4 h-4 rounded-full ${
+                            colors[index % colors.length]
+                          }`}
+                        ></div>
+                        <span className="text-sm font-medium text-gray-700">
+                          {category}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-semibold text-gray-900">{count}</div>
+                        <div className="text-xs text-gray-500">{percentage}%</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </CardContent>
@@ -1774,29 +1768,64 @@ export function ReportsAnalysis({
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {statusEntries.map(([status, count], index) => {
-              const total = statusEntries.reduce((sum, [, c]) => sum + c, 0);
-              const percentage = total > 0 ? (count / total) * 100 : 0;
+            {/* Chart Legend */}
+            <div className="bg-gray-50 p-4 rounded-lg">
+              <h4 className="text-sm font-semibold text-gray-700 mb-3">Status Legend</h4>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                {statusEntries.map(([status, count], index) => {
+                  const total = statusEntries.reduce((sum, [, c]) => sum + c, 0);
+                  const percentage = total > 0 ? ((count / total) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={status} className="flex items-center gap-2 text-xs">
+                      <div
+                        className={`w-3 h-3 rounded-full ${
+                          colors[index % colors.length]
+                        }`}
+                      ></div>
+                      <span className="text-gray-600 truncate">{status}</span>
+                      <span className="text-gray-500 font-medium">{percentage}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
-              return (
-                <div key={status} className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="font-medium text-gray-700">{status}</span>
-                    <span className="text-gray-500">
-                      {count} ({percentage.toFixed(1)}%)
-                    </span>
+            {/* Status Bars */}
+            <div className="space-y-4">
+              {statusEntries.map(([status, count], index) => {
+                const total = statusEntries.reduce((sum, [, c]) => sum + c, 0);
+                const percentage = total > 0 ? (count / total) * 100 : 0;
+
+                return (
+                  <div key={status} className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`w-3 h-3 rounded-full ${
+                            colors[index % colors.length]
+                          }`}
+                        ></div>
+                        <span className="font-medium text-gray-700">{status}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-semibold text-gray-900">{count}</span>
+                        <span className="text-gray-500 ml-2">
+                          ({percentage.toFixed(1)}%)
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-3">
+                      <div
+                        className={`${
+                          colors[index % colors.length]
+                        } h-3 rounded-full transition-all duration-500 ease-out`}
+                        style={{ width: `${percentage}%` }}
+                      ></div>
+                    </div>
                   </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className={`${
-                        colors[index % colors.length]
-                      } h-2 rounded-full transition-all duration-300`}
-                      style={{ width: `${percentage}%` }}
-                    ></div>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -1839,57 +1868,113 @@ export function ReportsAnalysis({
     switch (selectedReport) {
       case "total-borrowed":
         return (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-gray-800">
+          <Card className="border-0 shadow-lg">
+            <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b">
+              <CardTitle className="text-gray-800 flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-blue-600" />
                 Total Borrowed Books Data
               </CardTitle>
               <CardDescription className="text-gray-600">
-                Complete view of all borrowing transactions
+                Complete view of all borrowing transactions with enhanced details
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="text-gray-700">Book Title</TableHead>
-                    <TableHead className="text-gray-700">Borrower</TableHead>
-                    <TableHead className="text-gray-700">Borrow Date</TableHead>
-                    <TableHead className="text-gray-700">Due Date</TableHead>
-                    <TableHead className="text-gray-700">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {safeReportData.slice(0, 10).map((item: any) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="text-gray-900">
-                        {item.book?.title || "Unknown"}
-                      </TableCell>
-                      <TableCell className="text-gray-900">
-                        {item.user
-                          ? `${item.user.firstName} ${item.user.lastName}`
-                          : "Unknown"}
-                      </TableCell>
-                      <TableCell className="text-gray-600">
-                        {new Date(item.borrowDate).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-gray-600">
-                        {new Date(item.dueDate).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            item.status === "ACTIVE" ? "default" : "secondary"
-                          }
-                          className="text-xs"
-                        >
-                          {item.status}
-                        </Badge>
-                      </TableCell>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-gray-50">
+                    <TableRow>
+                      <TableHead className="text-gray-700 font-semibold">Book Details</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Borrower Info</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Transaction Dates</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Status & Duration</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {safeReportData.slice(0, 10).map((item: any) => {
+                      const borrowDate = new Date(item.borrowDate);
+                      const dueDate = new Date(item.dueDate);
+                      const today = new Date();
+                      const isOverdue = item.status === "ACTIVE" && dueDate < today;
+                      const daysOverdue = isOverdue ? Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)) : 0;
+                      
+                      return (
+                        <TableRow key={item.id} className="hover:bg-gray-50 transition-colors">
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="font-semibold text-gray-900">
+                                {item.book?.title || "Unknown Book"}
+                              </div>
+                              <div className="text-sm text-gray-600">
+                                {item.book?.author || "Unknown Author"}
+                              </div>
+                              {item.book?.isbn && (
+                                <div className="text-xs text-gray-500">
+                                  ISBN: {item.book.isbn}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="font-medium text-gray-900">
+                                {item.user
+                                  ? `${item.user.firstName} ${item.user.lastName}`
+                                  : "Unknown User"}
+                              </div>
+                              {item.user?.idNumber && (
+                                <div className="text-sm text-gray-600">
+                                  ID: {item.user.idNumber}
+                                </div>
+                              )}
+                              {item.user?.role && (
+                                <Badge variant="outline" className="text-xs">
+                                  {item.user.role}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="text-sm">
+                                <span className="text-gray-500">Borrowed:</span>
+                                <span className="ml-2 font-medium text-gray-900">
+                                  {borrowDate.toLocaleDateString()}
+                                </span>
+                              </div>
+                              <div className="text-sm">
+                                <span className="text-gray-500">Due:</span>
+                                <span className={`ml-2 font-medium ${isOverdue ? 'text-red-600' : 'text-gray-900'}`}>
+                                  {dueDate.toLocaleDateString()}
+                                </span>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-2">
+                              <Badge
+                                variant={item.status === "ACTIVE" ? (isOverdue ? "destructive" : "default") : "secondary"}
+                                className="text-xs"
+                              >
+                                {item.status}
+                              </Badge>
+                              {isOverdue && (
+                                <div className="text-xs text-red-600 font-medium">
+                                  {daysOverdue} days overdue
+                                </div>
+                              )}
+                              {item.status === "ACTIVE" && !isOverdue && (
+                                <div className="text-xs text-green-600">
+                                  On time
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         );
@@ -2221,174 +2306,301 @@ export function ReportsAnalysis({
 
       case "overdue-fines":
         return (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-gray-800">
-                Fine Collection Data
+          <Card className="border-0 shadow-lg">
+            <CardHeader className="bg-gradient-to-r from-yellow-50 to-orange-50 border-b">
+              <CardTitle className="text-gray-800 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-yellow-600" />
+                Overdue & Fine Collection Report
               </CardTitle>
               <CardDescription className="text-gray-600">
-                Detailed view of all fines and their status
+                Comprehensive tracking of overdue books and fine collection status with detailed financial breakdown
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="text-gray-700">Fine Type</TableHead>
-                    <TableHead className="text-gray-700">Borrower</TableHead>
-                    <TableHead className="text-gray-700">Book Title</TableHead>
-                    <TableHead className="text-gray-700">
-                      Days Overdue
-                    </TableHead>
-                    <TableHead className="text-gray-700">Amount Due</TableHead>
-                    <TableHead className="text-gray-700">Date Issued</TableHead>
-                    <TableHead className="text-gray-700">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredReportData.slice(0, 10).map((fine: any) => {
-                    console.log("Rendering fine record:", fine);
-                    return (
-                      <TableRow key={fine.id}>
-                        <TableCell className="text-gray-900">
-                          {fine.fineType || "Overdue fine"}
-                        </TableCell>
-                        <TableCell className="text-gray-900">
-                          {fine.user
-                            ? `${fine.user.firstName} ${fine.user.lastName}`
-                            : "Unknown"}
-                        </TableCell>
-                        <TableCell className="text-gray-900">
-                          {fine.book?.title || "Unknown Book"}
-                        </TableCell>
-                        <TableCell className="text-gray-900 font-medium">
-                          {fine.daysOverdue || 0} days
-                        </TableCell>
-                        <TableCell className="text-gray-900 font-medium">
-                          ₱
-                          {(() => {
-                            const amount = fine.amount || fine.amountDue || 0;
-                            const numAmount = Number(amount);
-                            return isNaN(numAmount)
-                              ? "0.00"
-                              : numAmount.toFixed(2);
-                          })()}
-                        </TableCell>
-                        <TableCell className="text-gray-600">
-                          {new Date(fine.dateIssued).toLocaleDateString()}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              fine.status === "PAID"
-                                ? "default"
-                                : fine.status === "ON_PROCESS"
-                                ? "secondary"
-                                : "destructive"
-                            }
-                            className="text-xs"
-                          >
-                            {fine.status === "PAID"
-                              ? "PAID"
-                              : fine.status === "ON_PROCESS"
-                              ? "ON PROCESS"
-                              : "UNPAID"}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-gray-50">
+                    <TableRow>
+                      <TableHead className="text-gray-700 font-semibold">Book Details</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Borrower Information</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Overdue Details</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Fine Information</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Payment Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredReportData.slice(0, 10).map((fine: any) => {
+                      const dueDate = new Date(fine.dueDate || fine.transaction?.dueDate);
+                      const today = new Date();
+                      const daysOverdue = fine.daysOverdue || Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+                      const fineAmount = Number(fine.amount || fine.amountDue || 0);
+                      const isPaid = fine.status === "PAID";
+                      const isOnProcess = fine.status === "ON_PROCESS";
+                      const isUnpaid = !isPaid && !isOnProcess;
+                      
+                      return (
+                        <TableRow key={fine.id} className="hover:bg-gray-50 transition-colors">
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="font-semibold text-gray-900">
+                                {fine.book?.title || "Unknown Book"}
+                              </div>
+                              <div className="text-sm text-gray-600">
+                                {fine.book?.author || "Unknown Author"}
+                              </div>
+                              {fine.book?.isbn && (
+                                <div className="text-xs text-gray-500">
+                                  ISBN: {fine.book.isbn}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="font-medium text-gray-900">
+                                {fine.user
+                                  ? `${fine.user.firstName} ${fine.user.lastName}`
+                                  : "Unknown User"}
+                              </div>
+                              {fine.user?.idNumber && (
+                                <div className="text-sm text-gray-600">
+                                  ID: {fine.user.idNumber}
+                                </div>
+                              )}
+                              {fine.user?.role && (
+                                <Badge variant="outline" className="text-xs">
+                                  {fine.user.role}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="text-sm">
+                                <span className="text-gray-500">Due Date:</span>
+                                <span className="ml-2 font-medium text-red-600">
+                                  {dueDate.toLocaleDateString()}
+                                </span>
+                              </div>
+                              <div className="text-sm">
+                                <span className="text-gray-500">Days Overdue:</span>
+                                <span className="ml-2 font-semibold text-red-600">
+                                  {daysOverdue} days
+                                </span>
+                              </div>
+                              {fine.transaction?.borrowDate && (
+                                <div className="text-xs text-gray-500">
+                                  Borrowed: {new Date(fine.transaction.borrowDate).toLocaleDateString()}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="text-sm">
+                                <span className="text-gray-500">Fine Amount:</span>
+                                <span className="ml-2 font-semibold text-gray-900">
+                                  ₱{fineAmount.toFixed(2)}
+                                </span>
+                              </div>
+                              <div className="text-xs text-gray-600">
+                                Type: {fine.fineType || "Overdue fine"}
+                              </div>
+                              {fine.dateIssued && (
+                                <div className="text-xs text-gray-500">
+                                  Issued: {new Date(fine.dateIssued).toLocaleDateString()}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-2">
+                              <Badge
+                                variant={
+                                  isPaid
+                                    ? "default"
+                                    : isOnProcess
+                                    ? "secondary"
+                                    : "destructive"
+                                }
+                                className="text-xs"
+                              >
+                                {isPaid
+                                  ? "PAID"
+                                  : isOnProcess
+                                  ? "ON PROCESS"
+                                  : "UNPAID"}
+                              </Badge>
+                              {isPaid && fine.paidAt && (
+                                <div className="text-xs text-green-600">
+                                  Paid: {new Date(fine.paidAt).toLocaleDateString()}
+                                </div>
+                              )}
+                              {isOnProcess && (
+                                <div className="text-xs text-blue-600">
+                                  Payment in progress
+                                </div>
+                              )}
+                              {isUnpaid && (
+                                <div className="text-xs text-red-600">
+                                  Payment required
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         );
 
       case "lost-damaged":
         return (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-gray-800">
+          <Card className="border-0 shadow-lg">
+            <CardHeader className="bg-gradient-to-r from-red-50 to-orange-50 border-b">
+              <CardTitle className="text-gray-800 flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
                 Lost & Damaged Books Report
               </CardTitle>
               <CardDescription className="text-gray-600">
-                Detailed view of all lost and damaged book reports
+                Comprehensive tracking of book loss and damage incidents with resolution status
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="text-gray-700">Report Type</TableHead>
-                    <TableHead className="text-gray-700">Book Title</TableHead>
-                    <TableHead className="text-gray-700">Borrower</TableHead>
-                    <TableHead className="text-gray-700">Status</TableHead>
-                    <TableHead className="text-gray-700">
-                      Replacement Cost
-                    </TableHead>
-                    <TableHead className="text-gray-700">Fine Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {safeReportData.slice(0, 10).map((report: any) => (
-                    <TableRow key={report.id}>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            report.reportType === "LOST"
-                              ? "destructive"
-                              : "default"
-                          }
-                          className="text-xs"
-                        >
-                          {report.reportType}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-gray-900">
-                        {report.bookTitle}
-                      </TableCell>
-                      <TableCell className="text-gray-900">
-                        {report.borrowerName}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            report.status === "PENDING"
-                              ? "secondary"
-                              : report.status === "RESOLVED" &&
-                                report.resolutionType === "FINE_PAID"
-                              ? "default"
-                              : report.status === "RESOLVED" &&
-                                report.resolutionType === "RECOVERED"
-                              ? "outline"
-                              : "outline"
-                          }
-                          className="text-xs"
-                        >
-                          {report.status === "RESOLVED" &&
-                          report.resolutionType === "FINE_PAID"
-                            ? "ON PROCESS"
-                            : report.status === "RESOLVED" &&
-                              report.resolutionType === "RECOVERED"
-                            ? "RECOVERED"
-                            : report.status === "RESOLVED"
-                            ? "RESOLVED"
-                            : report.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-gray-900 font-medium">
-                        ₱
-                        {Number(
-                          report.replacementCost || report.fineAmount || 0
-                        ).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-gray-900 font-medium">
-                        ₱{Number(report.fineAmount || 0).toFixed(2)}
-                      </TableCell>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-gray-50">
+                    <TableRow>
+                      <TableHead className="text-gray-700 font-semibold">Incident Details</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Book Information</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Borrower Details</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Resolution Status</TableHead>
+                      <TableHead className="text-gray-700 font-semibold">Financial Impact</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {safeReportData.slice(0, 10).map((report: any) => {
+                      const reportDate = new Date(report.reportDate || report.createdAt);
+                      const isLost = report.reportType === "LOST";
+                      const isResolved = report.status === "RESOLVED";
+                      const isRecovered = isResolved && report.resolutionType === "RECOVERED";
+                      const isOnProcess = isResolved && report.resolutionType === "FINE_PAID";
+                      
+                      return (
+                        <TableRow key={report.id} className="hover:bg-gray-50 transition-colors">
+                          <TableCell className="py-4">
+                            <div className="space-y-2">
+                              <Badge
+                                variant={isLost ? "destructive" : "default"}
+                                className="text-xs"
+                              >
+                                {report.reportType}
+                              </Badge>
+                              <div className="text-xs text-gray-500">
+                                Reported: {reportDate.toLocaleDateString()}
+                              </div>
+                              {report.reportNotes && (
+                                <div className="text-xs text-gray-600 bg-gray-100 p-2 rounded">
+                                  {report.reportNotes}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="font-semibold text-gray-900">
+                                {report.bookTitle}
+                              </div>
+                              {report.book?.isbn && (
+                                <div className="text-sm text-gray-600">
+                                  ISBN: {report.book.isbn}
+                                </div>
+                              )}
+                              {report.book?.author && (
+                                <div className="text-sm text-gray-600">
+                                  Author: {report.book.author}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="font-medium text-gray-900">
+                                {report.borrowerName}
+                              </div>
+                              {report.borrowerId && (
+                                <div className="text-sm text-gray-600">
+                                  ID: {report.borrowerId}
+                                </div>
+                              )}
+                              {report.borrowerRole && (
+                                <Badge variant="outline" className="text-xs">
+                                  {report.borrowerRole}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-2">
+                              <Badge
+                                variant={
+                                  report.status === "PENDING"
+                                    ? "secondary"
+                                    : isOnProcess
+                                    ? "default"
+                                    : isRecovered
+                                    ? "outline"
+                                    : "outline"
+                                }
+                                className="text-xs"
+                              >
+                                {isOnProcess
+                                  ? "ON PROCESS"
+                                  : isRecovered
+                                  ? "RECOVERED"
+                                  : report.status}
+                              </Badge>
+                              {isRecovered && report.recoveryDate && (
+                                <div className="text-xs text-green-600">
+                                  Recovered: {new Date(report.recoveryDate).toLocaleDateString()}
+                                </div>
+                              )}
+                              {isOnProcess && (
+                                <div className="text-xs text-blue-600">
+                                  Awaiting payment
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="space-y-1">
+                              <div className="text-sm">
+                                <span className="text-gray-500">Replacement:</span>
+                                <span className="ml-2 font-semibold text-gray-900">
+                                  ₱{Number(report.replacementCost || report.fineAmount || 0).toFixed(2)}
+                                </span>
+                              </div>
+                              <div className="text-sm">
+                                <span className="text-gray-500">Fine:</span>
+                                <span className="ml-2 font-semibold text-gray-900">
+                                  ₱{Number(report.fineAmount || 0).toFixed(2)}
+                                </span>
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                Total: ₱{Number((report.replacementCost || report.fineAmount || 0) + (report.fineAmount || 0)).toFixed(2)}
+                              </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         );
@@ -2546,6 +2758,9 @@ export function ReportsAnalysis({
                           selected={fromDate}
                           onSelect={setFromDate}
                           initialFocus
+                          captionLayout="dropdown"
+                          fromYear={2020}
+                          toYear={2030}
                         />
                       </PopoverContent>
                     </Popover>
@@ -2575,6 +2790,9 @@ export function ReportsAnalysis({
                           selected={toDate}
                           onSelect={setToDate}
                           initialFocus
+                          captionLayout="dropdown"
+                          fromYear={2020}
+                          toYear={2030}
                         />
                       </PopoverContent>
                     </Popover>

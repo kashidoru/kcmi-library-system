@@ -49,12 +49,11 @@ export async function PATCH(
           data: {
             id: `cc_${Date.now()}_${copy.id}`,
             bookCopyId: copy.id,
-            previousCondition: copy.condition,
-            newCondition: recoveryCondition,
-            changeReason: 'RECOVERY',
-            changeNotes: recoveryNotes,
-            changedBy: 'SYSTEM', // Could be enhanced to use actual user ID
-            changeDate: new Date(),
+            previousCondition: copy.condition as any,
+            newCondition: recoveryCondition as any,
+            reason: `RECOVERY: ${recoveryNotes}`,
+            librarianId: 'SYSTEM', // Could be enhanced to use actual user ID
+            date: new Date(),
           },
         })
       }

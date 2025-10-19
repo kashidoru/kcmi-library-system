@@ -42,12 +42,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
-import { 
-  getValidConditionOptions, 
-  isValidConditionChange, 
+import {
+  getValidConditionOptions,
+  isValidConditionChange,
   getConditionChangeErrorMessage,
   getConditionDisplayInfo,
-  type BookCondition 
+  type BookCondition,
 } from "../utils/condition-validation";
 
 interface ConditionChange {
@@ -165,7 +165,7 @@ export function BookConditionHistory() {
   }, []);
 
   const handleAddConditionChange = async () => {
-    if (!formData.bookCopyId || !formData.newCondition || !formData.reason) {
+    if (!formData.bookCopyId || !formData.newCondition || !formData.reason || formData.bookCopyId === "placeholder") {
       toast({
         title: "Error",
         description: "Please fill in all required fields.",
@@ -180,7 +180,7 @@ export function BookConditionHistory() {
         selectedBookCopy.condition,
         formData.newCondition as BookCondition
       );
-      
+
       if (!isValid) {
         const errorMessage = getConditionChangeErrorMessage(
           selectedBookCopy.condition,
@@ -200,7 +200,7 @@ export function BookConditionHistory() {
 
     setIsSubmitting(true);
     setValidationError("");
-    
+
     try {
       // Call the book copy condition update API which updates both the copy and creates history
       const response = await fetch(
@@ -219,7 +219,9 @@ export function BookConditionHistory() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to update book copy condition");
+        throw new Error(
+          errorData.error || "Failed to update book copy condition"
+        );
       }
 
       // Refresh the data
@@ -239,7 +241,10 @@ export function BookConditionHistory() {
       console.error("Error updating book condition:", error);
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "Failed to update book condition.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to update book condition.",
         variant: "destructive",
       });
     } finally {
@@ -262,7 +267,7 @@ export function BookConditionHistory() {
 
   const getConditionBadge = (condition: BookCondition) => {
     const conditionInfo = getConditionDisplayInfo(condition);
-    
+
     switch (condition) {
       case "EXCELLENT":
         return (
@@ -381,15 +386,18 @@ export function BookConditionHistory() {
           </p>
         </div>
 
-        <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
-          setIsAddDialogOpen(open);
-          if (!open) {
-            // Reset form when dialog closes
-            setFormData({ bookCopyId: "", newCondition: "", reason: "" });
-            setSelectedBookCopy(null);
-            setValidationError("");
-          }
-        }}>
+        <Dialog
+          open={isAddDialogOpen}
+          onOpenChange={(open) => {
+            setIsAddDialogOpen(open);
+            if (!open) {
+              // Reset form when dialog closes
+              setFormData({ bookCopyId: "", newCondition: "", reason: "" });
+              setSelectedBookCopy(null);
+              setValidationError("");
+            }
+          }}
+        >
           <DialogTrigger asChild>
             <Button
               onClick={() => {
@@ -427,12 +435,14 @@ export function BookConditionHistory() {
                 <Select
                   value={formData.bookCopyId}
                   onValueChange={(value) => {
-                    const bookCopy = bookCopies.find(copy => copy.id === value);
+                    const bookCopy = bookCopies.find(
+                      (copy) => copy.id === value
+                    );
                     setSelectedBookCopy(bookCopy || null);
-                    setFormData((prev) => ({ 
-                      ...prev, 
+                    setFormData((prev) => ({
+                      ...prev,
                       bookCopyId: value,
-                      newCondition: "" // Reset condition when book copy changes
+                      newCondition: "", // Reset condition when book copy changes
                     }));
                     setValidationError(""); // Clear validation error
                   }}
@@ -444,7 +454,8 @@ export function BookConditionHistory() {
                     {filteredBookCopies.map((bookCopy) => (
                       <SelectItem key={bookCopy.id} value={bookCopy.id}>
                         {bookCopy.book.title} - Copy {bookCopy.copyNumber} -{" "}
-                        {getConditionDisplayInfo(bookCopy.condition).emoji} {getConditionDisplayInfo(bookCopy.condition).label}
+                        {getConditionDisplayInfo(bookCopy.condition).emoji}{" "}
+                        {getConditionDisplayInfo(bookCopy.condition).label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -455,7 +466,9 @@ export function BookConditionHistory() {
                 <Label htmlFor="newCondition">New Condition</Label>
                 {selectedBookCopy && (
                   <div className="text-sm text-gray-600 mb-2">
-                    Current condition: {getConditionDisplayInfo(selectedBookCopy.condition).emoji} {getConditionDisplayInfo(selectedBookCopy.condition).label}
+                    Current condition:{" "}
+                    {getConditionDisplayInfo(selectedBookCopy.condition).emoji}{" "}
+                    {getConditionDisplayInfo(selectedBookCopy.condition).label}
                   </div>
                 )}
                 <Select
@@ -470,26 +483,38 @@ export function BookConditionHistory() {
                   disabled={!selectedBookCopy}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={selectedBookCopy ? "Select new condition" : "Select a book copy first"} />
+                    <SelectValue
+                      placeholder={
+                        selectedBookCopy
+                          ? "Select new condition"
+                          : "Select a book copy first"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {selectedBookCopy ? (
-                      getValidConditionOptions(selectedBookCopy.condition).map((condition: BookCondition) => {
-                        const conditionInfo = getConditionDisplayInfo(condition);
-                        const isCurrentCondition = condition === selectedBookCopy.condition;
-                        return (
-                          <SelectItem 
-                            key={condition} 
-                            value={condition}
-                            disabled={isCurrentCondition}
-                          >
-                            {conditionInfo.emoji} {conditionInfo.label}
-                            {isCurrentCondition && " (Current)"}
-                          </SelectItem>
-                        );
-                      })
+                      getValidConditionOptions(selectedBookCopy.condition).map(
+                        (condition: BookCondition) => {
+                          const conditionInfo =
+                            getConditionDisplayInfo(condition);
+                          const isCurrentCondition =
+                            condition === selectedBookCopy.condition;
+                          return (
+                            <SelectItem
+                              key={condition}
+                              value={condition}
+                              disabled={isCurrentCondition}
+                            >
+                              {conditionInfo.emoji} {conditionInfo.label}
+                              {isCurrentCondition && " (Current)"}
+                            </SelectItem>
+                          );
+                        }
+                      )
                     ) : (
-                      <SelectItem value="" disabled>Select a book copy first</SelectItem>
+                      <SelectItem value="placeholder" disabled>
+                        Select a book copy first
+                      </SelectItem>
                     )}
                   </SelectContent>
                 </Select>

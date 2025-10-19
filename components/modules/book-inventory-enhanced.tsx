@@ -64,6 +64,13 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { 
+  getValidConditionOptions, 
+  isValidConditionChange, 
+  getConditionChangeErrorMessage,
+  getConditionDisplayInfo,
+  type BookCondition 
+} from "../utils/condition-validation";
 import { QRCode } from "@/components/ui/qr-code";
 import { BatchQRPrinter } from "@/components/ui/batch-qr-printer";
 import { toTitleCase, formatAuthorName, toSentenceCase } from "@/lib/qr-utils";
@@ -1141,6 +1148,27 @@ export function BookInventoryEnhanced() {
     if (!selectedCopy) return;
 
     if (isCopyUpdating) return;
+
+    // Validate condition change if condition is being updated
+    if (copyFormData.condition !== selectedCopy.condition) {
+      const isValid = isValidConditionChange(
+        selectedCopy.condition as BookCondition,
+        copyFormData.condition as BookCondition
+      );
+      
+      if (!isValid) {
+        const errorMessage = getConditionChangeErrorMessage(
+          selectedCopy.condition as BookCondition,
+          copyFormData.condition as BookCondition
+        );
+        toast({
+          title: "Invalid Condition Change",
+          description: errorMessage,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
 
     // Validate required fields for borrowed/reserved status
     if (
@@ -4389,11 +4417,14 @@ export function BookInventoryEnhanced() {
                   <SelectValue placeholder="Select condition" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="EXCELLENT">Excellent</SelectItem>
-                  <SelectItem value="GOOD">Good</SelectItem>
-                  <SelectItem value="FAIR">Fair</SelectItem>
-                  <SelectItem value="POOR">Poor</SelectItem>
-                  <SelectItem value="DAMAGED">Damaged</SelectItem>
+                  {getValidConditionOptions(copyFormData.condition as BookCondition).map((condition: BookCondition) => {
+                    const conditionInfo = getConditionDisplayInfo(condition);
+                    return (
+                      <SelectItem key={condition} value={condition}>
+                        {conditionInfo.emoji} {conditionInfo.label}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -4516,6 +4547,11 @@ export function BookInventoryEnhanced() {
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="condition">Condition</Label>
+              {selectedCopy && (
+                <div className="text-sm text-gray-600 mb-2">
+                  Current condition: {getConditionDisplayInfo(selectedCopy.condition as BookCondition).emoji} {getConditionDisplayInfo(selectedCopy.condition as BookCondition).label}
+                </div>
+              )}
               <Select
                 value={copyFormData.condition}
                 onValueChange={(value: string) =>
@@ -4526,11 +4562,31 @@ export function BookInventoryEnhanced() {
                   <SelectValue placeholder="Select condition" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="EXCELLENT">Excellent</SelectItem>
-                  <SelectItem value="GOOD">Good</SelectItem>
-                  <SelectItem value="FAIR">Fair</SelectItem>
-                  <SelectItem value="POOR">Poor</SelectItem>
-                  <SelectItem value="DAMAGED">Damaged</SelectItem>
+                  {selectedCopy ? (
+                    getValidConditionOptions(selectedCopy.condition as BookCondition).map((condition: BookCondition) => {
+                      const conditionInfo = getConditionDisplayInfo(condition);
+                      const isCurrentCondition = condition === selectedCopy.condition;
+                      return (
+                        <SelectItem 
+                          key={condition} 
+                          value={condition}
+                          disabled={isCurrentCondition}
+                        >
+                          {conditionInfo.emoji} {conditionInfo.label}
+                          {isCurrentCondition && " (Current)"}
+                        </SelectItem>
+                      );
+                    })
+                  ) : (
+                    getValidConditionOptions(copyFormData.condition as BookCondition).map((condition: BookCondition) => {
+                      const conditionInfo = getConditionDisplayInfo(condition);
+                      return (
+                        <SelectItem key={condition} value={condition}>
+                          {conditionInfo.emoji} {conditionInfo.label}
+                        </SelectItem>
+                      );
+                    })
+                  )}
                 </SelectContent>
               </Select>
             </div>

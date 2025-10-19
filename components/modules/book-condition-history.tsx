@@ -42,14 +42,21 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { 
+  getValidConditionOptions, 
+  isValidConditionChange, 
+  getConditionChangeErrorMessage,
+  getConditionDisplayInfo,
+  type BookCondition 
+} from "../utils/condition-validation";
 
 interface ConditionChange {
   id: string;
   bookCopyId: string;
   bookTitle: string;
   copyNumber: number;
-  previousCondition: "EXCELLENT" | "GOOD" | "FAIR" | "POOR" | "DAMAGED";
-  newCondition: "EXCELLENT" | "GOOD" | "FAIR" | "POOR" | "DAMAGED";
+  previousCondition: BookCondition;
+  newCondition: BookCondition;
   reason: string;
   librarianId: string;
   librarianName: string;
@@ -61,7 +68,7 @@ interface BookCopy {
   id: string;
   bookId: string;
   copyNumber: number;
-  condition: "EXCELLENT" | "GOOD" | "FAIR" | "POOR" | "DAMAGED";
+  condition: BookCondition;
   status: string;
   location: string;
   qr: string;
@@ -93,11 +100,12 @@ export function BookConditionHistory() {
   const [error, setError] = useState<string | null>(null);
   const [bookCopySearchTerm, setBookCopySearchTerm] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [validationError, setValidationError] = useState<string>("");
 
   // Form states
   const [formData, setFormData] = useState({
     bookCopyId: "",
-    newCondition: "" as BookCopy["condition"] | "",
+    newCondition: "" as BookCondition | "",
     reason: "",
   });
 
@@ -166,9 +174,33 @@ export function BookConditionHistory() {
       return;
     }
 
+    // Validate condition change
+    if (selectedBookCopy && formData.newCondition) {
+      const isValid = isValidConditionChange(
+        selectedBookCopy.condition,
+        formData.newCondition as BookCondition
+      );
+      
+      if (!isValid) {
+        const errorMessage = getConditionChangeErrorMessage(
+          selectedBookCopy.condition,
+          formData.newCondition as BookCondition
+        );
+        setValidationError(errorMessage);
+        toast({
+          title: "Invalid Condition Change",
+          description: errorMessage,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     if (isSubmitting) return;
 
     setIsSubmitting(true);
+    setValidationError("");
+    
     try {
       // Call the book copy condition update API which updates both the copy and creates history
       const response = await fetch(
@@ -186,7 +218,8 @@ export function BookConditionHistory() {
       );
 
       if (!response.ok) {
-        throw new Error("Failed to update book copy condition");
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to update book copy condition");
       }
 
       // Refresh the data
@@ -200,11 +233,13 @@ export function BookConditionHistory() {
 
       setIsAddDialogOpen(false);
       setFormData({ bookCopyId: "", newCondition: "", reason: "" });
+      setSelectedBookCopy(null);
+      setValidationError("");
     } catch (error) {
       console.error("Error updating book condition:", error);
       toast({
         title: "Error",
-        description: "Failed to update book condition.",
+        description: error instanceof Error ? error.message : "Failed to update book condition.",
         variant: "destructive",
       });
     } finally {
@@ -225,34 +260,40 @@ export function BookConditionHistory() {
     return "MAINTENANCE";
   };
 
-  const getConditionBadge = (condition: BookCopy["condition"]) => {
+  const getConditionBadge = (condition: BookCondition) => {
+    const conditionInfo = getConditionDisplayInfo(condition);
+    
     switch (condition) {
       case "EXCELLENT":
         return (
           <Badge className="bg-emerald-500 hover:bg-emerald-600">
-            🟢 Excellent
+            {conditionInfo.emoji} {conditionInfo.label}
           </Badge>
         );
       case "GOOD":
         return (
           <Badge className="bg-green-500 hover:bg-green-600 text-white">
-            🟡 Good
+            {conditionInfo.emoji} {conditionInfo.label}
           </Badge>
         );
       case "FAIR":
         return (
           <Badge className="bg-yellow-300 text-yellow-900 border-yellow-300">
-            🟠 Fair
+            {conditionInfo.emoji} {conditionInfo.label}
           </Badge>
         );
       case "POOR":
         return (
           <Badge className="bg-orange-500 hover:bg-orange-600 text-white">
-            🔴 Poor
+            {conditionInfo.emoji} {conditionInfo.label}
           </Badge>
         );
       case "DAMAGED":
-        return <Badge variant="destructive">⚫ Damaged</Badge>;
+        return (
+          <Badge variant="destructive">
+            {conditionInfo.emoji} {conditionInfo.label}
+          </Badge>
+        );
       default:
         return <Badge variant="outline">{condition}</Badge>;
     }
@@ -340,12 +381,22 @@ export function BookConditionHistory() {
           </p>
         </div>
 
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
+          setIsAddDialogOpen(open);
+          if (!open) {
+            // Reset form when dialog closes
+            setFormData({ bookCopyId: "", newCondition: "", reason: "" });
+            setSelectedBookCopy(null);
+            setValidationError("");
+          }
+        }}>
           <DialogTrigger asChild>
             <Button
-              onClick={() =>
-                setFormData({ bookCopyId: "", newCondition: "", reason: "" })
-              }
+              onClick={() => {
+                setFormData({ bookCopyId: "", newCondition: "", reason: "" });
+                setSelectedBookCopy(null);
+                setValidationError("");
+              }}
               disabled={isSubmitting}
             >
               {isSubmitting ? (
@@ -375,9 +426,16 @@ export function BookConditionHistory() {
                 />
                 <Select
                   value={formData.bookCopyId}
-                  onValueChange={(value) =>
-                    setFormData((prev) => ({ ...prev, bookCopyId: value }))
-                  }
+                  onValueChange={(value) => {
+                    const bookCopy = bookCopies.find(copy => copy.id === value);
+                    setSelectedBookCopy(bookCopy || null);
+                    setFormData((prev) => ({ 
+                      ...prev, 
+                      bookCopyId: value,
+                      newCondition: "" // Reset condition when book copy changes
+                    }));
+                    setValidationError(""); // Clear validation error
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Choose a book copy" />
@@ -386,7 +444,7 @@ export function BookConditionHistory() {
                     {filteredBookCopies.map((bookCopy) => (
                       <SelectItem key={bookCopy.id} value={bookCopy.id}>
                         {bookCopy.book.title} - Copy {bookCopy.copyNumber} -{" "}
-                        {bookCopy.condition}
+                        {getConditionDisplayInfo(bookCopy.condition).emoji} {getConditionDisplayInfo(bookCopy.condition).label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -395,26 +453,51 @@ export function BookConditionHistory() {
 
               <div className="grid gap-2">
                 <Label htmlFor="newCondition">New Condition</Label>
+                {selectedBookCopy && (
+                  <div className="text-sm text-gray-600 mb-2">
+                    Current condition: {getConditionDisplayInfo(selectedBookCopy.condition).emoji} {getConditionDisplayInfo(selectedBookCopy.condition).label}
+                  </div>
+                )}
                 <Select
                   value={formData.newCondition}
-                  onValueChange={(value) =>
+                  onValueChange={(value) => {
                     setFormData((prev) => ({
                       ...prev,
-                      newCondition: value as BookCopy["condition"],
-                    }))
-                  }
+                      newCondition: value as BookCondition,
+                    }));
+                    setValidationError(""); // Clear validation error when condition changes
+                  }}
+                  disabled={!selectedBookCopy}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select new condition" />
+                    <SelectValue placeholder={selectedBookCopy ? "Select new condition" : "Select a book copy first"} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="EXCELLENT">🟢 Excellent</SelectItem>
-                    <SelectItem value="GOOD">🟡 Good</SelectItem>
-                    <SelectItem value="FAIR">🟠 Fair</SelectItem>
-                    <SelectItem value="POOR">🔴 Poor</SelectItem>
-                    <SelectItem value="DAMAGED">⚫ Damaged</SelectItem>
+                    {selectedBookCopy ? (
+                      getValidConditionOptions(selectedBookCopy.condition).map((condition: BookCondition) => {
+                        const conditionInfo = getConditionDisplayInfo(condition);
+                        const isCurrentCondition = condition === selectedBookCopy.condition;
+                        return (
+                          <SelectItem 
+                            key={condition} 
+                            value={condition}
+                            disabled={isCurrentCondition}
+                          >
+                            {conditionInfo.emoji} {conditionInfo.label}
+                            {isCurrentCondition && " (Current)"}
+                          </SelectItem>
+                        );
+                      })
+                    ) : (
+                      <SelectItem value="" disabled>Select a book copy first</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
+                {validationError && (
+                  <div className="text-sm text-red-600 bg-red-50 p-2 rounded border border-red-200">
+                    {validationError}
+                  </div>
+                )}
               </div>
 
               <div className="grid gap-2">

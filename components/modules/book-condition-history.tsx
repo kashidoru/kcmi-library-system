@@ -61,7 +61,8 @@ interface ConditionChange {
   librarianId: string;
   librarianName: string;
   changeDate: string;
-  severity: "IMPROVEMENT" | "DETERIORATION" | "MAINTENANCE";
+  severity: "IMPROVEMENT" | "DETERIORATION" | "MAINTENANCE" | "RECOVERY";
+  isRecovery?: boolean;
 }
 
 interface BookCopy {
@@ -309,7 +310,16 @@ export function BookConditionHistory() {
     }
   };
 
-  const getSeverityBadge = (severity: ConditionChange["severity"]) => {
+  const getSeverityBadge = (severity: ConditionChange["severity"], isRecovery?: boolean) => {
+    if (isRecovery || severity === "RECOVERY") {
+      return (
+        <Badge className="bg-blue-500 hover:bg-blue-600 text-white flex items-center gap-1">
+          <History className="w-3 h-3" />
+          Recovery
+        </Badge>
+      );
+    }
+    
     switch (severity) {
       case "IMPROVEMENT":
         return (
@@ -600,6 +610,7 @@ export function BookConditionHistory() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Changes</SelectItem>
+                <SelectItem value="recovery">🔄 Recovery</SelectItem>
                 <SelectItem value="improvement">📈 Improvement</SelectItem>
                 <SelectItem value="deterioration">📉 Deterioration</SelectItem>
                 <SelectItem value="maintenance">🔧 Maintenance</SelectItem>
@@ -663,7 +674,7 @@ export function BookConditionHistory() {
                     <p className="text-sm text-gray-800">{change.reason}</p>
                   </div>
                 </TableCell>
-                <TableCell>{getSeverityBadge(change.severity)}</TableCell>
+                <TableCell>{getSeverityBadge(change.severity, change.isRecovery)}</TableCell>
                 <TableCell>
                   <div className="text-sm">
                     <div className="font-medium">{change.librarianName}</div>

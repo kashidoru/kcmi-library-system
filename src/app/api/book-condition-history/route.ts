@@ -66,19 +66,23 @@ export async function GET(request: Request) {
       librarians.map(l => [l.id, `${l.firstName} ${l.lastName}`.trim()])
     )
 
-    const transformedHistory = records.map(record => ({
-      id: record.id,
-      bookCopyId: record.bookCopyId,
-      bookTitle: record.bookcopy.book.title,
-      copyNumber: record.bookcopy.copyNumber,
-      previousCondition: record.previousCondition,
-      newCondition: record.newCondition,
-      reason: record.reason,
-      librarianId: record.librarianId,
-      librarianName: librarianMap.get(record.librarianId) || 'Unknown',
-      changeDate: record.date,
-      severity: getSeverity(record.previousCondition as any, record.newCondition as any),
-    }))
+    const transformedHistory = records.map(record => {
+      const isRecovery = record.reason.toUpperCase() === 'RECOVERY' || record.reason.toLowerCase().includes('recover');
+      return {
+        id: record.id,
+        bookCopyId: record.bookCopyId,
+        bookTitle: record.bookcopy.book.title,
+        copyNumber: record.bookcopy.copyNumber,
+        previousCondition: record.previousCondition,
+        newCondition: record.newCondition,
+        reason: record.reason,
+        librarianId: record.librarianId,
+        librarianName: librarianMap.get(record.librarianId) || 'Unknown',
+        changeDate: record.date,
+        severity: isRecovery ? 'RECOVERY' : getSeverity(record.previousCondition as any, record.newCondition as any),
+        isRecovery,
+      };
+    })
 
     return NextResponse.json(transformedHistory)
   } catch (error) {

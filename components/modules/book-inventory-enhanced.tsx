@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -182,6 +183,15 @@ export function BookInventoryEnhanced() {
   const [isBulkArchiveDialogOpen, setIsBulkArchiveDialogOpen] = useState(false);
   const [bulkArchiveReason, setBulkArchiveReason] = useState("");
   const [addCopyQuantity, setAddCopyQuantity] = useState(1);
+  
+  // Recovery dialog state
+  const [isRecoveryDialogOpen, setIsRecoveryDialogOpen] = useState(false);
+  const [recoveryNotes, setRecoveryNotes] = useState("");
+  const [recoveryCondition, setRecoveryCondition] = useState<string>("");
+  const [selectedRecoveryItem, setSelectedRecoveryItem] = useState<{
+    type: 'book' | 'copy';
+    item: Book | BookCopy;
+  } | null>(null);
 
   // Pagination state
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -2317,32 +2327,11 @@ export function BookInventoryEnhanced() {
     }
   };
 
-  const handleRecoverBook = async (archivedBook: Book) => {
-    try {
-      const response = await fetch(`/api/books/${archivedBook.id}/restore`, {
-        method: "PATCH",
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to restore book");
-      }
-
-      // Refresh both active and archived books
-      await Promise.all([fetchBooks(), fetchArchivedBooks()]);
-
-      toast({
-        title: "Success",
-        description: "Book restored successfully",
-      });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description:
-          error instanceof Error ? error.message : "Failed to restore book",
-        variant: "destructive",
-      });
-    }
+  const handleRecoverBook = (archivedBook: Book) => {
+    setSelectedRecoveryItem({ type: 'book', item: archivedBook });
+    setRecoveryNotes("");
+    setRecoveryCondition("");
+    setIsRecoveryDialogOpen(true);
   };
 
   const handlePermanentlyDeleteBook = async (archivedBook: Book) => {
@@ -2379,34 +2368,67 @@ export function BookInventoryEnhanced() {
   };
 
   // Recover archived book copy
-  const handleRecoverBookCopy = async (archivedCopy: BookCopy) => {
+  const handleRecoverBookCopy = (archivedCopy: BookCopy) => {
+    setSelectedRecoveryItem({ type: 'copy', item: archivedCopy });
+    setRecoveryNotes("");
+    setRecoveryCondition("");
+    setIsRecoveryDialogOpen(true);
+  };
+
+  // Process recovery with notes and condition
+  const handleProcessRecovery = async () => {
+    if (!selectedRecoveryItem || !recoveryNotes.trim() || !recoveryCondition) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
-      const response = await fetch(
-        `/api/book-copies/${archivedCopy.id}/restore`,
-        {
-          method: "PATCH",
-        }
-      );
+      const endpoint = selectedRecoveryItem.type === 'book' 
+        ? `/api/books/${selectedRecoveryItem.item.id}/restore`
+        : `/api/book-copies/${selectedRecoveryItem.item.id}/restore`;
+
+      const response = await fetch(endpoint, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          recoveryNotes: recoveryNotes.trim(),
+          recoveryCondition: recoveryCondition,
+        }),
+      });
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to restore book copy");
+        throw new Error(errorData.error || "Failed to restore item");
       }
 
-      // Refresh both active and archived book copies
-      await Promise.all([fetchBookCopies(), fetchArchivedBookCopies()]);
+      // Refresh data
+      if (selectedRecoveryItem.type === 'book') {
+        await Promise.all([fetchBooks(), fetchArchivedBooks()]);
+      } else {
+        await Promise.all([fetchBookCopies(), fetchArchivedBookCopies()]);
+      }
+
+      // Close dialog and reset state
+      setIsRecoveryDialogOpen(false);
+      setSelectedRecoveryItem(null);
+      setRecoveryNotes("");
+      setRecoveryCondition("");
 
       toast({
         title: "Success",
-        description: "Book copy restored successfully",
+        description: `${selectedRecoveryItem.type === 'book' ? 'Book' : 'Book copy'} restored successfully with recovery notes`,
       });
     } catch (error) {
       toast({
         title: "Error",
         description:
-          error instanceof Error
-            ? error.message
-            : "Failed to restore book copy",
+          error instanceof Error ? error.message : "Failed to restore item",
         variant: "destructive",
       });
     }
@@ -4793,6 +4815,67 @@ export function BookInventoryEnhanced() {
             <Button onClick={handleBulkArchive} variant="destructive">
               Archive {selectedCopies.length} Cop
               {selectedCopies.length > 1 ? "ies" : "y"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Recovery Dialog */}
+      <Dialog open={isRecoveryDialogOpen} onOpenChange={setIsRecoveryDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Restore {selectedRecoveryItem?.type === 'book' ? 'Book' : 'Book Copy'}</DialogTitle>
+            <DialogDescription>
+              You are about to restore this {selectedRecoveryItem?.type === 'book' ? 'book' : 'book copy'}. 
+              Please provide recovery details and set the condition.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="recoveryNotes">Recovery Notes *</Label>
+              <Textarea
+                id="recoveryNotes"
+                placeholder="Enter details about how the book was recovered..."
+                value={recoveryNotes}
+                onChange={(e) => setRecoveryNotes(e.target.value)}
+                className="mt-1"
+                rows={3}
+              />
+            </div>
+            <div>
+              <Label htmlFor="recoveryCondition">Book Condition *</Label>
+              <Select value={recoveryCondition} onValueChange={setRecoveryCondition}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Select condition" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="EXCELLENT">Excellent</SelectItem>
+                  <SelectItem value="GOOD">Good</SelectItem>
+                  <SelectItem value="FAIR">Fair</SelectItem>
+                  <SelectItem value="POOR">Poor</SelectItem>
+                  <SelectItem value="DAMAGED">Damaged</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {selectedRecoveryItem && (
+              <div className="p-3 bg-gray-50 rounded-md">
+                <p className="text-sm text-gray-600">
+                  <strong>Item:</strong> {selectedRecoveryItem.type === 'book' 
+                    ? (selectedRecoveryItem.item as Book).title 
+                    : `Copy ${(selectedRecoveryItem.item as BookCopy).copyNumber} of ${(selectedRecoveryItem.item as BookCopy).book?.title || 'Unknown Book'}`}
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsRecoveryDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleProcessRecovery}>
+              Restore {selectedRecoveryItem?.type === 'book' ? 'Book' : 'Copy'}
             </Button>
           </DialogFooter>
         </DialogContent>

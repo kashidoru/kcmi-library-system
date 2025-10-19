@@ -7,6 +7,16 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params
+    const body = await request.json()
+    const { recoveryNotes, recoveryCondition } = body
+
+    // Validate required fields
+    if (!recoveryNotes || !recoveryCondition) {
+      return NextResponse.json(
+        { error: 'Recovery notes and condition are required' },
+        { status: 400 }
+      )
+    }
 
     // Check if the copy exists and is archived
     const copy = await prisma.bookcopy.findUnique({
@@ -28,34 +38,54 @@ export async function PATCH(
       )
     }
 
-    // Restore the copy by setting status to AVAILABLE
-    const restoredCopy = await prisma.bookcopy.update({
-      where: { id },
-      data: {
-        status: 'AVAILABLE',
-        lastUpdated: new Date(),
-      },
-    })
-
-    // Update book counts
-    const book = await prisma.book.findUnique({
-      where: { id: restoredCopy.bookId },
-      include: { bookcopy: true },
-    })
-
-    if (book) {
-      const availableCopies = book.bookcopy.filter(c => c.status === 'AVAILABLE').length
-      
-      await prisma.book.update({
-        where: { id: restoredCopy.bookId },
+    // Use transaction to restore copy and create condition change record
+    const result = await prisma.$transaction(async (tx) => {
+      // Restore the copy by setting status to AVAILABLE with new condition
+      const restoredCopy = await tx.bookcopy.update({
+        where: { id },
         data: {
-          totalCopies: book.bookcopy.length,
-          availableCopies: availableCopies,
+          status: 'AVAILABLE',
+          condition: recoveryCondition,
+          lastUpdated: new Date(),
         },
       })
-    }
 
-    return NextResponse.json(restoredCopy)
+      // Create condition change record
+      await tx.conditionchange.create({
+        data: {
+          id: `cc_${Date.now()}_${id}`,
+          bookCopyId: id,
+          previousCondition: copy.condition,
+          newCondition: recoveryCondition,
+          changeReason: 'RECOVERY',
+          changeNotes: recoveryNotes,
+          changedBy: 'SYSTEM', // Could be enhanced to use actual user ID
+          changeDate: new Date(),
+        },
+      })
+
+      // Update book counts
+      const book = await tx.book.findUnique({
+        where: { id: restoredCopy.bookId },
+        include: { bookcopy: true },
+      })
+
+      if (book) {
+        const availableCopies = book.bookcopy.filter(c => c.status === 'AVAILABLE').length
+        
+        await tx.book.update({
+          where: { id: restoredCopy.bookId },
+          data: {
+            totalCopies: book.bookcopy.length,
+            availableCopies: availableCopies,
+          },
+        })
+      }
+
+      return restoredCopy
+    })
+
+    return NextResponse.json(result)
   } catch (error) {
     console.error('Failed to restore book copy:', error)
     return NextResponse.json(

@@ -159,32 +159,9 @@ export function ReportsAnalysis({
     const d = extractDate(row);
     if (!d) return true;
 
-    // Date picker filtering (most precise)
-    if (useDatePicker) {
-      if (fromDate && d < fromDate) return false;
-      if (toDate && d > toDate) return false;
-      return true;
-    }
-
-    // Legacy year/month filtering
-    const y = d.getFullYear();
-    const m = d.getMonth() + 1; // JavaScript months are 0-based
-
-    // Year filtering
-    if (fromYear && y < fromYear) return false;
-    if (toYear && y > toYear) return false;
-
-    // Month filtering (only if year range is specified or if we're filtering within the same year)
-    if (fromMonth && toMonth) {
-      if (fromYear && toYear && fromYear === toYear) {
-        // Same year, check month range
-        if (y === fromYear && (m < fromMonth || m > toMonth)) return false;
-      } else if (!fromYear && !toYear) {
-        // No year specified, check if current year and month range
-        if (y === currentYear && (m < fromMonth || m > toMonth)) return false;
-      }
-    }
-
+    // Date picker filtering
+    if (fromDate && d < fromDate) return false;
+    if (toDate && d > toDate) return false;
     return true;
   });
 
@@ -360,12 +337,12 @@ export function ReportsAnalysis({
     }
   };
 
-  // Recompute analytics whenever data or year range changes
+  // Recompute analytics whenever data or date range changes
   useEffect(() => {
     if (!Array.isArray(safeReportData)) return;
     generateAnalytics(filteredReportData, selectedReport);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedReport, fromYear, toYear, reportData]);
+  }, [selectedReport, fromDate, toDate, reportData]);
 
   // Generate analytics from the data
   const generateAnalytics = (data: any, reportType: string) => {
@@ -750,14 +727,8 @@ export function ReportsAnalysis({
 
   const clearFilters = () => {
     setFiltersApplied(false);
-    setFromYear(undefined);
-    setToYear(undefined);
-    setFromMonth(undefined);
-    setToMonth(undefined);
     setFromDate(undefined);
     setToDate(undefined);
-    setUseDatePicker(false);
-    setDateRange("current-semester");
     setReportData([]);
     setAnalyticsData(null);
   };
@@ -811,46 +782,22 @@ export function ReportsAnalysis({
 
       // Create a more descriptive date range string
       let dateRangeString = "";
-      if (filtersApplied) {
-        if (useDatePicker && (fromDate || toDate)) {
-          const fromDateStr = fromDate
-            ? fromDate.toLocaleDateString("en-US", {
-                month: "short",
-                day: "2-digit",
-                year: "numeric",
-              })
-            : "All";
-          const toDateStr = toDate
-            ? toDate.toLocaleDateString("en-US", {
-                month: "short",
-                day: "2-digit",
-                year: "numeric",
-              })
-            : "All";
-          dateRangeString = `Date Range: ${fromDateStr} - ${toDateStr}`;
-        } else if (fromYear || toYear) {
-          const fromYearStr = fromYear ? fromYear.toString() : "All";
-          const toYearStr = toYear ? toYear.toString() : "All";
-          dateRangeString = `Years: ${fromYearStr} - ${toYearStr}`;
-
-          if (fromMonth && toMonth) {
-            const fromMonthStr = new Date(0, fromMonth - 1).toLocaleString(
-              "default",
-              { month: "long" }
-            );
-            const toMonthStr = new Date(0, toMonth - 1).toLocaleString(
-              "default",
-              { month: "long" }
-            );
-            if (fromYear === toYear) {
-              dateRangeString = `Year ${fromYearStr}: ${fromMonthStr} - ${toMonthStr}`;
-            } else {
-              dateRangeString += ` (Months: ${fromMonthStr} - ${toMonthStr})`;
-            }
-          }
-        } else {
-          dateRangeString = `Quick Range: ${dateRange}`;
-        }
+      if (filtersApplied && (fromDate || toDate)) {
+        const fromDateStr = fromDate
+          ? fromDate.toLocaleDateString("en-US", {
+              month: "short",
+              day: "2-digit",
+              year: "numeric",
+            })
+          : "All";
+        const toDateStr = toDate
+          ? toDate.toLocaleDateString("en-US", {
+              month: "short",
+              day: "2-digit",
+              year: "numeric",
+            })
+          : "All";
+        dateRangeString = `Date Range: ${fromDateStr} - ${toDateStr}`;
       } else {
         dateRangeString = "All Data (No filters applied)";
       }
@@ -2580,272 +2527,166 @@ export function ReportsAnalysis({
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {/* Filter Type Selection */}
+              {/* Date Range Selection */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Filter Type
+                  Date Range
                 </label>
-                <div className="flex gap-4">
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="radio"
-                      name="filterType"
-                      checked={!useDatePicker}
-                      onChange={() => setUseDatePicker(false)}
-                      className="text-blue-600"
-                    />
-                    <span className="text-sm text-gray-700">Quick Ranges</span>
-                  </label>
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="radio"
-                      name="filterType"
-                      checked={useDatePicker}
-                      onChange={() => setUseDatePicker(true)}
-                      className="text-blue-600"
-                    />
-                    <span className="text-sm text-gray-700">
-                      Custom Date Range
-                    </span>
-                  </label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      From Date
+                    </label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full justify-start text-left font-normal border-gray-300",
+                            !fromDate && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {fromDate
+                            ? fromDate.toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })
+                            : "Select start date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={fromDate}
+                          onSelect={setFromDate}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      To Date
+                    </label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full justify-start text-left font-normal border-gray-300",
+                            !toDate && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {toDate
+                            ? toDate.toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })
+                            : "Select end date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={toDate}
+                          onSelect={setToDate}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
               </div>
 
-              {!useDatePicker ? (
-                <>
-                  {/* Basic Date Range */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Quick Date Range
-                    </label>
-                    <Select value={dateRange} onValueChange={setDateRange}>
-                      <SelectTrigger className="w-64 border-gray-300">
-                        <SelectValue placeholder="Select date range" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {dateRanges.map((range) => (
-                          <SelectItem key={range.value} value={range.value}>
-                            {range.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Year Range */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Year Range (Optional)
-                    </label>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">
-                          From Year
-                        </label>
-                        <Select
-                          value={fromYear?.toString() ?? ""}
-                          onValueChange={(value) =>
-                            setFromYear(value ? Number(value) : undefined)
-                          }
-                        >
-                          <SelectTrigger className="w-40 border-gray-300">
-                            <SelectValue placeholder="Select year" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Array.from(
-                              { length: currentYear - 2019 },
-                              (_, i) => {
-                                const year = currentYear - i;
-                                return (
-                                  <SelectItem
-                                    key={year}
-                                    value={year.toString()}
-                                  >
-                                    {year}
-                                  </SelectItem>
-                                );
-                              }
-                            )}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">
-                          To Year
-                        </label>
-                        <Select
-                          value={toYear?.toString() ?? ""}
-                          onValueChange={(value) =>
-                            setToYear(value ? Number(value) : undefined)
-                          }
-                        >
-                          <SelectTrigger className="w-40 border-gray-300">
-                            <SelectValue placeholder="Select year" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Array.from(
-                              { length: currentYear - 2019 },
-                              (_, i) => {
-                                const year = currentYear - i;
-                                return (
-                                  <SelectItem
-                                    key={year}
-                                    value={year.toString()}
-                                  >
-                                    {year}
-                                  </SelectItem>
-                                );
-                              }
-                            )}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Month Range (only if year range is specified) */}
-                  {(fromYear || toYear) && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Month Range (Optional)
-                      </label>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs text-gray-600 mb-1">
-                            From Month
-                          </label>
-                          <Select
-                            value={fromMonth?.toString() ?? ""}
-                            onValueChange={(value) =>
-                              setFromMonth(value ? Number(value) : undefined)
-                            }
-                          >
-                            <SelectTrigger className="w-40 border-gray-300">
-                              <SelectValue placeholder="Select month" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 12 }, (_, i) => (
-                                <SelectItem
-                                  key={i + 1}
-                                  value={(i + 1).toString()}
-                                >
-                                  {new Date(0, i).toLocaleString("default", {
-                                    month: "long",
-                                  })}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <label className="block text-xs text-gray-600 mb-1">
-                            To Month
-                          </label>
-                          <Select
-                            value={toMonth?.toString() ?? ""}
-                            onValueChange={(value) =>
-                              setToMonth(value ? Number(value) : undefined)
-                            }
-                          >
-                            <SelectTrigger className="w-40 border-gray-300">
-                              <SelectValue placeholder="Select month" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 12 }, (_, i) => (
-                                <SelectItem
-                                  key={i + 1}
-                                  value={(i + 1).toString()}
-                                >
-                                  {new Date(0, i).toLocaleString("default", {
-                                    month: "long",
-                                  })}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                /* Date Picker Range */
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Custom Date Range
-                  </label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">
-                        From Date
-                      </label>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className={cn(
-                              "w-full justify-start text-left font-normal border-gray-300",
-                              !fromDate && "text-muted-foreground"
-                            )}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {fromDate
-                              ? fromDate.toLocaleDateString("en-US", {
-                                  weekday: "long",
-                                  year: "numeric",
-                                  month: "long",
-                                  day: "numeric",
-                                })
-                              : "Pick a date"}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <CalendarIcon
-                            mode="single"
-                            selected={fromDate}
-                            onSelect={setFromDate}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">
-                        To Date
-                      </label>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className={cn(
-                              "w-full justify-start text-left font-normal border-gray-300",
-                              !toDate && "text-muted-foreground"
-                            )}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {toDate
-                              ? toDate.toLocaleDateString("en-US", {
-                                  weekday: "long",
-                                  year: "numeric",
-                                  month: "long",
-                                  day: "numeric",
-                                })
-                              : "Pick a date"}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <CalendarIcon
-                            mode="single"
-                            selected={toDate}
-                            onSelect={setToDate}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                  </div>
+              {/* Quick Date Presets */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Quick Presets
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = new Date();
+                      setFromDate(today);
+                      setToDate(today);
+                    }}
+                    className="text-xs"
+                  >
+                    Today
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = new Date();
+                      const yesterday = new Date(today);
+                      yesterday.setDate(today.getDate() - 1);
+                      setFromDate(yesterday);
+                      setToDate(yesterday);
+                    }}
+                    className="text-xs"
+                  >
+                    Yesterday
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = new Date();
+                      const weekStart = new Date(today);
+                      weekStart.setDate(today.getDate() - today.getDay());
+                      setFromDate(weekStart);
+                      setToDate(today);
+                    }}
+                    className="text-xs"
+                  >
+                    This Week
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = new Date();
+                      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+                      setFromDate(monthStart);
+                      setToDate(today);
+                    }}
+                    className="text-xs"
+                  >
+                    This Month
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const today = new Date();
+                      const yearStart = new Date(today.getFullYear(), 0, 1);
+                      setFromDate(yearStart);
+                      setToDate(today);
+                    }}
+                    className="text-xs"
+                  >
+                    This Year
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setFromDate(undefined);
+                      setToDate(undefined);
+                    }}
+                    className="text-xs"
+                  >
+                    All Time
+                  </Button>
                 </div>
-              )}
+              </div>
 
               {/* Action Buttons */}
               <div className="flex items-center gap-3 pt-4 border-t border-gray-200">

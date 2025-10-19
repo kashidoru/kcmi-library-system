@@ -310,7 +310,10 @@ export function BookConditionHistory() {
     }
   };
 
-  const getSeverityBadge = (severity: ConditionChange["severity"], isRecovery?: boolean) => {
+  const getSeverityBadge = (
+    severity: ConditionChange["severity"],
+    isRecovery?: boolean
+  ) => {
     if (isRecovery || severity === "RECOVERY") {
       return (
         <Badge className="bg-blue-500 hover:bg-blue-600 text-white flex items-center gap-1">
@@ -319,7 +322,7 @@ export function BookConditionHistory() {
         </Badge>
       );
     }
-    
+
     switch (severity) {
       case "IMPROVEMENT":
         return (
@@ -674,7 +677,9 @@ export function BookConditionHistory() {
                     <p className="text-sm text-gray-800">{change.reason}</p>
                   </div>
                 </TableCell>
-                <TableCell>{getSeverityBadge(change.severity, change.isRecovery)}</TableCell>
+                <TableCell>
+                  {getSeverityBadge(change.severity, change.isRecovery)}
+                </TableCell>
                 <TableCell>
                   <div className="text-sm">
                     <div className="font-medium">{change.librarianName}</div>

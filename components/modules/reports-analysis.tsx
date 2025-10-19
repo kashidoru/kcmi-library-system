@@ -34,14 +34,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon } from "@/components/ui/calendar";
+import { Calendar } from "@/components/ui/calendar";
+import { Calendar as CalendarIcon } from "lucide-react";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-// import { format } from "date-fns";
+import { format } from "date-fns";
 import {
   Download,
   BarChart3,
@@ -50,7 +51,6 @@ import {
   AlertTriangle,
   BookOpen,
   Users,
-  Calendar,
   RefreshCw,
   Clock,
   PieChart,
@@ -783,20 +783,8 @@ export function ReportsAnalysis({
       // Create a more descriptive date range string
       let dateRangeString = "";
       if (filtersApplied && (fromDate || toDate)) {
-        const fromDateStr = fromDate
-          ? fromDate.toLocaleDateString("en-US", {
-              month: "short",
-              day: "2-digit",
-              year: "numeric",
-            })
-          : "All";
-        const toDateStr = toDate
-          ? toDate.toLocaleDateString("en-US", {
-              month: "short",
-              day: "2-digit",
-              year: "numeric",
-            })
-          : "All";
+        const fromDateStr = fromDate ? format(fromDate, "MMM dd, yyyy") : "All";
+        const toDateStr = toDate ? format(toDate, "MMM dd, yyyy") : "All";
         dateRangeString = `Date Range: ${fromDateStr} - ${toDateStr}`;
       } else {
         dateRangeString = "All Data (No filters applied)";
@@ -2518,7 +2506,7 @@ export function ReportsAnalysis({
         <Card className="mb-6 border-0 shadow-sm">
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-gray-800">
-              <Calendar className="w-5 h-5" />
+              <CalendarIcon className="w-5 h-5" />
               Filter & Date Range
             </CardTitle>
             <p className="text-sm text-gray-600">
@@ -2548,11 +2536,7 @@ export function ReportsAnalysis({
                         >
                           <CalendarIcon className="mr-2 h-4 w-4" />
                           {fromDate
-                            ? fromDate.toLocaleDateString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                              })
+                            ? format(fromDate, "MMM d, yyyy")
                             : "Select start date"}
                         </Button>
                       </PopoverTrigger>
@@ -2581,11 +2565,7 @@ export function ReportsAnalysis({
                         >
                           <CalendarIcon className="mr-2 h-4 w-4" />
                           {toDate
-                            ? toDate.toLocaleDateString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                              })
+                            ? format(toDate, "MMM d, yyyy")
                             : "Select end date"}
                         </Button>
                       </PopoverTrigger>
@@ -2653,7 +2633,11 @@ export function ReportsAnalysis({
                     size="sm"
                     onClick={() => {
                       const today = new Date();
-                      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+                      const monthStart = new Date(
+                        today.getFullYear(),
+                        today.getMonth(),
+                        1
+                      );
                       setFromDate(monthStart);
                       setToDate(today);
                     }}

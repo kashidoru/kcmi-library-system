@@ -183,13 +183,13 @@ export function BookInventoryEnhanced() {
   const [isBulkArchiveDialogOpen, setIsBulkArchiveDialogOpen] = useState(false);
   const [bulkArchiveReason, setBulkArchiveReason] = useState("");
   const [addCopyQuantity, setAddCopyQuantity] = useState(1);
-  
+
   // Recovery dialog state
   const [isRecoveryDialogOpen, setIsRecoveryDialogOpen] = useState(false);
   const [recoveryNotes, setRecoveryNotes] = useState("");
   const [recoveryCondition, setRecoveryCondition] = useState<string>("");
   const [selectedRecoveryItem, setSelectedRecoveryItem] = useState<{
-    type: 'book' | 'copy';
+    type: "book" | "copy";
     item: Book | BookCopy;
   } | null>(null);
 
@@ -2328,7 +2328,7 @@ export function BookInventoryEnhanced() {
   };
 
   const handleRecoverBook = (archivedBook: Book) => {
-    setSelectedRecoveryItem({ type: 'book', item: archivedBook });
+    setSelectedRecoveryItem({ type: "book", item: archivedBook });
     setRecoveryNotes("");
     setRecoveryCondition("");
     setIsRecoveryDialogOpen(true);
@@ -2369,7 +2369,7 @@ export function BookInventoryEnhanced() {
 
   // Recover archived book copy
   const handleRecoverBookCopy = (archivedCopy: BookCopy) => {
-    setSelectedRecoveryItem({ type: 'copy', item: archivedCopy });
+    setSelectedRecoveryItem({ type: "copy", item: archivedCopy });
     setRecoveryNotes("");
     setRecoveryCondition("");
     setIsRecoveryDialogOpen(true);
@@ -2387,9 +2387,10 @@ export function BookInventoryEnhanced() {
     }
 
     try {
-      const endpoint = selectedRecoveryItem.type === 'book' 
-        ? `/api/books/${selectedRecoveryItem.item.id}/restore`
-        : `/api/book-copies/${selectedRecoveryItem.item.id}/restore`;
+      const endpoint =
+        selectedRecoveryItem.type === "book"
+          ? `/api/books/${selectedRecoveryItem.item.id}/restore`
+          : `/api/book-copies/${selectedRecoveryItem.item.id}/restore`;
 
       const response = await fetch(endpoint, {
         method: "PATCH",
@@ -2408,7 +2409,7 @@ export function BookInventoryEnhanced() {
       }
 
       // Refresh data
-      if (selectedRecoveryItem.type === 'book') {
+      if (selectedRecoveryItem.type === "book") {
         await Promise.all([fetchBooks(), fetchArchivedBooks()]);
       } else {
         await Promise.all([fetchBookCopies(), fetchArchivedBookCopies()]);
@@ -2422,7 +2423,9 @@ export function BookInventoryEnhanced() {
 
       toast({
         title: "Success",
-        description: `${selectedRecoveryItem.type === 'book' ? 'Book' : 'Book copy'} restored successfully with recovery notes`,
+        description: `${
+          selectedRecoveryItem.type === "book" ? "Book" : "Book copy"
+        } restored successfully with recovery notes`,
       });
     } catch (error) {
       toast({
@@ -4821,12 +4824,19 @@ export function BookInventoryEnhanced() {
       </Dialog>
 
       {/* Recovery Dialog */}
-      <Dialog open={isRecoveryDialogOpen} onOpenChange={setIsRecoveryDialogOpen}>
+      <Dialog
+        open={isRecoveryDialogOpen}
+        onOpenChange={setIsRecoveryDialogOpen}
+      >
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Restore {selectedRecoveryItem?.type === 'book' ? 'Book' : 'Book Copy'}</DialogTitle>
+            <DialogTitle>
+              Restore{" "}
+              {selectedRecoveryItem?.type === "book" ? "Book" : "Book Copy"}
+            </DialogTitle>
             <DialogDescription>
-              You are about to restore this {selectedRecoveryItem?.type === 'book' ? 'book' : 'book copy'}. 
+              You are about to restore this{" "}
+              {selectedRecoveryItem?.type === "book" ? "book" : "book copy"}.
               Please provide recovery details and set the condition.
             </DialogDescription>
           </DialogHeader>
@@ -4844,7 +4854,10 @@ export function BookInventoryEnhanced() {
             </div>
             <div>
               <Label htmlFor="recoveryCondition">Book Condition *</Label>
-              <Select value={recoveryCondition} onValueChange={setRecoveryCondition}>
+              <Select
+                value={recoveryCondition}
+                onValueChange={setRecoveryCondition}
+              >
                 <SelectTrigger className="mt-1">
                   <SelectValue placeholder="Select condition" />
                 </SelectTrigger>
@@ -4860,9 +4873,15 @@ export function BookInventoryEnhanced() {
             {selectedRecoveryItem && (
               <div className="p-3 bg-gray-50 rounded-md">
                 <p className="text-sm text-gray-600">
-                  <strong>Item:</strong> {selectedRecoveryItem.type === 'book' 
-                    ? (selectedRecoveryItem.item as Book).title 
-                    : `Copy ${(selectedRecoveryItem.item as BookCopy).copyNumber} of ${(selectedRecoveryItem.item as BookCopy).book?.title || 'Unknown Book'}`}
+                  <strong>Item:</strong>{" "}
+                  {selectedRecoveryItem.type === "book"
+                    ? (selectedRecoveryItem.item as Book).title
+                    : `Copy ${
+                        (selectedRecoveryItem.item as BookCopy).copyNumber
+                      } of ${
+                        (selectedRecoveryItem.item as BookCopy).book?.title ||
+                        "Unknown Book"
+                      }`}
                 </p>
               </div>
             )}
@@ -4875,7 +4894,7 @@ export function BookInventoryEnhanced() {
               Cancel
             </Button>
             <Button onClick={handleProcessRecovery}>
-              Restore {selectedRecoveryItem?.type === 'book' ? 'Book' : 'Copy'}
+              Restore {selectedRecoveryItem?.type === "book" ? "Book" : "Copy"}
             </Button>
           </DialogFooter>
         </DialogContent>

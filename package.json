@@ -30,6 +30,7 @@
     "@radix-ui/react-tooltip": "^1.2.7",
     "@types/nodemailer": "^7.0.0",
     "@types/qrcode": "^1.5.5",
+    "@types/uuid": "^10.0.0",
     "autoprefixer": "^10.4.21",
     "bcryptjs": "^3.0.2",
     "chart.js": "^4.5.0",
@@ -51,6 +52,7 @@
     "shadcn-ui": "^0.9.5",
     "sonner": "^2.0.7",
     "tailwind-merge": "^2.5.4",
+    "uuid": "^13.0.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

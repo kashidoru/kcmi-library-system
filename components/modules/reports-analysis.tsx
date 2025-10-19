@@ -418,24 +418,49 @@ export function ReportsAnalysis({
           (acc: number, book: any) => acc + book.borrowCount,
           0
         );
-        const averageBorrowsPerBook = data.length > 0 ? Math.round(totalBorrows / data.length) : 0;
-        
+        const averageBorrowsPerBook =
+          data.length > 0 ? Math.round(totalBorrows / data.length) : 0;
+
         // Calculate popularity metrics
         const top10Books = bookBorrowCounts.slice(0, 10);
-        const top10Borrows = top10Books.reduce((acc: number, book: any) => acc + book.borrowCount, 0);
-        const top10Percentage = totalBorrows > 0 ? Math.round((top10Borrows / totalBorrows) * 100) : 0;
-        
+        const top10Borrows = top10Books.reduce(
+          (acc: number, book: any) => acc + book.borrowCount,
+          0
+        );
+        const top10Percentage =
+          totalBorrows > 0
+            ? Math.round((top10Borrows / totalBorrows) * 100)
+            : 0;
+
         // Calculate availability insights
-        const booksWithMultipleCopies = data.filter((book: any) => (book.totalCopies || book.copies?.length || 0) > 1);
-        const averageCopiesPerBook = data.length > 0 ? 
-          Math.round(data.reduce((acc: number, book: any) => acc + (book.totalCopies || book.copies?.length || 0), 0) / data.length * 10) / 10 : 0;
-        
+        const booksWithMultipleCopies = data.filter(
+          (book: any) => (book.totalCopies || book.copies?.length || 0) > 1
+        );
+        const averageCopiesPerBook =
+          data.length > 0
+            ? Math.round(
+                (data.reduce(
+                  (acc: number, book: any) =>
+                    acc + (book.totalCopies || book.copies?.length || 0),
+                  0
+                ) /
+                  data.length) *
+                  10
+              ) / 10
+            : 0;
+
         // Calculate borrowing efficiency (borrows per copy)
-        const borrowingEfficiency = data.map((book: any) => {
-          const copies = book.totalCopies || book.copies?.length || 1;
-          const borrows = book.borrowCount || 0;
-          return { ...book, efficiency: copies > 0 ? Math.round((borrows / copies) * 10) / 10 : 0 };
-        }).sort((a: any, b: any) => b.efficiency - a.efficiency);
+        const borrowingEfficiency = data
+          .map((book: any) => {
+            const copies = book.totalCopies || book.copies?.length || 1;
+            const borrows = book.borrowCount || 0;
+            return {
+              ...book,
+              efficiency:
+                copies > 0 ? Math.round((borrows / copies) * 10) / 10 : 0,
+            };
+          })
+          .sort((a: any, b: any) => b.efficiency - a.efficiency);
 
         analytics = {
           totalBooks: data.length,
@@ -497,32 +522,62 @@ export function ReportsAnalysis({
         );
 
         // Calculate quantity insights for unreturned books
-        const userBorrowCountsUnreturned: { [key: string]: { user: any; books: any[]; totalBooks: number } } = {};
-        const bookBorrowCountsUnreturned: { [key: string]: { book: any; borrowers: any[]; totalBorrowers: number } } = {};
-        
+        const userBorrowCountsUnreturned: {
+          [key: string]: { user: any; books: any[]; totalBooks: number };
+        } = {};
+        const bookBorrowCountsUnreturned: {
+          [key: string]: {
+            book: any;
+            borrowers: any[];
+            totalBorrowers: number;
+          };
+        } = {};
+
         activeItems.forEach((item: any) => {
-          const userId = item.user?.id || 'unknown';
-          const bookId = item.book?.id || 'unknown';
-          
+          const userId = item.user?.id || "unknown";
+          const bookId = item.book?.id || "unknown";
+
           // Track per user
           if (!userBorrowCountsUnreturned[userId]) {
-            userBorrowCountsUnreturned[userId] = { user: item.user, books: [], totalBooks: 0 };
+            userBorrowCountsUnreturned[userId] = {
+              user: item.user,
+              books: [],
+              totalBooks: 0,
+            };
           }
           userBorrowCountsUnreturned[userId].books.push(item);
           userBorrowCountsUnreturned[userId].totalBooks++;
-          
+
           // Track per book
           if (!bookBorrowCountsUnreturned[bookId]) {
-            bookBorrowCountsUnreturned[bookId] = { book: item.book, borrowers: [], totalBorrowers: 0 };
+            bookBorrowCountsUnreturned[bookId] = {
+              book: item.book,
+              borrowers: [],
+              totalBorrowers: 0,
+            };
           }
           bookBorrowCountsUnreturned[bookId].borrowers.push(item);
           bookBorrowCountsUnreturned[bookId].totalBorrowers++;
         });
 
-        const usersWithMultipleBooks = Object.values(userBorrowCountsUnreturned).filter((entry: any) => entry.totalBooks > 1);
-        const booksWithMultipleBorrowers = Object.values(bookBorrowCountsUnreturned).filter((entry: any) => entry.totalBorrowers > 1);
-        const maxBooksPerUser = Math.max(...Object.values(userBorrowCountsUnreturned).map((entry: any) => entry.totalBooks), 0);
-        const maxBorrowersPerBook = Math.max(...Object.values(bookBorrowCountsUnreturned).map((entry: any) => entry.totalBorrowers), 0);
+        const usersWithMultipleBooks = Object.values(
+          userBorrowCountsUnreturned
+        ).filter((entry: any) => entry.totalBooks > 1);
+        const booksWithMultipleBorrowers = Object.values(
+          bookBorrowCountsUnreturned
+        ).filter((entry: any) => entry.totalBorrowers > 1);
+        const maxBooksPerUser = Math.max(
+          ...Object.values(userBorrowCountsUnreturned).map(
+            (entry: any) => entry.totalBooks
+          ),
+          0
+        );
+        const maxBorrowersPerBook = Math.max(
+          ...Object.values(bookBorrowCountsUnreturned).map(
+            (entry: any) => entry.totalBorrowers
+          ),
+          0
+        );
 
         analytics = {
           totalUnreturned: activeItems.length,
@@ -622,9 +677,14 @@ export function ReportsAnalysis({
 
       // Calculate week number for weekly analysis
       const startOfYear = new Date(date.getFullYear(), 0, 1);
-      const days = Math.floor((date.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
+      const days = Math.floor(
+        (date.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000)
+      );
       const weekNumber = Math.ceil((days + startOfYear.getDay() + 1) / 7);
-      const weekKey = `${date.getFullYear()}-W${String(weekNumber).padStart(2, "0")}`;
+      const weekKey = `${date.getFullYear()}-W${String(weekNumber).padStart(
+        2,
+        "0"
+      )}`;
       weeklyData[weekKey] = (weeklyData[weekKey] || 0) + 1;
     });
 
@@ -641,10 +701,20 @@ export function ReportsAnalysis({
       weekly: weeklyTrend,
       totalMonths: Object.keys(monthlyData).length,
       totalWeeks: Object.keys(weeklyData).length,
-      averagePerMonth: monthlyTrend.length > 0 ? 
-        Math.round(monthlyTrend.reduce((sum, [, count]) => sum + count, 0) / monthlyTrend.length) : 0,
-      averagePerWeek: weeklyTrend.length > 0 ? 
-        Math.round(weeklyTrend.reduce((sum, [, count]) => sum + count, 0) / weeklyTrend.length) : 0,
+      averagePerMonth:
+        monthlyTrend.length > 0
+          ? Math.round(
+              monthlyTrend.reduce((sum, [, count]) => sum + count, 0) /
+                monthlyTrend.length
+            )
+          : 0,
+      averagePerWeek:
+        weeklyTrend.length > 0
+          ? Math.round(
+              weeklyTrend.reduce((sum, [, count]) => sum + count, 0) /
+                weeklyTrend.length
+            )
+          : 0,
     };
   };
 
@@ -743,8 +813,20 @@ export function ReportsAnalysis({
       let dateRangeString = "";
       if (filtersApplied) {
         if (useDatePicker && (fromDate || toDate)) {
-          const fromDateStr = fromDate ? fromDate.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "All";
-          const toDateStr = toDate ? toDate.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "All";
+          const fromDateStr = fromDate
+            ? fromDate.toLocaleDateString("en-US", {
+                month: "short",
+                day: "2-digit",
+                year: "numeric",
+              })
+            : "All";
+          const toDateStr = toDate
+            ? toDate.toLocaleDateString("en-US", {
+                month: "short",
+                day: "2-digit",
+                year: "numeric",
+              })
+            : "All";
           dateRangeString = `Date Range: ${fromDateStr} - ${toDateStr}`;
         } else if (fromYear || toYear) {
           const fromYearStr = fromYear ? fromYear.toString() : "All";
@@ -943,10 +1025,12 @@ export function ReportsAnalysis({
                     {analyticsData.mostEfficientBook?.title || "No data"}
                   </div>
                   <div className="text-2xl font-bold text-teal-600">
-                    {analyticsData.mostEfficientBook?.efficiency || 0} borrows/copy
+                    {analyticsData.mostEfficientBook?.efficiency || 0}{" "}
+                    borrows/copy
                   </div>
                   <p className="text-xs text-gray-500 mt-1">
-                    {analyticsData.mostEfficientBook?.totalCopies || 0} copies available
+                    {analyticsData.mostEfficientBook?.totalCopies || 0} copies
+                    available
                   </p>
                 </CardContent>
               </Card>
@@ -988,7 +1072,10 @@ export function ReportsAnalysis({
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold text-gray-900">
-                    {Object.keys(analyticsData.categoryDistribution || {}).length}
+                    {
+                      Object.keys(analyticsData.categoryDistribution || {})
+                        .length
+                    }
                   </div>
                   <p className="text-xs text-gray-500">Different categories</p>
                 </CardContent>
@@ -1137,7 +1224,9 @@ export function ReportsAnalysis({
                   <div className="text-2xl font-bold text-gray-900">
                     {analyticsData.uniqueBooks}
                   </div>
-                  <p className="text-xs text-gray-500">Different books borrowed</p>
+                  <p className="text-xs text-gray-500">
+                    Different books borrowed
+                  </p>
                 </CardContent>
               </Card>
             </div>
@@ -1405,17 +1494,24 @@ export function ReportsAnalysis({
     if (!trendData.monthly || trendData.monthly.length === 0) return null;
 
     const monthlyLabels = trendData.monthly.map(([month]: [string, any]) => {
-      const [year, monthNum] = month.split('-');
+      const [year, monthNum] = month.split("-");
       const date = new Date(parseInt(year), parseInt(monthNum) - 1);
-      return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+      return date.toLocaleDateString("en-US", {
+        month: "short",
+        year: "2-digit",
+      });
     });
-    const monthlyValues = trendData.monthly.map(([, value]: [string, any]) => value);
+    const monthlyValues = trendData.monthly.map(
+      ([, value]: [string, any]) => value
+    );
 
-    const weeklyLabels = trendData.weekly?.map(([week]: [string, any]) => {
-      const [year, weekNum] = week.split('-W');
-      return `W${weekNum}`;
-    }) || [];
-    const weeklyValues = trendData.weekly?.map(([, value]: [string, any]) => value) || [];
+    const weeklyLabels =
+      trendData.weekly?.map(([week]: [string, any]) => {
+        const [year, weekNum] = week.split("-W");
+        return `W${weekNum}`;
+      }) || [];
+    const weeklyValues =
+      trendData.weekly?.map(([, value]: [string, any]) => value) || [];
 
     return (
       <div className="space-y-6 mb-6">
@@ -1427,7 +1523,8 @@ export function ReportsAnalysis({
               Monthly Trend Analysis
             </CardTitle>
             <CardDescription className="text-gray-600">
-              Data trends over the last 6 months (Average: {trendData.averagePerMonth} per month)
+              Data trends over the last 6 months (Average:{" "}
+              {trendData.averagePerMonth} per month)
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1479,7 +1576,8 @@ export function ReportsAnalysis({
                 Weekly Trend Analysis
               </CardTitle>
               <CardDescription className="text-gray-600">
-                Data trends over the last 12 weeks (Average: {trendData.averagePerWeek} per week)
+                Data trends over the last 12 weeks (Average:{" "}
+                {trendData.averagePerWeek} per week)
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1541,15 +1639,21 @@ export function ReportsAnalysis({
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="text-center p-4 bg-blue-50 rounded-lg">
-                <div className="text-2xl font-bold text-blue-600">{trendData.totalMonths}</div>
+                <div className="text-2xl font-bold text-blue-600">
+                  {trendData.totalMonths}
+                </div>
                 <div className="text-sm text-blue-700">Months with Data</div>
               </div>
               <div className="text-center p-4 bg-green-50 rounded-lg">
-                <div className="text-2xl font-bold text-green-600">{trendData.averagePerMonth}</div>
+                <div className="text-2xl font-bold text-green-600">
+                  {trendData.averagePerMonth}
+                </div>
                 <div className="text-sm text-green-700">Avg per Month</div>
               </div>
               <div className="text-center p-4 bg-purple-50 rounded-lg">
-                <div className="text-2xl font-bold text-purple-600">{trendData.averagePerWeek}</div>
+                <div className="text-2xl font-bold text-purple-600">
+                  {trendData.averagePerWeek}
+                </div>
                 <div className="text-sm text-purple-700">Avg per Week</div>
               </div>
             </div>
@@ -1863,7 +1967,8 @@ export function ReportsAnalysis({
                 Most Borrowed Books - Detailed Analysis
               </CardTitle>
               <CardDescription className="text-gray-600">
-                Books ranked by borrowing frequency with efficiency metrics and popularity insights
+                Books ranked by borrowing frequency with efficiency metrics and
+                popularity insights
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1880,100 +1985,138 @@ export function ReportsAnalysis({
                     <TableHead className="text-gray-700">
                       Total Copies
                     </TableHead>
-                    <TableHead className="text-gray-700">
-                      Efficiency
-                    </TableHead>
-                    <TableHead className="text-gray-700">
-                      Popularity
-                    </TableHead>
+                    <TableHead className="text-gray-700">Efficiency</TableHead>
+                    <TableHead className="text-gray-700">Popularity</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {safeReportData.slice(0, 15).map((book: any, index: number) => {
-                    const borrowCount =
-                      Number(book.borrowCount) ||
-                      book.copies?.reduce((total: number, copy: any) => {
-                        const countFromCopy =
-                          copy._count?.borrowtransaction ??
-                          (Array.isArray(copy.borrowtransaction)
-                            ? copy.borrowtransaction.length
-                            : 0);
-                        return total + countFromCopy;
-                      }, 0) ||
-                      0;
+                  {safeReportData
+                    .slice(0, 15)
+                    .map((book: any, index: number) => {
+                      const borrowCount =
+                        Number(book.borrowCount) ||
+                        book.copies?.reduce((total: number, copy: any) => {
+                          const countFromCopy =
+                            copy._count?.borrowtransaction ??
+                            (Array.isArray(copy.borrowtransaction)
+                              ? copy.borrowtransaction.length
+                              : 0);
+                          return total + countFromCopy;
+                        }, 0) ||
+                        0;
 
-                    const totalCopies = book.totalCopies ?? book.copies?.length ?? 1;
-                    const efficiency = totalCopies > 0 ? Math.round((borrowCount / totalCopies) * 10) / 10 : 0;
-                    const totalBorrows = analyticsData?.totalBorrows || 1;
-                    const popularityPercentage = Math.round((borrowCount / totalBorrows) * 100 * 10) / 10;
+                      const totalCopies =
+                        book.totalCopies ?? book.copies?.length ?? 1;
+                      const efficiency =
+                        totalCopies > 0
+                          ? Math.round((borrowCount / totalCopies) * 10) / 10
+                          : 0;
+                      const totalBorrows = analyticsData?.totalBorrows || 1;
+                      const popularityPercentage =
+                        Math.round((borrowCount / totalBorrows) * 100 * 10) /
+                        10;
 
-                    return (
-                      <TableRow key={book.id}>
-                        <TableCell className="text-gray-900 font-medium">
-                          <div className="flex items-center">
-                            {index < 3 && (
-                              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white mr-2 ${
-                                index === 0 ? 'bg-yellow-500' : index === 1 ? 'bg-gray-400' : 'bg-orange-600'
-                              }`}>
-                                {index + 1}
-                              </span>
-                            )}
-                            {index >= 3 && <span className="text-gray-500">#{index + 1}</span>}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-gray-900">
-                          <div>
-                            <div className="font-medium">{book.title || "Unknown"}</div>
-                            {book.isbn && (
-                              <div className="text-xs text-gray-500">ISBN: {book.isbn}</div>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-gray-900">
-                          {book.author || "Unknown"}
-                        </TableCell>
-                        <TableCell className="text-gray-600">
-                          <Badge variant="outline" className="text-xs">
-                            {book.category || "Uncategorized"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-gray-900 font-medium">
-                          <div className="flex items-center">
-                            <span className="text-lg font-bold">{borrowCount}</span>
-                            <span className="text-xs text-gray-500 ml-1">borrows</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-gray-600">
-                          <div className="flex items-center">
-                            <span className="font-medium">{totalCopies}</span>
-                            <span className="text-xs text-gray-500 ml-1">copies</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-gray-900">
-                          <div className="flex items-center">
-                            <span className={`font-medium ${
-                              efficiency >= 5 ? 'text-green-600' : 
-                              efficiency >= 2 ? 'text-yellow-600' : 'text-red-600'
-                            }`}>
-                              {efficiency}
-                            </span>
-                            <span className="text-xs text-gray-500 ml-1">borrows/copy</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-gray-900">
-                          <div className="flex items-center">
-                            <span className="font-medium">{popularityPercentage}%</span>
-                            <div className="ml-2 w-16 bg-gray-200 rounded-full h-2">
-                              <div 
-                                className="bg-blue-600 h-2 rounded-full" 
-                                style={{ width: `${Math.min(popularityPercentage * 2, 100)}%` }}
-                              ></div>
+                      return (
+                        <TableRow key={book.id}>
+                          <TableCell className="text-gray-900 font-medium">
+                            <div className="flex items-center">
+                              {index < 3 && (
+                                <span
+                                  className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white mr-2 ${
+                                    index === 0
+                                      ? "bg-yellow-500"
+                                      : index === 1
+                                      ? "bg-gray-400"
+                                      : "bg-orange-600"
+                                  }`}
+                                >
+                                  {index + 1}
+                                </span>
+                              )}
+                              {index >= 3 && (
+                                <span className="text-gray-500">
+                                  #{index + 1}
+                                </span>
+                              )}
                             </div>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                          </TableCell>
+                          <TableCell className="text-gray-900">
+                            <div>
+                              <div className="font-medium">
+                                {book.title || "Unknown"}
+                              </div>
+                              {book.isbn && (
+                                <div className="text-xs text-gray-500">
+                                  ISBN: {book.isbn}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-gray-900">
+                            {book.author || "Unknown"}
+                          </TableCell>
+                          <TableCell className="text-gray-600">
+                            <Badge variant="outline" className="text-xs">
+                              {book.category || "Uncategorized"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-gray-900 font-medium">
+                            <div className="flex items-center">
+                              <span className="text-lg font-bold">
+                                {borrowCount}
+                              </span>
+                              <span className="text-xs text-gray-500 ml-1">
+                                borrows
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-gray-600">
+                            <div className="flex items-center">
+                              <span className="font-medium">{totalCopies}</span>
+                              <span className="text-xs text-gray-500 ml-1">
+                                copies
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-gray-900">
+                            <div className="flex items-center">
+                              <span
+                                className={`font-medium ${
+                                  efficiency >= 5
+                                    ? "text-green-600"
+                                    : efficiency >= 2
+                                    ? "text-yellow-600"
+                                    : "text-red-600"
+                                }`}
+                              >
+                                {efficiency}
+                              </span>
+                              <span className="text-xs text-gray-500 ml-1">
+                                borrows/copy
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-gray-900">
+                            <div className="flex items-center">
+                              <span className="font-medium">
+                                {popularityPercentage}%
+                              </span>
+                              <div className="ml-2 w-16 bg-gray-200 rounded-full h-2">
+                                <div
+                                  className="bg-blue-600 h-2 rounded-full"
+                                  style={{
+                                    width: `${Math.min(
+                                      popularityPercentage * 2,
+                                      100
+                                    )}%`,
+                                  }}
+                                ></div>
+                              </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                 </TableBody>
               </Table>
             </CardContent>
@@ -1984,9 +2127,12 @@ export function ReportsAnalysis({
         return (
           <Card>
             <CardHeader>
-              <CardTitle className="text-gray-800">Unreturned Books - Quantity Analysis</CardTitle>
+              <CardTitle className="text-gray-800">
+                Unreturned Books - Quantity Analysis
+              </CardTitle>
               <CardDescription className="text-gray-600">
-                Books currently borrowed with quantity tracking and borrower insights
+                Books currently borrowed with quantity tracking and borrower
+                insights
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1999,7 +2145,9 @@ export function ReportsAnalysis({
                     <TableHead className="text-gray-700">Due Date</TableHead>
                     <TableHead className="text-gray-700">Status</TableHead>
                     <TableHead className="text-gray-700">Fine Amount</TableHead>
-                    <TableHead className="text-gray-700">Quantity Info</TableHead>
+                    <TableHead className="text-gray-700">
+                      Quantity Info
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -2034,25 +2182,29 @@ export function ReportsAnalysis({
                       }
 
                       // Calculate quantity insights for this user and book
-                      const userBorrowCount = reportData
-                        .filter((otherItem: any) => 
-                          otherItem.status === "ACTIVE" && 
+                      const userBorrowCount = reportData.filter(
+                        (otherItem: any) =>
+                          otherItem.status === "ACTIVE" &&
                           otherItem.user?.id === item.user?.id
-                        ).length;
-                      
-                      const bookBorrowCount = reportData
-                        .filter((otherItem: any) => 
-                          otherItem.status === "ACTIVE" && 
+                      ).length;
+
+                      const bookBorrowCount = reportData.filter(
+                        (otherItem: any) =>
+                          otherItem.status === "ACTIVE" &&
                           otherItem.book?.id === item.book?.id
-                        ).length;
+                      ).length;
 
                       return (
                         <TableRow key={item.id}>
                           <TableCell className="text-gray-900">
                             <div>
-                              <div className="font-medium">{item.book?.title || "Unknown"}</div>
+                              <div className="font-medium">
+                                {item.book?.title || "Unknown"}
+                              </div>
                               {item.book?.isbn && (
-                                <div className="text-xs text-gray-500">ISBN: {item.book.isbn}</div>
+                                <div className="text-xs text-gray-500">
+                                  ISBN: {item.book.isbn}
+                                </div>
                               )}
                             </div>
                           </TableCell>
@@ -2064,7 +2216,9 @@ export function ReportsAnalysis({
                                   : "Unknown"}
                               </div>
                               {item.user?.idNumber && (
-                                <div className="text-xs text-gray-500">ID: {item.user.idNumber}</div>
+                                <div className="text-xs text-gray-500">
+                                  ID: {item.user.idNumber}
+                                </div>
                               )}
                             </div>
                           </TableCell>
@@ -2088,20 +2242,34 @@ export function ReportsAnalysis({
                           <TableCell className="text-gray-900">
                             <div className="space-y-1">
                               <div className="flex items-center text-xs">
-                                <span className="text-blue-600 font-medium">{userBorrowCount}</span>
-                                <span className="text-gray-500 ml-1">books by user</span>
+                                <span className="text-blue-600 font-medium">
+                                  {userBorrowCount}
+                                </span>
+                                <span className="text-gray-500 ml-1">
+                                  books by user
+                                </span>
                               </div>
                               <div className="flex items-center text-xs">
-                                <span className="text-green-600 font-medium">{bookBorrowCount}</span>
-                                <span className="text-gray-500 ml-1">borrowers of book</span>
+                                <span className="text-green-600 font-medium">
+                                  {bookBorrowCount}
+                                </span>
+                                <span className="text-gray-500 ml-1">
+                                  borrowers of book
+                                </span>
                               </div>
                               {userBorrowCount > 1 && (
-                                <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs bg-blue-50 text-blue-700"
+                                >
                                   Multiple Books
                                 </Badge>
                               )}
                               {bookBorrowCount > 1 && (
-                                <Badge variant="outline" className="text-xs bg-green-50 text-green-700">
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs bg-green-50 text-green-700"
+                                >
                                   Popular Book
                                 </Badge>
                               )}
@@ -2177,18 +2345,18 @@ export function ReportsAnalysis({
                         <TableCell>
                           <Badge
                             variant={
-                              fine.status === "PAID" 
-                                ? "default" 
-                                : fine.status === "ON_PROCESS" 
-                                ? "secondary" 
+                              fine.status === "PAID"
+                                ? "default"
+                                : fine.status === "ON_PROCESS"
+                                ? "secondary"
                                 : "destructive"
                             }
                             className="text-xs"
                           >
-                            {fine.status === "PAID" 
-                              ? "PAID" 
-                              : fine.status === "ON_PROCESS" 
-                              ? "ON PROCESS" 
+                            {fine.status === "PAID"
+                              ? "PAID"
+                              : fine.status === "ON_PROCESS"
+                              ? "ON PROCESS"
                               : "UNPAID"}
                           </Badge>
                         </TableCell>
@@ -2436,7 +2604,9 @@ export function ReportsAnalysis({
                       onChange={() => setUseDatePicker(true)}
                       className="text-blue-600"
                     />
-                    <span className="text-sm text-gray-700">Custom Date Range</span>
+                    <span className="text-sm text-gray-700">
+                      Custom Date Range
+                    </span>
                   </label>
                 </div>
               </div>
@@ -2482,14 +2652,20 @@ export function ReportsAnalysis({
                             <SelectValue placeholder="Select year" />
                           </SelectTrigger>
                           <SelectContent>
-                            {Array.from({ length: currentYear - 2019 }, (_, i) => {
-                              const year = currentYear - i;
-                              return (
-                                <SelectItem key={year} value={year.toString()}>
-                                  {year}
-                                </SelectItem>
-                              );
-                            })}
+                            {Array.from(
+                              { length: currentYear - 2019 },
+                              (_, i) => {
+                                const year = currentYear - i;
+                                return (
+                                  <SelectItem
+                                    key={year}
+                                    value={year.toString()}
+                                  >
+                                    {year}
+                                  </SelectItem>
+                                );
+                              }
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
@@ -2507,14 +2683,20 @@ export function ReportsAnalysis({
                             <SelectValue placeholder="Select year" />
                           </SelectTrigger>
                           <SelectContent>
-                            {Array.from({ length: currentYear - 2019 }, (_, i) => {
-                              const year = currentYear - i;
-                              return (
-                                <SelectItem key={year} value={year.toString()}>
-                                  {year}
-                                </SelectItem>
-                              );
-                            })}
+                            {Array.from(
+                              { length: currentYear - 2019 },
+                              (_, i) => {
+                                const year = currentYear - i;
+                                return (
+                                  <SelectItem
+                                    key={year}
+                                    value={year.toString()}
+                                  >
+                                    {year}
+                                  </SelectItem>
+                                );
+                              }
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
@@ -2543,7 +2725,10 @@ export function ReportsAnalysis({
                             </SelectTrigger>
                             <SelectContent>
                               {Array.from({ length: 12 }, (_, i) => (
-                                <SelectItem key={i + 1} value={(i + 1).toString()}>
+                                <SelectItem
+                                  key={i + 1}
+                                  value={(i + 1).toString()}
+                                >
                                   {new Date(0, i).toLocaleString("default", {
                                     month: "long",
                                   })}
@@ -2567,7 +2752,10 @@ export function ReportsAnalysis({
                             </SelectTrigger>
                             <SelectContent>
                               {Array.from({ length: 12 }, (_, i) => (
-                                <SelectItem key={i + 1} value={(i + 1).toString()}>
+                                <SelectItem
+                                  key={i + 1}
+                                  value={(i + 1).toString()}
+                                >
                                   {new Date(0, i).toLocaleString("default", {
                                     month: "long",
                                   })}
@@ -2601,7 +2789,14 @@ export function ReportsAnalysis({
                             )}
                           >
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {fromDate ? fromDate.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }) : "Pick a date"}
+                            {fromDate
+                              ? fromDate.toLocaleDateString("en-US", {
+                                  weekday: "long",
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "numeric",
+                                })
+                              : "Pick a date"}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0">
@@ -2628,7 +2823,14 @@ export function ReportsAnalysis({
                             )}
                           >
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {toDate ? toDate.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }) : "Pick a date"}
+                            {toDate
+                              ? toDate.toLocaleDateString("en-US", {
+                                  weekday: "long",
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "numeric",
+                                })
+                              : "Pick a date"}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0">

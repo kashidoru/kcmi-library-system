@@ -165,7 +165,12 @@ export function BookConditionHistory() {
   }, []);
 
   const handleAddConditionChange = async () => {
-    if (!formData.bookCopyId || !formData.newCondition || !formData.reason || formData.bookCopyId === "placeholder") {
+    if (
+      !formData.bookCopyId ||
+      !formData.newCondition ||
+      !formData.reason ||
+      formData.bookCopyId === "placeholder"
+    ) {
       toast({
         title: "Error",
         description: "Please fill in all required fields.",

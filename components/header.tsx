@@ -62,13 +62,13 @@ export function Header({
       <div className="mx-4 mt-2 rounded-2xl border border-border bg-card shadow-sm px-6 py-4 flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <div className="flex items-center space-x-4">
-            <div className="w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-brand-500 to-brand-600 flex items-center justify-center shadow-md">
+            <div className="w-12 h-12 rounded-full overflow-hidden flex items-center justify-center shadow-md">
               <Image 
                 src="/images/logo.png" 
                 alt="KCMI Logo" 
-                width={24} 
-                height={24}
-                className="w-6 h-6 object-contain"
+                width={32} 
+                height={32}
+                className="w-8 h-8 object-contain rounded-full"
               />
             </div>
             <div>

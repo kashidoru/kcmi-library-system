@@ -166,14 +166,14 @@ export function Sidebar({
             onClick={() => setCollapsed(!collapsed)}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="w-14 h-14 bg-gradient-to-br from-brand-600 to-brand-700 rounded-xl flex items-center justify-center shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-400 transition-all duration-200 overflow-hidden"
+            className="w-16 h-16 rounded-full flex items-center justify-center shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-brand-400 transition-all duration-200 overflow-hidden"
           >
             <Image 
               src="/images/logo.png" 
               alt="KCMI Logo" 
-              width={32} 
-              height={32}
-              className="w-8 h-8 object-contain"
+              width={48} 
+              height={48}
+              className="w-12 h-12 object-contain rounded-full"
             />
           </button>
           {!collapsed && (
@@ -221,11 +221,19 @@ export function Sidebar({
                 <module.icon
                   className={`w-5 h-5 ${
                     collapsed ? "" : "mr-3"
-                  } text-muted-foreground group-hover:text-foreground transition-colors duration-200`}
+                  } ${
+                    activeModule === module.id && !activeSubmodule
+                      ? "text-primary-foreground"
+                      : "text-muted-foreground group-hover:text-foreground"
+                  } transition-colors duration-200`}
                 />
-                <span className={`flex-1 text-left font-semibold whitespace-normal break-words leading-snug text-foreground ${
-                  collapsed ? "sr-only" : ""
-                }`}>
+                <span
+                  className={`flex-1 text-left font-semibold whitespace-normal break-words leading-snug ${
+                    activeModule === module.id && !activeSubmodule
+                      ? "text-primary-foreground"
+                      : "text-foreground"
+                  } ${collapsed ? "sr-only" : ""}`}
+                >
                   {module.name}
                 </span>
                 {module.submodules.length > 0 &&

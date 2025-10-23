@@ -291,6 +291,38 @@ export const BORROW_REQUEST_PROGRESS_STEPS = {
       status: "upcoming" as const,
     },
   ],
+  READY_FOR_PICKUP: [
+    {
+      id: "submitted",
+      title: "Submitted",
+      description: "Borrow request submitted",
+      status: "completed" as const,
+    },
+    {
+      id: "review",
+      title: "Under Review",
+      description: "Librarian reviewing request",
+      status: "completed" as const,
+    },
+    {
+      id: "approved",
+      title: "Approved",
+      description: "Request approved by librarian",
+      status: "completed" as const,
+    },
+    {
+      id: "pickup",
+      title: "Ready for Pickup",
+      description: "Book ready for collection",
+      status: "current" as const,
+    },
+    {
+      id: "borrowed",
+      title: "Borrowed",
+      description: "Book successfully borrowed",
+      status: "upcoming" as const,
+    },
+  ],
   REJECTED: [
     {
       id: "submitted",

@@ -592,6 +592,7 @@ enum lost_damaged_report_replacementStatus {
 enum borrowrequest_status {
   PENDING
   APPROVED
+  READY_FOR_PICKUP
   REJECTED
   CANCELLED
   COMPLETED

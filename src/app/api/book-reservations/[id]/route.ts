@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { NotificationService } from "@/lib/notification-service";
+import { getEventBus, EVENT_NAMES } from "@/lib/event-bus";
 
 export async function PATCH(
   request: NextRequest,
@@ -87,6 +88,22 @@ export async function PATCH(
           target: 'user' // Only for the user
         });
 
+        // Emit event for real-time updates
+        try {
+          const bus = getEventBus();
+          bus.emit(EVENT_NAMES.NotificationCreated, {
+            id: updatedReservation.id,
+            type: 'reservation',
+            module: 'reservations',
+            target: 'user',
+            userId: reservation.userId,
+            timestamp: new Date().toISOString(),
+          });
+          console.log('🔄 Emitted real-time event for reservation approval (queued)');
+        } catch (eventErr) {
+          console.log('Event emit failed (non-fatal):', eventErr);
+        }
+
         return NextResponse.json({
           success: true,
           message: "Reservation approved and queued. User will be notified when book becomes available.",
@@ -128,6 +145,22 @@ export async function PATCH(
           },
           target: 'user' // Only for the user
         });
+
+        // Emit event for real-time updates
+        try {
+          const bus = getEventBus();
+          bus.emit(EVENT_NAMES.NotificationCreated, {
+            id: updatedReservation.id,
+            type: 'reservation',
+            module: 'reservations',
+            target: 'user',
+            userId: reservation.userId,
+            timestamp: new Date().toISOString(),
+          });
+          console.log('🔄 Emitted real-time event for reservation ready');
+        } catch (eventErr) {
+          console.log('Event emit failed (non-fatal):', eventErr);
+        }
 
         return NextResponse.json({
           success: true,
@@ -195,6 +228,22 @@ export async function PATCH(
         },
         target: 'user' // Only for the user
       });
+
+      // Emit event for real-time updates
+      try {
+        const bus = getEventBus();
+        bus.emit(EVENT_NAMES.NotificationCreated, {
+          id: updatedReservation.id,
+          type: 'reservation',
+          module: 'reservations',
+          target: 'user',
+          userId: reservation.userId,
+          timestamp: new Date().toISOString(),
+        });
+        console.log('🔄 Emitted real-time event for reservation rejection');
+      } catch (eventErr) {
+        console.log('Event emit failed (non-fatal):', eventErr);
+      }
     }
 
     return NextResponse.json(updatedReservation);

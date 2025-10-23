@@ -140,13 +140,13 @@ export async function PATCH(
       )
     }
 
-    if (!['APPROVE', 'REJECT', 'PROCESS'].includes(action.toUpperCase())) {
+    if (!['APPROVE', 'REJECT', 'MARK_READY', 'PROCESS'].includes(action.toUpperCase())) {
       return NextResponse.json(
         { 
           success: false, 
           error: { 
             code: 'INVALID_ACTION', 
-            message: 'action must be APPROVE, REJECT, or PROCESS' 
+            message: 'action must be APPROVE, REJECT, MARK_READY, or PROCESS' 
           } 
         },
         { status: 400 }
@@ -349,16 +349,91 @@ export async function PATCH(
           rejectionReason: rejectionReason || 'Request rejected by librarian'
         }
       })
-    } else if (action.toUpperCase() === 'PROCESS') {
-      // Process approved request into a borrow transaction
-      // Validate request status
+    } else if (action.toUpperCase() === 'MARK_READY') {
+      // Mark approved request as ready for pickup
       if (borrowRequest.status !== borrowrequest_status.APPROVED) {
         return NextResponse.json(
           { 
             success: false, 
             error: { 
               code: 'REQUEST_NOT_APPROVED', 
-              message: 'Request must be APPROVED before processing' 
+              message: 'Only APPROVED requests can be marked as ready for pickup' 
+            } 
+          },
+          { status: 400 }
+        )
+      }
+
+      await prisma.borrowrequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'READY_FOR_PICKUP' as any,
+          processedDate: new Date(),
+          processedBy: processedById === 'system' ? null : processedById
+        }
+      })
+
+      console.log('Borrow Request API: Marked as READY_FOR_PICKUP:', requestId)
+
+      // Create notification for the user (mobile app)
+      try {
+        await prisma.notification.create({
+          data: {
+            type: 'borrow-request',
+            title: '📚 Book Ready for Pickup',
+            message: `Your book "${borrowRequest.book.title}" is now ready for pickup. Please visit the library to collect it.`,
+            module: 'borrow-requests',
+            submodule: 'ready-for-pickup',
+            data: JSON.stringify({ 
+              requestId: requestId, 
+              userId: borrowRequest.userId,
+              bookId: borrowRequest.bookId,
+              bookTitle: borrowRequest.book.title
+            }),
+            target: 'user',
+            timestamp: new Date(),
+            read: false,
+          },
+        });
+        console.log('✅ Created user notification for ready-for-pickup borrow request:', requestId);
+      } catch (notifErr) {
+        console.error('Failed to create user notification:', notifErr);
+      }
+
+      // Emit event for real-time updates
+      try {
+        const bus = getEventBus();
+        bus.emit(EVENT_NAMES.NotificationCreated, {
+          id: requestId,
+          type: 'borrow-request',
+          module: 'borrow-requests',
+          target: 'user',
+          userId: borrowRequest.userId,
+          timestamp: new Date().toISOString(),
+        });
+        console.log('🔄 Emitted real-time event for ready-for-pickup');
+      } catch (eventErr) {
+        console.log('Event emit failed (non-fatal):', eventErr);
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Book marked as ready for pickup',
+        data: {
+          requestId: requestId,
+          status: 'READY_FOR_PICKUP'
+        }
+      })
+    } else if (action.toUpperCase() === 'PROCESS') {
+      // Process ready-for-pickup request into a borrow transaction
+      // Validate request status
+      if (borrowRequest.status !== 'READY_FOR_PICKUP' as any) {
+        return NextResponse.json(
+          { 
+            success: false, 
+            error: { 
+              code: 'REQUEST_NOT_READY', 
+              message: 'Request must be READY_FOR_PICKUP before processing. Please mark it as ready first.' 
             } 
           },
           { status: 400 }

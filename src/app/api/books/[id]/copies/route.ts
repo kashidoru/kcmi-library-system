@@ -53,10 +53,9 @@ export async function GET(
         copyNumber: true,
         status: true,
         location: true,
-        shelfLocation: true,
         condition: true,
-        createdAt: true,
-        updatedAt: true
+        dateAcquired: true,
+        lastUpdated: true
       },
       orderBy: [
         { status: 'asc' }, // Available copies first
@@ -73,23 +72,12 @@ export async function GET(
       copyNumber: copy.copyNumber,
       status: copy.status.toLowerCase(),
       location: copy.location || 'Library',
-      shelfLocation: copy.shelfLocation || 'Not specified',
       condition: copy.condition || 'UNKNOWN',
-      createdAt: copy.createdAt,
-      updatedAt: copy.updatedAt
+      dateAcquired: copy.dateAcquired,
+      lastUpdated: copy.lastUpdated
     })
 
-    const successResponse = createSuccessResponse({
-      book: {
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        isbn: book.isbn
-      },
-      copies: copies.map(transformCopy),
-      totalCopies: copies.length,
-      availableCopies: copies.filter(c => c.status === 'AVAILABLE').length
-    })
+    const successResponse = createSuccessResponse(copies.map(transformCopy))
 
     return NextResponse.json(successResponse)
 

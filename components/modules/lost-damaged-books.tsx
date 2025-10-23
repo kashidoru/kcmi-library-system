@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useModuleRealtimeSync } from "@/hooks/use-module-realtime-sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -98,6 +99,14 @@ export function LostDamagedBooks() {
   useEffect(() => {
     fetchReports();
   }, []);
+
+  // Real-time sync: auto-refresh when lost/damaged reports are created on mobile
+  useModuleRealtimeSync("lost-damaged", () => {
+    console.log(
+      "🔄 Lost/Damaged: Received real-time update, refreshing data..."
+    );
+    fetchReports();
+  });
 
   // Listen for fine processing events to refresh reports
   useEffect(() => {

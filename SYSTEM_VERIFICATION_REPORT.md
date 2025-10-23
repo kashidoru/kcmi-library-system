@@ -167,7 +167,7 @@ if (daysOverdue <= 25) {
 } else {
   const baseFine = 26; // Fine up to day 25
   const additionalDays = daysOverdue - 25;
-  fineAmount = baseFine + (additionalDays * 26); // ₱26 per day after day 25
+  fineAmount = baseFine + additionalDays * 26; // ₱26 per day after day 25
 }
 ```
 

@@ -46,6 +46,7 @@ import {
   ProgressIndicator,
   BORROW_REQUEST_PROGRESS_STEPS,
 } from "@/components/ui/progress-indicator";
+import { useModuleRealtimeSync } from "@/hooks/use-module-realtime-sync";
 
 interface BorrowRequest {
   id: string;
@@ -128,9 +129,18 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
     }
   };
 
+  // Initial fetch and when filters change
   useEffect(() => {
     fetchRequests();
   }, [statusFilter, searchTerm]);
+
+  // Real-time sync: auto-refresh when new borrow requests are created on mobile
+  useModuleRealtimeSync("borrow-requests", () => {
+    console.log(
+      "🔄 Borrow requests: Received real-time update, refreshing data..."
+    );
+    fetchRequests();
+  });
 
   const handleProcessRequest = async (
     requestId: string,

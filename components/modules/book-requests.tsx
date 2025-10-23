@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useModuleRealtimeSync } from "@/hooks/use-module-realtime-sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,6 +96,14 @@ export function BookRequests() {
     fetchRequests();
     fetchApprovedRequests(); // Also fetch approved requests on component load
   }, []);
+
+  // Real-time sync: auto-refresh when teacher book requests are created on mobile
+  useModuleRealtimeSync("teacher-requests", () => {
+    console.log(
+      "🔄 Teacher Requests: Received real-time update, refreshing data..."
+    );
+    fetchRequests();
+  });
 
   // Fetch approved requests for cart
   const fetchApprovedRequests = async () => {

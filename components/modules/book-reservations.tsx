@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useAutoRefresh } from "@/hooks/use-auto-refresh";
+import { useModuleRealtimeSync } from "@/hooks/use-module-realtime-sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -101,14 +101,17 @@ export function BookReservations() {
   // Debounced search for better performance
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  // Auto-refresh data every 30 seconds
-  useAutoRefresh({
-    interval: 30000,
-    enabled: true,
-    onRefresh: async () => {
-      await fetchReservations();
-      await fetchRenewalRequests();
-    },
+  // Real-time sync: auto-refresh when reservations or renewals change
+  useModuleRealtimeSync("reservations", () => {
+    console.log(
+      "🔄 Reservations: Received real-time update, refreshing data..."
+    );
+    fetchReservations();
+  });
+
+  useModuleRealtimeSync("renewals", () => {
+    console.log("🔄 Renewals: Received real-time update, refreshing data...");
+    fetchRenewalRequests();
   });
 
   // Memoized filtered data for better performance
@@ -321,14 +324,22 @@ export function BookReservations() {
   const getQueuePositionBadge = (reservation: any, allReservations: any[]) => {
     // Find all reservations for the same book, ordered by priority and date
     const bookReservations = allReservations
-      .filter(r => r.bookId === reservation.bookId && r.status === 'ACTIVE')
+      .filter((r) => r.bookId === reservation.bookId && r.status === "ACTIVE")
       .sort((a, b) => {
         if (a.priority !== b.priority) return a.priority - b.priority;
-        return new Date(a.reservationDate).getTime() - new Date(b.reservationDate).getTime();
+        return (
+          new Date(a.reservationDate).getTime() -
+          new Date(b.reservationDate).getTime()
+        );
       });
-    
-    const position = bookReservations.findIndex(r => r.id === reservation.id) + 1;
-    return <Badge variant="outline" className="bg-blue-100 text-blue-800">#{position}</Badge>;
+
+    const position =
+      bookReservations.findIndex((r) => r.id === reservation.id) + 1;
+    return (
+      <Badge variant="outline" className="bg-blue-100 text-blue-800">
+        #{position}
+      </Badge>
+    );
   };
 
   const getDaysUntilDue = (dueDate: string) => {
@@ -352,7 +363,11 @@ export function BookReservations() {
     }
   };
 
-  const checkIfBookCanBeRenewed = async (bookCopyId: string, dueDate?: string, userRole?: string) => {
+  const checkIfBookCanBeRenewed = async (
+    bookCopyId: string,
+    dueDate?: string,
+    userRole?: string
+  ) => {
     try {
       // Check if the book is reserved
       const reservationResponse = await fetch(
@@ -362,7 +377,8 @@ export function BookReservations() {
         const reservations = await reservationResponse.json();
         if (reservations.length > 0) {
           const firstReservation = reservations[0];
-          const reservedByName = firstReservation.borrowerName || "another user";
+          const reservedByName =
+            firstReservation.borrowerName || "another user";
           return {
             canRenew: false,
             reason: `Book is reserved by ${reservedByName}. Please return the book so they can borrow it.`,
@@ -383,16 +399,18 @@ export function BookReservations() {
       if (dueDate) {
         const now = new Date();
         const due = new Date(dueDate);
-        const daysUntilDue = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        
+        const daysUntilDue = Math.ceil(
+          (due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+        );
+
         let canRenew = false;
         let renewalThreshold = 1; // Default fallback
-        
-        if (userRole === 'STUDENT') {
+
+        if (userRole === "STUDENT") {
           // Students can renew 2 days before due date
           canRenew = daysUntilDue <= 2 && daysUntilDue >= 0;
           renewalThreshold = 2;
-        } else if (userRole === 'TEACHER') {
+        } else if (userRole === "TEACHER") {
           // Teachers can renew at half the renewal period before due date
           const renewalPeriod = 120; // 120 days for teachers
           const halfPeriod = Math.ceil(renewalPeriod / 2); // 60 days
@@ -403,7 +421,7 @@ export function BookReservations() {
           canRenew = daysUntilDue <= 2 && daysUntilDue >= 0;
           renewalThreshold = 2;
         }
-        
+
         if (!canRenew) {
           return {
             canRenew: false,
@@ -440,7 +458,11 @@ export function BookReservations() {
   const handleRenewBook = async (request: any) => {
     try {
       // Check if book can be renewed
-      const renewalCheck = await checkIfBookCanBeRenewed(request.bookCopyId, request.dueDate, request.user.role);
+      const renewalCheck = await checkIfBookCanBeRenewed(
+        request.bookCopyId,
+        request.dueDate,
+        request.user.role
+      );
       if (!renewalCheck.canRenew) {
         toast({
           title: "Cannot Renew",
@@ -1380,8 +1402,11 @@ export function BookReservations() {
                     selectedBookQueue.map((item, index) => (
                       <TableRow key={item.id}>
                         <TableCell>
-                          <Badge variant="outline" className="bg-blue-100 text-blue-800">
-                            #{item.queuePosition || (index + 1)}
+                          <Badge
+                            variant="outline"
+                            className="bg-blue-100 text-blue-800"
+                          >
+                            #{item.queuePosition || index + 1}
                           </Badge>
                         </TableCell>
                         <TableCell>{item.borrowerName}</TableCell>

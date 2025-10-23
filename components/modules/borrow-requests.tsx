@@ -791,26 +791,6 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                         <strong>Copy ID:</strong> {selectedCopy.id}
                       </p>
                     </div>
-                    {currentCondition && (
-                      <div className="mt-3 p-3 bg-white border-2 border-blue-200 rounded-lg">
-                        <p className="text-sm font-medium text-gray-700 mb-1">
-                          Current Book Condition:
-                        </p>
-                        <div className="flex items-center gap-2">
-                          <span className="text-2xl">
-                            {getConditionDisplayInfo(currentCondition).emoji}
-                          </span>
-                          <div>
-                            <p className="font-semibold text-lg">
-                              {getConditionDisplayInfo(currentCondition).label}
-                            </p>
-                            <p className="text-xs text-gray-600">
-                              {getConditionDisplayInfo(currentCondition).description}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 ) : (
                   <div className="text-sm text-gray-700">
@@ -828,23 +808,24 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               {/* Book Condition Assessment */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">
-                  Book Condition Assessment *
+                  New Condition
                 </label>
-                <p className="text-xs text-gray-500">
-                  {currentCondition 
-                    ? `⚠️ Note: Books can only deteriorate or stay the same. You cannot improve the condition from ${getConditionDisplayInfo(currentCondition).label}.`
-                    : "Assess the current condition of the book"}
-                </p>
+                {currentCondition && (
+                  <p className="text-sm text-gray-600">
+                    Current condition: {getConditionDisplayInfo(currentCondition).emoji} {getConditionDisplayInfo(currentCondition).label}
+                  </p>
+                )}
                 <Select value={bookCondition} onValueChange={setBookCondition}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Assess the book's condition" />
+                    <SelectValue placeholder="Select new condition" />
                   </SelectTrigger>
                   <SelectContent>
                     {currentCondition && getValidConditionOptions(currentCondition).map((condition) => {
                       const info = getConditionDisplayInfo(condition);
+                      const isCurrent = condition === currentCondition;
                       return (
                         <SelectItem key={condition} value={condition}>
-                          {info.emoji} {info.label} - {info.description}
+                          {info.emoji} {info.label}{isCurrent ? " (Current)" : ""} - {info.description}
                         </SelectItem>
                       );
                     })}
@@ -853,7 +834,9 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                         <SelectItem value="EXCELLENT">
                           🟢 Excellent - Perfect condition
                         </SelectItem>
-                        <SelectItem value="GOOD">🟡 Good - Good condition with minor wear</SelectItem>
+                        <SelectItem value="GOOD">
+                          🟡 Good - Good condition with minor wear
+                        </SelectItem>
                         <SelectItem value="FAIR">
                           🟠 Fair - Fair condition with noticeable wear
                         </SelectItem>

@@ -129,77 +129,109 @@ export function UserQRCode({
     // Import jsPDF dynamically
     import("jspdf")
       .then(({ default: jsPDF }) => {
-        // Create ID card format (larger page size to fit content)
-        const doc = new jsPDF('p', 'mm', [100, 65]); // Larger ID card size (100mm x 65mm)
+        // Create ID card format (A6 size - 105mm x 148mm, good for ID cards)
+        const doc = new jsPDF("p", "mm", [105, 148]); // A6 size - perfect for ID cards
 
         // Set font
         doc.setFont("helvetica");
 
-        // Header
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "bold");
-        doc.text("KCMI Library System - Student ID", 50, 10, { align: "center" });
-        
-        doc.setFontSize(7);
-        doc.setFont("helvetica", "normal");
-        doc.text("Student QR Code", 50, 15, { align: "center" });
+        // Add border
+        doc.setDrawColor(200, 200, 200);
+        doc.setLineWidth(0.5);
+        doc.rect(5, 5, 95, 138);
 
-        // QR Code - Left side (smaller to leave more space for text)
+        // Header - Centered and prominent
+        doc.setFontSize(14);
+        doc.setFont("helvetica", "bold");
+        doc.text("KCMI Library System", 52.5, 15, { align: "center" });
+
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.text("User ID Card", 52.5, 22, { align: "center" });
+
+        // Separator line
+        doc.setLineWidth(0.3);
+        doc.line(15, 26, 90, 26);
+
+        // QR Code - Centered (larger for better scanning)
         try {
           const base64Data = qrCodeDataURL.split(",")[1];
-          doc.addImage(base64Data, "PNG", 8, 20, 20, 20); // Smaller QR code on left
+          const qrSize = 50; // Larger QR code for better scanning
+          const qrX = (105 - qrSize) / 2; // Center horizontally
+          doc.addImage(base64Data, "PNG", qrX, 32, qrSize, qrSize);
         } catch (error) {
           console.error("Error adding QR code image:", error);
         }
 
-        // Student Information - Right side (narrower text area)
-        let yPosition = 22;
-        doc.setFontSize(8);
+        // User Information - Centered below QR code
+        let yPosition = 90;
+        doc.setFontSize(11);
         doc.setFont("helvetica", "bold");
-        doc.text("Student Information", 35, yPosition);
-        
-        yPosition += 7;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(6);
-        
-        // Truncate long text to fit in available space
-        const truncateText = (text: string, maxLength: number) => {
-          return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
-        };
-        
-        doc.text(`Name: ${truncateText(`${firstName} ${lastName}`, 15)}`, 35, yPosition);
-        
-        yPosition += 5;
-        doc.text(`ID: ${truncateText(userId, 20)}`, 35, yPosition);
-        
-        yPosition += 5;
-        doc.text(`Email: ${truncateText(email, 18)}`, 35, yPosition);
-        
-        yPosition += 5;
-        doc.text(`Level: ${truncateText(role, 12)}`, 35, yPosition);
+        doc.text("User Information", 52.5, yPosition, { align: "center" });
 
-        // Footer
         yPosition += 8;
-        doc.setFontSize(5);
-        doc.text("Scan this QR code for quick student identification", 50, yPosition, { align: "center" });
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+
+        // Name
+        doc.setFont("helvetica", "bold");
+        doc.text("Name:", 15, yPosition);
+        doc.setFont("helvetica", "normal");
+        const fullName = `${firstName} ${lastName}`;
+        doc.text(
+          fullName.length > 22 ? fullName.substring(0, 22) + "..." : fullName,
+          35,
+          yPosition
+        );
+
+        yPosition += 7;
+        doc.setFont("helvetica", "bold");
+        doc.text("ID:", 15, yPosition);
+        doc.setFont("helvetica", "normal");
+        doc.text(userId, 35, yPosition);
+
+        yPosition += 7;
+        doc.setFont("helvetica", "bold");
+        doc.text("Email:", 15, yPosition);
+        doc.setFont("helvetica", "normal");
+        const emailText =
+          email.length > 20 ? email.substring(0, 20) + "..." : email;
+        doc.text(emailText, 35, yPosition);
+
+        yPosition += 7;
+        doc.setFont("helvetica", "bold");
+        doc.text("Role:", 15, yPosition);
+        doc.setFont("helvetica", "normal");
+        doc.text(role, 35, yPosition);
+
+        // Footer - Centered
+        doc.setLineWidth(0.3);
+        doc.line(15, 132, 90, 132);
+
+        yPosition = 138;
+        doc.setFontSize(7);
+        doc.setFont("helvetica", "italic");
+        doc.text("Scan QR for quick identification", 52.5, yPosition, {
+          align: "center",
+        });
 
         // Generate PDF blob and open in new tab with download button
         const pdfBlob = doc.output("blob");
         const pdfUrl = URL.createObjectURL(pdfBlob);
 
         // Open PDF in new tab with proper blob URL handling
-        const newWindow = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
-        
+        const newWindow = window.open(pdfUrl, "_blank", "noopener,noreferrer");
+
         // Keep blob URL alive until window is closed or timeout
         const cleanup = () => {
           URL.revokeObjectURL(pdfUrl);
         };
-        
+
         // Clean up when window is closed
         if (newWindow) {
-          newWindow.addEventListener('beforeunload', cleanup);
+          newWindow.addEventListener("beforeunload", cleanup);
         }
-        
+
         // Fallback cleanup after 2 minutes
         setTimeout(cleanup, 120000);
       })

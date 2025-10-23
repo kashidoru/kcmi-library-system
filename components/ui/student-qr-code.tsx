@@ -111,76 +111,102 @@ export function StudentQRCode({
     // Import jsPDF dynamically
     import("jspdf")
       .then(({ default: jsPDF }) => {
-        // Create ID card format (standard credit card size)
-        const doc = new jsPDF("p", "mm", [85.6, 54]); // Standard credit card size (85.6mm x 54mm)
+        // Create ID card format (A6 size - 105mm x 148mm, good for ID cards)
+        const doc = new jsPDF("p", "mm", [105, 148]); // A6 size - perfect for ID cards
 
         // Set font
         doc.setFont("helvetica");
 
-        // Header - Compact
-        doc.setFontSize(8);
+        // Add border
+        doc.setDrawColor(200, 200, 200);
+        doc.setLineWidth(0.5);
+        doc.rect(5, 5, 95, 138);
+
+        // Header - Centered and prominent
+        doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text("KCMI Library System", 42.8, 6, { align: "center" });
+        doc.text("KCMI Library System", 52.5, 15, { align: "center" });
 
-        doc.setFontSize(6);
+        doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text("Student ID", 42.8, 9, { align: "center" });
+        doc.text("Student ID", 52.5, 22, { align: "center" });
 
-        // QR Code - Left side (compact size)
+        // Separator line
+        doc.setLineWidth(0.3);
+        doc.line(15, 26, 90, 26);
+
+        // QR Code - Centered (larger for better scanning)
         try {
           const base64Data = qrCodeDataURL.split(",")[1];
-          doc.addImage(base64Data, "PNG", 5, 12, 18, 18); // Compact QR code
+          const qrSize = 50; // Larger QR code for better scanning
+          const qrX = (105 - qrSize) / 2; // Center horizontally
+          doc.addImage(base64Data, "PNG", qrX, 32, qrSize, qrSize);
         } catch (error) {
           console.error("Error adding QR code image:", error);
         }
 
-        // Student Information - Right side (compact layout)
-        let yPosition = 14;
-        doc.setFontSize(7);
+        // Student Information - Centered below QR code
+        let yPosition = 90;
+        doc.setFontSize(11);
         doc.setFont("helvetica", "bold");
-        doc.text("Student Info", 30, yPosition);
+        doc.text("Student Info", 52.5, yPosition, { align: "center" });
 
-        yPosition += 4;
+        yPosition += 8;
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(5);
+        doc.setFontSize(9);
 
-        // Truncate long text to fit in available space
-        const truncateText = (text: string, maxLength: number) => {
-          return text.length > maxLength
-            ? text.substring(0, maxLength) + "..."
-            : text;
-        };
-
+        // Name
+        doc.setFont("helvetica", "bold");
+        doc.text("Name:", 15, yPosition);
+        doc.setFont("helvetica", "normal");
+        const fullName = `${firstName} ${lastName}`;
         doc.text(
-          `Name: ${truncateText(`${firstName} ${lastName}`, 12)}`,
-          30,
+          fullName.length > 22 ? fullName.substring(0, 22) + "..." : fullName,
+          35,
           yPosition
         );
 
-        yPosition += 3;
-        doc.text(`ID: ${truncateText(studentId, 15)}`, 30, yPosition);
+        yPosition += 7;
+        doc.setFont("helvetica", "bold");
+        doc.text("ID:", 15, yPosition);
+        doc.setFont("helvetica", "normal");
+        doc.text(studentId, 35, yPosition);
 
-        yPosition += 3;
-        doc.text(`Email: ${truncateText(email, 15)}`, 30, yPosition);
+        yPosition += 7;
+        doc.setFont("helvetica", "bold");
+        doc.text("Email:", 15, yPosition);
+        doc.setFont("helvetica", "normal");
+        const emailText =
+          email.length > 20 ? email.substring(0, 20) + "..." : email;
+        doc.text(emailText, 35, yPosition);
 
         if (academicLevelType) {
-          yPosition += 3;
-          doc.text(
-            `Level: ${truncateText(academicLevelType, 10)}`,
-            30,
-            yPosition
-          );
+          yPosition += 7;
+          doc.setFont("helvetica", "bold");
+          doc.text("Level:", 15, yPosition);
+          doc.setFont("helvetica", "normal");
+          const levelText =
+            academicLevelType.charAt(0).toUpperCase() +
+            academicLevelType.slice(1).replace("-", " ");
+          doc.text(levelText, 35, yPosition);
         }
 
         if (gradeLevel) {
-          yPosition += 3;
-          doc.text(`Grade: ${truncateText(gradeLevel, 10)}`, 30, yPosition);
+          yPosition += 7;
+          doc.setFont("helvetica", "bold");
+          doc.text("Grade:", 15, yPosition);
+          doc.setFont("helvetica", "normal");
+          doc.text(gradeLevel, 35, yPosition);
         }
 
-        // Footer - Compact
-        yPosition += 6;
-        doc.setFontSize(4);
-        doc.text("Scan QR for quick identification", 42.8, yPosition, {
+        // Footer - Centered
+        doc.setLineWidth(0.3);
+        doc.line(15, 132, 90, 132);
+
+        yPosition = 138;
+        doc.setFontSize(7);
+        doc.setFont("helvetica", "italic");
+        doc.text("Scan QR for quick identification", 52.5, yPosition, {
           align: "center",
         });
 

@@ -154,16 +154,22 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
           const data = await response.json();
           
           if (data.success && data.data.length > 0) {
-            // Get the first available copy
-            const firstCopy = data.data[0];
+            // Get the first available copy (lowest copy number)
+            const sortedCopies = data.data.sort((a: any, b: any) => a.copyNumber - b.copyNumber);
+            const firstCopy = sortedCopies[0];
             setSelectedCopy(firstCopy);
             setCurrentCondition(firstCopy.condition as BookCondition);
-            // Set initial condition to current condition
+            // Set initial condition to current condition (default - librarian can change)
             setBookCondition(firstCopy.condition);
           }
         } catch (error) {
           console.error("Error fetching available copy:", error);
         }
+      } else {
+        // Reset when dialog closes
+        setSelectedCopy(null);
+        setCurrentCondition(null);
+        setBookCondition("");
       }
     };
 
@@ -219,10 +225,10 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
   };
 
   const handleProcessBorrow = async () => {
-    if (!selectedRequest || !bookCondition) {
+    if (!selectedRequest) {
       toast({
         title: "Missing Information",
-        description: "Please assess the book's condition.",
+        description: "Request information is required.",
         variant: "destructive",
       });
       return;
@@ -240,7 +246,8 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
           },
           body: JSON.stringify({
             action: "PROCESS",
-            initialCondition: bookCondition,
+            copyId: selectedCopy?.id, // Send the specific copy ID
+            initialCondition: bookCondition || currentCondition, // Use selected or default to current
             conditionNotes: conditionNotes,
             librarianId: "system", // You can get this from auth context
           }),
@@ -777,29 +784,40 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               </div>
 
               {/* Book Copy Information */}
-              <div className="p-4 bg-gray-50 rounded-lg">
-                <h3 className="font-semibold text-gray-900 mb-2">
-                  Book Copy Information
+              <div className="p-4 bg-blue-50 border-2 border-blue-200 rounded-lg">
+                <h3 className="font-semibold text-blue-900 mb-2">
+                  📖 Book Copy to be Borrowed
                 </h3>
                 {selectedCopy ? (
                   <div className="space-y-2">
-                    <div className="text-sm text-gray-700">
-                      <p>
-                        <strong>Selected Copy:</strong> Copy #{selectedCopy.copyNumber}
-                      </p>
-                      <p className="mt-1">
-                        <strong>Copy ID:</strong> {selectedCopy.id}
-                      </p>
+                    <div className="text-sm">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <p className="text-blue-700 font-medium">Copy Number:</p>
+                          <p className="text-gray-900 font-semibold text-lg">#{selectedCopy.copyNumber}</p>
+                        </div>
+                        <div>
+                          <p className="text-blue-700 font-medium">Current Condition:</p>
+                          <p className="text-gray-900 font-semibold">
+                            {currentCondition && (
+                              <>
+                                {getConditionDisplayInfo(currentCondition).emoji} {getConditionDisplayInfo(currentCondition).label}
+                              </>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-3 p-2 bg-white rounded border border-blue-200">
+                        <p className="text-xs text-blue-700">
+                          <strong>Copy ID:</strong> {selectedCopy.id}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 ) : (
                   <div className="text-sm text-gray-700">
                     <p>
-                      <strong>Note:</strong> The system will automatically select
-                      an available copy of this book for borrowing.
-                    </p>
-                    <p className="mt-1">
-                      Available copies: {selectedRequest.book.availableCopies}
+                      Loading copy information...
                     </p>
                   </div>
                 )}
@@ -808,16 +826,16 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
               {/* Book Condition Assessment */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">
-                  New Condition
+                  Assess Book Condition
                 </label>
-                {currentCondition && (
-                  <p className="text-sm text-gray-600">
-                    Current condition: {getConditionDisplayInfo(currentCondition).emoji} {getConditionDisplayInfo(currentCondition).label}
-                  </p>
-                )}
+                <p className="text-xs text-gray-500">
+                  {currentCondition 
+                    ? `Current condition: ${getConditionDisplayInfo(currentCondition).emoji} ${getConditionDisplayInfo(currentCondition).label}. Change only if different.`
+                    : "Select the book's current condition"}
+                </p>
                 <Select value={bookCondition} onValueChange={setBookCondition}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select new condition" />
+                  <SelectTrigger className={bookCondition === currentCondition ? "border-green-300 bg-green-50" : ""}>
+                    <SelectValue placeholder="Select condition (defaults to current)" />
                   </SelectTrigger>
                   <SelectContent>
                     {currentCondition && getValidConditionOptions(currentCondition).map((condition) => {
@@ -825,7 +843,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                       const isCurrent = condition === currentCondition;
                       return (
                         <SelectItem key={condition} value={condition}>
-                          {info.emoji} {info.label}{isCurrent ? " (Current)" : ""} - {info.description}
+                          {info.emoji} {info.label}{isCurrent ? " (Current - No Change)" : ""} - {info.description}
                         </SelectItem>
                       );
                     })}
@@ -850,6 +868,12 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                     )}
                   </SelectContent>
                 </Select>
+                {bookCondition === currentCondition && (
+                  <p className="text-xs text-green-600 flex items-center gap-1">
+                    <CheckCircle className="w-3 h-3" />
+                    No condition change - book remains {getConditionDisplayInfo(currentCondition!).label}
+                  </p>
+                )}
               </div>
 
               {/* Condition Notes */}
@@ -905,7 +929,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
             </Button>
             <Button
               onClick={handleProcessBorrow}
-              disabled={processing || !bookCondition}
+              disabled={processing || !selectedCopy}
               className="bg-green-600 hover:bg-green-700"
             >
               {processing ? (

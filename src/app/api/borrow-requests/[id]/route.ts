@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { BookConditionService } from '../../../../lib/services/book-condition-service'
 import { borrowrequest_status } from '@prisma/client'
+import { getEventBus, EVENT_NAMES } from '@/lib/event-bus'
+import { NotificationService } from '@/lib/notification-service'
 
 // Get specific borrow request
 export async function GET(
@@ -210,6 +212,47 @@ export async function PATCH(
 
         console.log('Borrow Request API: Marked as APPROVED (no auto-borrow):', requestId)
 
+        // Create notification for the user (mobile app)
+        try {
+          await prisma.notification.create({
+            data: {
+              type: 'borrow-request',
+              title: '✅ Borrow Request Approved',
+              message: `Your request to borrow "${borrowRequest.book.title}" has been approved. Please visit the library to complete the borrowing process.`,
+              module: 'borrow-requests',
+              submodule: 'request-approved',
+              data: JSON.stringify({ 
+                requestId: requestId, 
+                userId: borrowRequest.userId,
+                bookId: borrowRequest.bookId,
+                bookTitle: borrowRequest.book.title
+              }),
+              target: 'user',
+              timestamp: new Date(),
+              read: false,
+            },
+          });
+          console.log('✅ Created user notification for approved borrow request:', requestId);
+        } catch (notifErr) {
+          console.error('Failed to create user notification:', notifErr);
+        }
+
+        // Emit event for real-time updates
+        try {
+          const bus = getEventBus();
+          bus.emit(EVENT_NAMES.NotificationCreated, {
+            id: requestId,
+            type: 'borrow-request',
+            module: 'borrow-requests',
+            target: 'user',
+            userId: borrowRequest.userId,
+            timestamp: new Date().toISOString(),
+          });
+          console.log('🔄 Emitted real-time event for borrow request approval');
+        } catch (eventErr) {
+          console.log('Event emit failed (non-fatal):', eventErr);
+        }
+
         return NextResponse.json({
           success: true,
           message: 'Borrow request approved. Complete the borrowing in the Borrow Books tab.',
@@ -254,6 +297,48 @@ export async function PATCH(
       })
 
       console.log('Borrow Request API: Successfully rejected request:', requestId)
+
+      // Create notification for the user (mobile app)
+      try {
+        await prisma.notification.create({
+          data: {
+            type: 'borrow-request',
+            title: '❌ Borrow Request Rejected',
+            message: `Your request to borrow "${borrowRequest.book.title}" has been rejected. Reason: ${rejectionReason || 'Request rejected by librarian'}`,
+            module: 'borrow-requests',
+            submodule: 'request-rejected',
+            data: JSON.stringify({ 
+              requestId: requestId, 
+              userId: borrowRequest.userId,
+              bookId: borrowRequest.bookId,
+              bookTitle: borrowRequest.book.title,
+              rejectionReason: rejectionReason || 'Request rejected by librarian'
+            }),
+            target: 'user',
+            timestamp: new Date(),
+            read: false,
+          },
+        });
+        console.log('✅ Created user notification for rejected borrow request:', requestId);
+      } catch (notifErr) {
+        console.error('Failed to create user notification:', notifErr);
+      }
+
+      // Emit event for real-time updates
+      try {
+        const bus = getEventBus();
+        bus.emit(EVENT_NAMES.NotificationCreated, {
+          id: requestId,
+          type: 'borrow-request',
+          module: 'borrow-requests',
+          target: 'user',
+          userId: borrowRequest.userId,
+          timestamp: new Date().toISOString(),
+        });
+        console.log('🔄 Emitted real-time event for borrow request rejection');
+      } catch (eventErr) {
+        console.log('Event emit failed (non-fatal):', eventErr);
+      }
 
       return NextResponse.json({
         success: true,

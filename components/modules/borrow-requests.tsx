@@ -47,6 +47,7 @@ import {
   BORROW_REQUEST_PROGRESS_STEPS,
 } from "@/components/ui/progress-indicator";
 import { useModuleRealtimeSync } from "@/hooks/use-module-realtime-sync";
+import { getValidConditionOptions, getConditionDisplayInfo, type BookCondition } from "@/components/utils/condition-validation";
 
 interface BorrowRequest {
   id: string;
@@ -94,6 +95,8 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
   const [showProcessDialog, setShowProcessDialog] = useState(false);
   const [bookCondition, setBookCondition] = useState<string>("");
   const [conditionNotes, setConditionNotes] = useState<string>("");
+  const [selectedCopy, setSelectedCopy] = useState<any>(null);
+  const [currentCondition, setCurrentCondition] = useState<BookCondition | null>(null);
 
   const fetchRequests = async () => {
     try {
@@ -141,6 +144,31 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
     );
     fetchRequests();
   });
+
+  // Fetch available copy details when process dialog opens
+  useEffect(() => {
+    const fetchAvailableCopy = async () => {
+      if (showProcessDialog && selectedRequest) {
+        try {
+          const response = await fetch(`/api/books/${selectedRequest.bookId}/copies?status=AVAILABLE`);
+          const data = await response.json();
+          
+          if (data.success && data.data.length > 0) {
+            // Get the first available copy
+            const firstCopy = data.data[0];
+            setSelectedCopy(firstCopy);
+            setCurrentCondition(firstCopy.condition as BookCondition);
+            // Set initial condition to current condition
+            setBookCondition(firstCopy.condition);
+          }
+        } catch (error) {
+          console.error("Error fetching available copy:", error);
+        }
+      }
+    };
+
+    fetchAvailableCopy();
+  }, [showProcessDialog, selectedRequest]);
 
   const handleProcessRequest = async (
     requestId: string,
@@ -231,6 +259,8 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
         // Reset form
         setBookCondition("");
         setConditionNotes("");
+        setSelectedCopy(null);
+        setCurrentCondition(null);
         setShowProcessDialog(false);
         setShowDetailsDialog(false);
         setSelectedRequest(null);
@@ -751,15 +781,48 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 <h3 className="font-semibold text-gray-900 mb-2">
                   Book Copy Information
                 </h3>
-                <div className="text-sm text-gray-700">
-                  <p>
-                    <strong>Note:</strong> The system will automatically select
-                    an available copy of this book for borrowing.
-                  </p>
-                  <p className="mt-1">
-                    Available copies: {selectedRequest.book.availableCopies}
-                  </p>
-                </div>
+                {selectedCopy ? (
+                  <div className="space-y-2">
+                    <div className="text-sm text-gray-700">
+                      <p>
+                        <strong>Selected Copy:</strong> Copy #{selectedCopy.copyNumber}
+                      </p>
+                      <p className="mt-1">
+                        <strong>Copy ID:</strong> {selectedCopy.id}
+                      </p>
+                    </div>
+                    {currentCondition && (
+                      <div className="mt-3 p-3 bg-white border-2 border-blue-200 rounded-lg">
+                        <p className="text-sm font-medium text-gray-700 mb-1">
+                          Current Book Condition:
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <span className="text-2xl">
+                            {getConditionDisplayInfo(currentCondition).emoji}
+                          </span>
+                          <div>
+                            <p className="font-semibold text-lg">
+                              {getConditionDisplayInfo(currentCondition).label}
+                            </p>
+                            <p className="text-xs text-gray-600">
+                              {getConditionDisplayInfo(currentCondition).description}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-sm text-gray-700">
+                    <p>
+                      <strong>Note:</strong> The system will automatically select
+                      an available copy of this book for borrowing.
+                    </p>
+                    <p className="mt-1">
+                      Available copies: {selectedRequest.book.availableCopies}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Book Condition Assessment */}
@@ -767,24 +830,41 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 <label className="text-sm font-medium">
                   Book Condition Assessment *
                 </label>
+                <p className="text-xs text-gray-500">
+                  {currentCondition 
+                    ? `⚠️ Note: Books can only deteriorate or stay the same. You cannot improve the condition from ${getConditionDisplayInfo(currentCondition).label}.`
+                    : "Assess the current condition of the book"}
+                </p>
                 <Select value={bookCondition} onValueChange={setBookCondition}>
                   <SelectTrigger>
                     <SelectValue placeholder="Assess the book's condition" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="EXCELLENT">
-                      🟢 Excellent - Like new
-                    </SelectItem>
-                    <SelectItem value="GOOD">🟡 Good - Minor wear</SelectItem>
-                    <SelectItem value="FAIR">
-                      🟠 Fair - Moderate wear
-                    </SelectItem>
-                    <SelectItem value="POOR">
-                      🔴 Poor - Significant wear
-                    </SelectItem>
-                    <SelectItem value="DAMAGED">
-                      ⚫ Damaged - Needs repair
-                    </SelectItem>
+                    {currentCondition && getValidConditionOptions(currentCondition).map((condition) => {
+                      const info = getConditionDisplayInfo(condition);
+                      return (
+                        <SelectItem key={condition} value={condition}>
+                          {info.emoji} {info.label} - {info.description}
+                        </SelectItem>
+                      );
+                    })}
+                    {!currentCondition && (
+                      <>
+                        <SelectItem value="EXCELLENT">
+                          🟢 Excellent - Perfect condition
+                        </SelectItem>
+                        <SelectItem value="GOOD">🟡 Good - Good condition with minor wear</SelectItem>
+                        <SelectItem value="FAIR">
+                          🟠 Fair - Fair condition with noticeable wear
+                        </SelectItem>
+                        <SelectItem value="POOR">
+                          🔴 Poor - Poor condition with significant wear
+                        </SelectItem>
+                        <SelectItem value="DAMAGED">
+                          ⚫ Damaged - Damaged condition - cannot improve
+                        </SelectItem>
+                      </>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -834,6 +914,8 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
                 setShowProcessDialog(false);
                 setBookCondition("");
                 setConditionNotes("");
+                setSelectedCopy(null);
+                setCurrentCondition(null);
               }}
             >
               Cancel

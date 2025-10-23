@@ -644,6 +644,18 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
             )}
             {selectedRequest?.status === "APPROVED" && (
               <Button
+                onClick={() =>
+                  handleProcessRequest(selectedRequest.id, "MARK_READY")
+                }
+                disabled={processing}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Check className="w-4 h-4 mr-2" />
+                Mark Ready for Pickup
+              </Button>
+            )}
+            {selectedRequest?.status === "READY_FOR_PICKUP" && (
+              <Button
                 onClick={() => setShowProcessDialog(true)}
                 disabled={processing}
                 className="bg-green-600 hover:bg-green-700"

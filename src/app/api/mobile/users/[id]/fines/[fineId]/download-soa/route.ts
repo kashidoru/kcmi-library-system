@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@/lib/db';
-import { authenticateUser } from '@/app/api/mobile/auth';
+import { prisma } from '@/lib/prisma';
+import { verifyAuth } from '../../auth';
 import jsPDF from 'jspdf';
 
 export async function GET(
@@ -8,9 +8,9 @@ export async function GET(
   { params }: { params: { id: string; fineId: string } }
 ) {
   try {
-    // Authenticate user
-    const currentUser = await authenticateUser(request);
-    if (!currentUser) {
+    // Verify authentication
+    const authResult = await verifyAuth(request);
+    if (!authResult.success) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
@@ -20,7 +20,7 @@ export async function GET(
     const { id: userId, fineId } = params;
 
     // Verify that the user is accessing their own fine
-    if (currentUser.id !== userId) {
+    if (authResult.user?.id !== userId) {
       return NextResponse.json(
         { error: 'Forbidden: You can only access your own fines' },
         { status: 403 }
@@ -126,7 +126,7 @@ export async function GET(
     doc.text(wrappedTitle, 5, y);
     y += wrappedTitle.length * 3.5;
 
-    const fineType = fine.reason || 'Overdue fine';
+    const fineType = fine.fineType || fine.notes || 'Overdue fine';
     doc.text(`Type: ${fineType}`, 5, y);
     y += 3.5;
     doc.text(

@@ -273,6 +273,11 @@ export class BookConditionService {
   ): boolean {
     const HIERARCHY = { EXCELLENT: 5, GOOD: 4, FAIR: 3, POOR: 2, DAMAGED: 1 }
     
+    // Allow no change (same condition)
+    if (currentCondition === newCondition) {
+      return true
+    }
+    
     // EXCELLENT → Any condition (can deteriorate to any level)
     if (currentCondition === 'EXCELLENT') {
       return true

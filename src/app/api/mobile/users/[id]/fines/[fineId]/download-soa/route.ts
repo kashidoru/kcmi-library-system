@@ -5,7 +5,7 @@ import jsPDF from 'jspdf';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string; fineId: string } }
+  { params }: { params: Promise<{ id: string; fineId: string }> }
 ) {
   try {
     // Verify authentication
@@ -17,7 +17,7 @@ export async function GET(
       );
     }
 
-    const { id: userId, fineId } = params;
+    const { id: userId, fineId } = await params;
 
     // Verify that the user is accessing their own fine
     if (authResult.user?.id !== userId) {

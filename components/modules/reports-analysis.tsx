@@ -239,6 +239,9 @@ export function ReportsAnalysis({
           endpoint = "/api/books";
           // Add borrow count calculation
           params.append("includeBorrowCount", "true");
+          // Remove pagination limits to get all books for accurate statistics
+          params.append("limit", "10000"); // Large limit to get all books
+          params.append("page", "1");
           break;
         case "unreturned":
           endpoint = "/api/borrow-transactions";

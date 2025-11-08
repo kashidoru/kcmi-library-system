@@ -201,10 +201,11 @@ export async function POST(request: Request) {
     }
 
     // Check if user has reached borrowing limit based on role
+    // Use returnDate null (not returned) instead of status to ensure accurate count
     const currentBorrows = await prisma.borrowtransaction.count({
       where: {
         userId: data.userId,
-        status: 'ACTIVE',
+        returnDate: null, // Only count books that haven't been returned
       },
     })
 

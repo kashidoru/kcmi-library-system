@@ -206,9 +206,13 @@ async function addSpecificOverdueTransactions() {
       } else {
         console.log(`   ⚠️  Found existing 26-day overdue but it's actually ${daysLate} days late. Recreating...`);
         // Delete the incorrect one
-        await prisma.borrowtransaction.delete({
-          where: { id: existing26Day.id }
-        });
+        try {
+          await prisma.borrowtransaction.delete({
+            where: { id: existing26Day.id }
+          });
+        } catch (error) {
+          console.log(`   ⚠️  Error deleting transaction: ${error.message}`);
+        }
         existing26Day = null;
         shouldCreate26Day = true;
       }

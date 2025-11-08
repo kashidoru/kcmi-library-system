@@ -494,11 +494,22 @@ export async function PATCH(
       // Determine initial condition (librarian assessment input wins, fallback to current copy condition)
       const finalInitialCondition = initialCondition || (bookCopy as any).condition || 'GOOD'
 
-      // Transaction: create borrowtransaction, update copy, update request
+      // Transaction: create borrowtransaction, update copy, update request, update condition
       let borrowTransaction
       try {
         borrowTransaction = await prisma.$transaction(async (tx) => {
           console.log('Creating borrow transaction for request:', requestId)
+          
+          // First, get the book ID from the copy if needed
+          const copyWithBook = await tx.bookcopy.findUnique({
+            where: { id: bookCopy.id },
+            select: { bookId: true, condition: true }
+          })
+
+          if (!copyWithBook) {
+            throw new Error('Book copy not found')
+          }
+
           const created = await tx.borrowtransaction.create({
             data: {
               id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -518,7 +529,64 @@ export async function PATCH(
           })
 
           console.log('Updating book copy status to BORROWED:', bookCopy.id)
-          await tx.bookcopy.update({ where: { id: bookCopy.id }, data: { status: 'BORROWED' } })
+          await tx.bookcopy.update({ 
+            where: { id: bookCopy.id }, 
+            data: { 
+              status: 'BORROWED',
+              condition: finalInitialCondition, // Update condition in the same transaction
+              lastUpdated: new Date()
+            } 
+          })
+
+          // Update condition history within the same transaction
+          const previousCondition = copyWithBook.condition
+          if (previousCondition !== finalInitialCondition) {
+            console.log('Recording condition change:', previousCondition, '->', finalInitialCondition)
+            await tx.conditionchange.create({
+              data: {
+                id: `cc-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                bookCopyId: bookCopy.id,
+                date: new Date(),
+                previousCondition: previousCondition,
+                newCondition: finalInitialCondition,
+                reason: 'Condition assessed during borrowing',
+                librarianId: processedById === 'system' ? null : processedById,
+                notes: conditionNotes || 'Assessed during processing of approved borrow request'
+              }
+            })
+          }
+
+          // Update book overall condition if needed
+          try {
+            const allCopies = await tx.bookcopy.findMany({
+              where: { bookId: borrowRequest.bookId },
+              select: { condition: true }
+            })
+
+            if (allCopies.length > 0) {
+              const conditionScores = allCopies.map((copy: { condition: any }) => {
+                const scores: Record<string, number> = { 'EXCELLENT': 5, 'GOOD': 4, 'FAIR': 3, 'POOR': 2, 'DAMAGED': 1 }
+                return scores[copy.condition] || 3
+              })
+
+              const averageScore = conditionScores.reduce((a: number, b: number) => a + b, 0) / conditionScores.length
+
+              let overallCondition = 'FAIR'
+              if (averageScore >= 4.5) overallCondition = 'EXCELLENT'
+              else if (averageScore >= 3.5) overallCondition = 'GOOD'
+              else if (averageScore >= 2.5) overallCondition = 'FAIR'
+              else if (averageScore >= 1.5) overallCondition = 'POOR'
+              else overallCondition = 'DAMAGED'
+
+              await tx.book.update({
+                where: { id: borrowRequest.bookId },
+                data: { condition: overallCondition }
+              })
+            }
+          } catch (conditionUpdateError) {
+            console.warn('Failed to update book overall condition:', conditionUpdateError)
+            // Don't fail the transaction if condition update fails
+          }
 
           console.log('Updating borrow request status to COMPLETED:', requestId)
           await tx.borrowrequest.update({
@@ -535,29 +603,36 @@ export async function PATCH(
         })
       } catch (txError: any) {
         console.error('Transaction error:', txError)
+        // Provide more detailed error information
+        const errorMessage = txError?.message || 'Failed to create borrow transaction'
+        const errorCode = txError?.code || 'TRANSACTION_FAILED'
+        
+        // Check if it's a Prisma transaction error
+        if (errorMessage.includes('Transaction not found') || errorMessage.includes('disconnecting')) {
+          return NextResponse.json(
+            { 
+              success: false, 
+              error: { 
+                code: 'DATABASE_CONNECTION_ERROR', 
+                message: 'Database connection issue. Please try again.',
+                details: 'The transaction could not be completed due to a database connection problem.'
+              } 
+            },
+            { status: 500 }
+          )
+        }
+        
         return NextResponse.json(
           { 
             success: false, 
             error: { 
-              code: 'TRANSACTION_FAILED', 
-              message: txError?.message || 'Failed to create borrow transaction',
+              code: errorCode, 
+              message: errorMessage,
               details: txError?.meta || undefined
             } 
           },
           { status: 500 }
         )
-      }
-
-      // Update condition and record history using the centralized service
-      try {
-        await BookConditionService.updateConditionOnBorrow({
-          bookCopyId: bookCopy.id,
-          initialCondition: finalInitialCondition,
-          librarianId: processedById === 'system' ? (borrowRequest.userId || 'system') : processedById,
-          notes: conditionNotes || 'Assessed during processing of approved borrow request'
-        })
-      } catch (e) {
-        console.warn('Borrow Request API: Condition update failed post-process:', e)
       }
 
       // Create notification for the user (mobile app)

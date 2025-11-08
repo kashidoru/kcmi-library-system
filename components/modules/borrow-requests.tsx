@@ -196,6 +196,11 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
         }),
       });
 
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error?.message || `Server error: ${response.status}`);
+      }
+
       const data = await response.json();
 
       if (data.success) {
@@ -208,15 +213,16 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
       } else {
         toast({
           title: "Error",
-          description: data.error?.message || "Failed to process request",
+          description: data.error?.message || data.error?.details || "Failed to process request",
           variant: "destructive",
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error processing request:", error);
+      const errorMessage = error?.message || "Failed to process request. Please try again.";
       toast({
         title: "Error",
-        description: "Failed to process request",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
@@ -255,6 +261,11 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
         }
       );
 
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error?.message || `Server error: ${response.status}`);
+      }
+
       const data = await response.json();
 
       if (data.success) {
@@ -277,15 +288,16 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
       } else {
         toast({
           title: "Error",
-          description: data.error?.message || "Failed to process borrow",
+          description: data.error?.message || data.error?.details || "Failed to process borrow",
           variant: "destructive",
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error processing borrow:", error);
+      const errorMessage = error?.message || "Failed to process borrow. Please try again.";
       toast({
         title: "Error",
-        description: "Failed to process borrow",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

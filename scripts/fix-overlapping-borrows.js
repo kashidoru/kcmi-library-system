@@ -159,19 +159,29 @@ async function fixOverlappingBorrows() {
             // If no user has capacity, mark as returned (might be a duplicate/invalid transaction)
             console.log(`     ⚠️  No available users with capacity. Marking as returned (possible duplicate/invalid)`);
             
-            await prisma.borrowtransaction.update({
-              where: { id: excessTx.id },
-              data: {
-                returnDate: excessTx.borrowDate, // Set return date to borrow date (invalid transaction)
-                status: 'RETURNED'
-              }
-            });
+            // Use a transaction to ensure data consistency
+            await prisma.$transaction(async (tx) => {
+              // Update transaction to mark as returned
+              await tx.borrowtransaction.update({
+                where: { id: excessTx.id },
+                data: {
+                  returnDate: excessTx.borrowDate, // Set return date to borrow date (invalid transaction)
+                  status: 'RETURNED'
+                }
+              });
 
-            // Update book copy status back to AVAILABLE
-            await prisma.bookcopy.update({
-              where: { id: excessTx.bookCopyId },
-              data: {
-                status: 'AVAILABLE'
+              // Update book copy status back to AVAILABLE only if it's still BORROWED
+              const currentCopy = await tx.bookcopy.findUnique({
+                where: { id: excessTx.bookCopyId }
+              });
+              
+              if (currentCopy && currentCopy.status === 'BORROWED') {
+                await tx.bookcopy.update({
+                  where: { id: excessTx.bookCopyId },
+                  data: {
+                    status: 'AVAILABLE'
+                  }
+                });
               }
             });
 

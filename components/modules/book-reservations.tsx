@@ -563,24 +563,23 @@ export function BookReservations() {
         }
         setSelectedReservation(null);
         setReviewNotes("");
-        setShowReviewDialog(false);
         fetchReservations(); // Refresh the list
       } else {
-        // Handle error response
+        // Handle error response - especially for "book still borrowed"
         const errorMessage = responseData.error || responseData.message || "Failed to approve reservation";
-        const errorDetails = responseData.details || responseData.code || "";
+        const errorCode = responseData.code || "";
         
-        toast({
-          title: "Cannot Approve Reservation",
-          description: errorMessage + (errorDetails ? ` (${errorDetails})` : ""),
-          variant: "destructive",
-        });
-
-        // Show additional details if available
-        if (responseData.details && typeof responseData.details === 'string') {
+        // Show error dialog for "book still borrowed" or other errors
+        if (errorCode === "ALL_COPIES_BORROWED" || errorMessage.toLowerCase().includes("book still borrowed")) {
           toast({
-            title: "Error Details",
-            description: responseData.details,
+            title: "❌ Cannot Approve Reservation",
+            description: "Book still borrowed. All copies of this book are currently borrowed by other users. Please wait until a copy is returned.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Cannot Approve Reservation",
+            description: errorMessage + (errorCode ? ` (${errorCode})` : ""),
             variant: "destructive",
           });
         }
@@ -589,11 +588,21 @@ export function BookReservations() {
       console.error("Error approving reservation:", error);
       const errorMessage = error?.message || "Failed to approve reservation. Please try again.";
       
-      toast({
-        title: "Error",
-        description: errorMessage,
-        variant: "destructive",
-      });
+      // Check if error message indicates book is still borrowed
+      if (errorMessage.toLowerCase().includes("book still borrowed") || 
+          errorMessage.toLowerCase().includes("all copies") && errorMessage.toLowerCase().includes("borrowed")) {
+        toast({
+          title: "❌ Cannot Approve Reservation",
+          description: "Book still borrowed. All copies of this book are currently borrowed by other users. Please wait until a copy is returned.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
     } finally {
       setShowConfirmDialog(false);
       setConfirmAction(null);

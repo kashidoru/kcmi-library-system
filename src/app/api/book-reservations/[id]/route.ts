@@ -90,9 +90,32 @@ export async function PATCH(
       // Check if book has available copies
       const availableCopies = reservation.book.bookcopy.filter(copy => copy.status === "AVAILABLE");
       
+      // Check if ALL copies are currently borrowed
+      const borrowedCopies = reservation.book.bookcopy.filter(copy => copy.status === "BORROWED");
+      const allCopiesBorrowed = reservation.book.bookcopy.length > 0 && 
+                                 borrowedCopies.length === reservation.book.bookcopy.length;
+      
+      if (allCopiesBorrowed) {
+        // All copies are borrowed - cannot approve reservation
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Book still borrowed",
+            message: "Cannot approve reservation. All copies of this book are currently borrowed by other users.",
+            code: "ALL_COPIES_BORROWED",
+            details: {
+              totalCopies: reservation.book.bookcopy.length,
+              borrowedCopies: borrowedCopies.length,
+              availableCopies: 0
+            }
+          },
+          { status: 400 }
+        );
+      }
+      
       if (availableCopies.length === 0) {
-        // Book is not available, but we can still approve the reservation
-        // It will be queued and notified when available
+        // Book is not available (but not all copies are borrowed - might be reserved, lost, etc.)
+        // We can still approve the reservation and queue it
         const updatedReservation = await prisma.bookreservation.update({
           where: { id },
           data: {

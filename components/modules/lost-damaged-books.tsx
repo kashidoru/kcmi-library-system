@@ -123,11 +123,16 @@ export function LostDamagedBooks() {
 
   // Derived view states
   const isOnProcess = (r: any) =>
-    r.status === "RESOLVED" && r.resolutionType === "FINE_PAID";
+    (r.status === "RESOLVED" && r.resolutionType === "FINE_PAID") ||
+    (r.status === "ON_PROCESS" && r.resolutionChoice === "PAY" && !r.resolutionType);
   const isPendingReplacement = (r: any) =>
-    r.status === "PENDING" && r.replacementStatus === "PENDING_REPLACEMENT";
+    r.replacementStatus === "PENDING_REPLACEMENT" &&
+    (r.status === "PENDING" || r.status === "ON_PROCESS") &&
+    r.resolutionChoice === "REPLACE";
   const isReplacementBrought = (r: any) =>
-    r.status === "PENDING" && r.replacementStatus === "REPLACEMENT_BROUGHT";
+    r.replacementStatus === "REPLACEMENT_BROUGHT" &&
+    (r.status === "PENDING" || r.status === "ON_PROCESS") &&
+    r.resolutionChoice === "REPLACE";
   const isResolvedFinal = (r: any) =>
     r.status === "RESOLVED" &&
     (r.resolutionType === "REPLACEMENT" ||
@@ -974,7 +979,7 @@ export function LostDamagedBooks() {
                 <h3 className="text-lg font-semibold">On Process Reports</h3>
                 <p className="text-sm text-gray-600">
                   {
-                    filteredReports.filter((r) => r.status === "ON_PROCESS")
+                    filteredReports.filter((r) => isOnProcess(r))
                       .length
                   }{" "}
                   reports found

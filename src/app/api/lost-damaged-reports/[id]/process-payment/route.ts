@@ -74,9 +74,10 @@ export async function POST(
       );
     }
 
-    if (report.status !== "PENDING") {
+    // Allow processing payment if status is PENDING or ON_PROCESS (when resolution choice is PAY)
+    if (report.status !== "PENDING" && !(report.status === "ON_PROCESS" && report.resolutionChoice === "PAY")) {
       return NextResponse.json(
-        { error: "Report has already been processed" },
+        { error: "Report has already been processed or is not in a valid state for payment processing" },
         { status: 400 }
       );
     }

@@ -104,21 +104,26 @@ export async function PATCH(
         });
 
         // Create notification for approved reservation (user-specific)
-        await NotificationService.createNotification({
-          type: 'reservation',
-          title: '📚 Reservation Approved!',
-          message: `Your reservation for "${reservation.book.title}" has been approved and is queued. You'll be notified when it's ready for pickup.`,
-          module: 'reservations',
-          submodule: 'reservation-approved',
-          data: {
-            reservationId: updatedReservation.id,
-            bookId: reservation.book.id,
-            userId: reservation.user.id,
-            bookTitle: reservation.book.title,
-            bookAuthor: reservation.book.author
-          },
-          target: 'user' // Only for the user
-        });
+        try {
+          await NotificationService.createNotification({
+            type: 'reservation',
+            title: '📚 Reservation Approved!',
+            message: `Your reservation for "${reservation.book.title}" has been approved and is queued. You'll be notified when it's ready for pickup.`,
+            module: 'reservations',
+            submodule: 'reservation-approved',
+            data: {
+              reservationId: updatedReservation.id,
+              bookId: reservation.book.id,
+              userId: reservation.user.id,
+              bookTitle: reservation.book.title,
+              bookAuthor: reservation.book.author
+            },
+            target: 'user' // Only for the user
+          });
+        } catch (notifError) {
+          console.error('Failed to create notification for reservation approval (non-critical):', notifError);
+          // Don't fail the main operation if notification creation fails
+        }
 
         // Emit event for real-time updates
         try {
@@ -162,21 +167,26 @@ export async function PATCH(
         });
 
         // Create notification for ready reservation (user-specific)
-        await NotificationService.createNotification({
-          type: 'reservation',
-          title: '📚 Your Reserved Book is Ready!',
-          message: `"${reservation.book.title}" by ${reservation.book.author} is now available for pickup. Please visit the library within 7 days.`,
-          module: 'reservations',
-          submodule: 'reservation-ready',
-          data: {
-            reservationId: updatedReservation.id,
-            bookId: reservation.book.id,
-            userId: reservation.user.id,
-            bookTitle: reservation.book.title,
-            bookAuthor: reservation.book.author
-          },
-          target: 'user' // Only for the user
-        });
+        try {
+          await NotificationService.createNotification({
+            type: 'reservation',
+            title: '📚 Your Reserved Book is Ready!',
+            message: `"${reservation.book.title}" by ${reservation.book.author} is now available for pickup. Please visit the library within 7 days.`,
+            module: 'reservations',
+            submodule: 'reservation-ready',
+            data: {
+              reservationId: updatedReservation.id,
+              bookId: reservation.book.id,
+              userId: reservation.user.id,
+              bookTitle: reservation.book.title,
+              bookAuthor: reservation.book.author
+            },
+            target: 'user' // Only for the user
+          });
+        } catch (notifError) {
+          console.error('Failed to create notification for reservation ready (non-critical):', notifError);
+          // Don't fail the main operation if notification creation fails
+        }
 
         // Emit event for real-time updates
         try {
@@ -244,22 +254,27 @@ export async function PATCH(
 
     // Create notification for rejected reservation (user-specific)
     if (status.toUpperCase() === "REJECTED") {
-      await NotificationService.createNotification({
-        type: 'reservation',
-        title: '❌ Reservation Rejected',
-        message: `Your reservation for "${reservation.book.title}" has been rejected. ${notes ? `Reason: ${notes}` : ''}`,
-        module: 'reservations',
-        submodule: 'reservation-rejected',
-        data: {
-          reservationId: updatedReservation.id,
-          bookId: reservation.book.id,
-          userId: reservation.user.id,
-          bookTitle: reservation.book.title,
-          bookAuthor: reservation.book.author,
-          reason: notes
-        },
-        target: 'user' // Only for the user
-      });
+      try {
+        await NotificationService.createNotification({
+          type: 'reservation',
+          title: '❌ Reservation Rejected',
+          message: `Your reservation for "${reservation.book.title}" has been rejected. ${notes ? `Reason: ${notes}` : ''}`,
+          module: 'reservations',
+          submodule: 'reservation-rejected',
+          data: {
+            reservationId: updatedReservation.id,
+            bookId: reservation.book.id,
+            userId: reservation.user.id,
+            bookTitle: reservation.book.title,
+            bookAuthor: reservation.book.author,
+            reason: notes
+          },
+          target: 'user' // Only for the user
+        });
+      } catch (notifError) {
+        console.error('Failed to create notification for reservation rejection (non-critical):', notifError);
+        // Don't fail the main operation if notification creation fails
+      }
 
       // Emit event for real-time updates
       try {

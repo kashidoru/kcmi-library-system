@@ -12,6 +12,47 @@ export interface CreateNotificationParams {
 }
 
 export class NotificationService {
+  /**
+   * Optimize notification data to prevent database column length errors
+   * Truncates long strings and keeps only essential fields
+   */
+  private static optimizeNotificationData(data: any): any {
+    if (!data) return null;
+
+    const optimized: any = {};
+    const MAX_STRING_LENGTH = 100; // Maximum length for string fields in data
+
+    // Helper to truncate strings
+    const truncate = (str: string | null | undefined, maxLen: number): string | null => {
+      if (!str) return null;
+      if (str.length <= maxLen) return str;
+      return str.substring(0, maxLen - 3) + '...';
+    };
+
+    // Keep essential IDs (never truncate)
+    if (data.reservationId) optimized.reservationId = data.reservationId;
+    if (data.requestId) optimized.requestId = data.requestId;
+    if (data.transactionId) optimized.transactionId = data.transactionId;
+    if (data.bookId) optimized.bookId = data.bookId;
+    if (data.userId) optimized.userId = data.userId;
+    if (data.fineId) optimized.fineId = data.fineId;
+
+    // Truncate long text fields
+    if (data.bookTitle) optimized.bookTitle = truncate(data.bookTitle, MAX_STRING_LENGTH);
+    if (data.bookAuthor) optimized.bookAuthor = truncate(data.bookAuthor, MAX_STRING_LENGTH);
+    if (data.reason) optimized.reason = truncate(data.reason, MAX_STRING_LENGTH);
+    if (data.rejectionReason) optimized.rejectionReason = truncate(data.rejectionReason, MAX_STRING_LENGTH);
+    if (data.userName) optimized.userName = truncate(data.userName, MAX_STRING_LENGTH);
+
+    // Keep status and other short fields as-is
+    if (data.status) optimized.status = data.status;
+    if (data.daysUntilDue !== undefined) optimized.daysUntilDue = data.daysUntilDue;
+    if (data.daysOverdue !== undefined) optimized.daysOverdue = data.daysOverdue;
+    if (data.amount !== undefined) optimized.amount = data.amount;
+
+    return optimized;
+  }
+
   static async createNotification(params: CreateNotificationParams) {
     try {
       console.log('🔔 Creating notification with params:', {
@@ -23,6 +64,61 @@ export class NotificationService {
         target: params.target
       });
 
+      // Optimize notification data to prevent length errors
+      const optimizedData = this.optimizeNotificationData(params.data);
+      const dataString = optimizedData ? JSON.stringify(optimizedData) : null;
+
+      // Check if data string is too long (safety check - most databases have limits)
+      const MAX_DATA_LENGTH = 1000; // Conservative limit for notification data
+      if (dataString && dataString.length > MAX_DATA_LENGTH) {
+        console.warn(`⚠️ Notification data is too long (${dataString.length} chars), further optimizing...`);
+        // Further optimize by keeping only IDs
+        const minimalData: any = {};
+        if (optimizedData.reservationId) minimalData.reservationId = optimizedData.reservationId;
+        if (optimizedData.requestId) minimalData.requestId = optimizedData.requestId;
+        if (optimizedData.transactionId) minimalData.transactionId = optimizedData.transactionId;
+        if (optimizedData.bookId) minimalData.bookId = optimizedData.bookId;
+        if (optimizedData.userId) minimalData.userId = optimizedData.userId;
+        if (optimizedData.fineId) minimalData.fineId = optimizedData.fineId;
+        if (optimizedData.status) minimalData.status = optimizedData.status;
+        
+        const minimalDataString = JSON.stringify(minimalData);
+        if (minimalDataString.length > MAX_DATA_LENGTH) {
+          console.error(`❌ Notification data still too long after optimization (${minimalDataString.length} chars), setting to null`);
+          // Set to null if still too long - notification will still work, just without metadata
+          const notification = await prisma.notification.create({
+            data: {
+              type: params.type,
+              title: params.title,
+              message: params.message,
+              module: params.module,
+              submodule: params.submodule,
+              data: null, // Set to null if data is too long
+              target: params.target || 'both',
+              timestamp: new Date(),
+              read: false,
+            },
+          });
+          return notification;
+        } else {
+          // Use minimal data
+          const notification = await prisma.notification.create({
+            data: {
+              type: params.type,
+              title: params.title,
+              message: params.message,
+              module: params.module,
+              submodule: params.submodule,
+              data: minimalDataString,
+              target: params.target || 'both',
+              timestamp: new Date(),
+              read: false,
+            },
+          });
+          return notification;
+        }
+      }
+
       const notification = await prisma.notification.create({
         data: {
           type: params.type,
@@ -30,7 +126,7 @@ export class NotificationService {
           message: params.message,
           module: params.module,
           submodule: params.submodule,
-          data: params.data ? JSON.stringify(params.data) : null,
+          data: dataString,
           target: params.target || 'both', // Default to 'both' for backward compatibility
           timestamp: new Date(),
           read: false,

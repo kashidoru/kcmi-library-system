@@ -423,6 +423,25 @@ async function seedOverdueTransactions() {
         }
       });
 
+      // Create fine for overdue transaction (typically 5 PHP per day)
+      const fineAmountPerDay = 5.0;
+      const fineAmount = daysOverdue * fineAmountPerDay;
+      
+      await prisma.fine.create({
+        data: {
+          id: `fine_${transaction.id}`,
+          transactionId: transaction.id,
+          userId: user.id,
+          amount: fineAmount,
+          amountDue: fineAmount,
+          fineType: 'Overdue fine',
+          daysOverdue: daysOverdue,
+          status: 'UNPAID',
+          dateIssued: new Date(),
+          notes: `Fine for ${daysOverdue} days overdue`
+        }
+      });
+
       // Update book counts
       await prisma.book.update({
         where: { id: book.id },
@@ -431,7 +450,7 @@ async function seedOverdueTransactions() {
         }
       });
 
-      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role})`);
+      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role}) with fine of ₱${fineAmount.toFixed(2)}`);
       transactionIndex++;
       overdueCount++;
     } catch (error) {
@@ -504,6 +523,25 @@ async function seedOverdueTransactions() {
         }
       });
 
+      // Create fine for overdue transaction (typically 5 PHP per day)
+      const fineAmountPerDay = 5.0;
+      const fineAmount = daysOverdue * fineAmountPerDay;
+      
+      await prisma.fine.create({
+        data: {
+          id: `fine_${transaction.id}`,
+          transactionId: transaction.id,
+          userId: user.id,
+          amount: fineAmount,
+          amountDue: fineAmount,
+          fineType: 'Overdue fine',
+          daysOverdue: daysOverdue,
+          status: 'UNPAID',
+          dateIssued: new Date(),
+          notes: `Fine for ${daysOverdue} days overdue`
+        }
+      });
+
       await prisma.book.update({
         where: { id: book.id },
         data: {
@@ -511,7 +549,7 @@ async function seedOverdueTransactions() {
         }
       });
 
-      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role})`);
+      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role}) with fine of ₱${fineAmount.toFixed(2)}`);
       transactionIndex++;
       overdueCount++;
     } catch (error) {
@@ -587,6 +625,25 @@ async function seedOverdueTransactions() {
         }
       });
 
+      // Create fine for overdue transaction (typically 5 PHP per day)
+      const fineAmountPerDay = 5.0;
+      const fineAmount = daysOverdue * fineAmountPerDay;
+      
+      await prisma.fine.create({
+        data: {
+          id: `fine_${transaction.id}`,
+          transactionId: transaction.id,
+          userId: user.id,
+          amount: fineAmount,
+          amountDue: fineAmount,
+          fineType: 'Overdue fine',
+          daysOverdue: daysOverdue,
+          status: 'UNPAID',
+          dateIssued: new Date(),
+          notes: `Fine for ${daysOverdue} days overdue`
+        }
+      });
+
       await prisma.book.update({
         where: { id: book.id },
         data: {
@@ -594,7 +651,7 @@ async function seedOverdueTransactions() {
         }
       });
 
-      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName}`);
+      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} with fine of ₱${fineAmount.toFixed(2)}`);
       transactionIndex++;
       overdueCount++;
     } catch (error) {
@@ -743,29 +800,29 @@ async function seedLostDamagedReports() {
 
       if (existingLostReport) {
         console.log(`   ⚠️  Lost report already exists for transaction ${borrowing.id}`);
-        continue;
+        // Skip creating duplicate report
+      } else {
+        // Create lost report
+        const report = await prisma.lost_damaged_report.create({
+          data: {
+            id: `ldr_${Date.now()}_lost_${Math.random().toString(36).slice(2, 9)}`,
+            reportType: 'LOST',
+            bookId: borrowing.bookId,
+            bookCopyId: borrowing.bookCopyId,
+            userId: borrowing.userId,
+            transactionId: borrowing.id,
+            reportDate: new Date(),
+            reportedBy: 'BORROWER',
+            description: 'Book was lost by borrower',
+            replacementCost: 500.00,
+            fineAmount: 500.00,
+            status: 'PENDING'
+          }
+        });
+
+        console.log(`   ✅ Created LOST report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
+        lostCount++;
       }
-
-      // Create lost report
-      const report = await prisma.lost_damaged_report.create({
-        data: {
-          id: `ldr_${Date.now()}_lost_${Math.random().toString(36).slice(2, 9)}`,
-          reportType: 'LOST',
-          bookId: borrowing.bookId,
-          bookCopyId: borrowing.bookCopyId,
-          userId: borrowing.userId,
-          transactionId: borrowing.id,
-          reportDate: new Date(),
-          reportedBy: 'BORROWER',
-          description: 'Book was lost by borrower',
-          replacementCost: 500.00,
-          fineAmount: 500.00,
-          status: 'PENDING'
-        }
-      });
-
-      console.log(`   ✅ Created LOST report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
-      lostCount++;
     } catch (error) {
       console.error(`   ❌ Error creating lost report:`, error.message);
     }
@@ -797,29 +854,29 @@ async function seedLostDamagedReports() {
 
       if (existingDamagedReport) {
         console.log(`   ⚠️  Damaged report already exists for transaction ${borrowing.id}`);
-        continue;
+        // Skip creating duplicate report
+      } else {
+        // Create damaged report
+        const report = await prisma.lost_damaged_report.create({
+          data: {
+            id: `ldr_${Date.now()}_damaged_${Math.random().toString(36).slice(2, 9)}`,
+            reportType: 'DAMAGED',
+            bookId: borrowing.bookId,
+            bookCopyId: borrowing.bookCopyId,
+            userId: borrowing.userId,
+            transactionId: borrowing.id,
+            reportDate: new Date(),
+            reportedBy: 'BORROWER',
+            description: 'Book was damaged by borrower - pages torn and cover damaged',
+            replacementCost: 300.00,
+            fineAmount: 300.00,
+            status: 'PENDING'
+          }
+        });
+
+        console.log(`   ✅ Created DAMAGED report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
+        damagedCount++;
       }
-
-      // Create damaged report
-      const report = await prisma.lost_damaged_report.create({
-        data: {
-          id: `ldr_${Date.now()}_damaged_${Math.random().toString(36).slice(2, 9)}`,
-          reportType: 'DAMAGED',
-          bookId: borrowing.bookId,
-          bookCopyId: borrowing.bookCopyId,
-          userId: borrowing.userId,
-          transactionId: borrowing.id,
-          reportDate: new Date(),
-          reportedBy: 'BORROWER',
-          description: 'Book was damaged by borrower - pages torn and cover damaged',
-          replacementCost: 300.00,
-          fineAmount: 300.00,
-          status: 'PENDING'
-        }
-      });
-
-      console.log(`   ✅ Created DAMAGED report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
-      damagedCount++;
     } catch (error) {
       console.error(`   ❌ Error creating damaged report:`, error.message);
     }

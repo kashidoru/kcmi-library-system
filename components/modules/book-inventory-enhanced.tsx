@@ -2418,7 +2418,13 @@ export function BookInventoryEnhanced() {
       if (selectedRecoveryItem.type === "book") {
         await Promise.all([fetchBooks(), fetchArchivedBooks()]);
       } else {
-        await Promise.all([fetchBookCopies(), fetchArchivedBookCopies()]);
+        // When restoring a copy, also refresh books list since the book might be restored too
+        await Promise.all([
+          fetchBooks(), 
+          fetchArchivedBooks(), 
+          fetchBookCopies(), 
+          fetchArchivedBookCopies()
+        ]);
       }
 
       // Close dialog and reset state

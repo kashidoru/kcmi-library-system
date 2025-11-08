@@ -393,6 +393,24 @@ export async function GET(
             availableCopies: true,
             totalCopies: true,
           },
+          include: {
+            bookcopy: {
+              where: {
+                OR: [
+                  { status: 'AVAILABLE' },
+                  { status: 'RESERVED', reservationId: id }
+                ]
+              },
+              select: {
+                id: true,
+                copyNumber: true,
+                status: true,
+                condition: true,
+                reservationId: true,
+              },
+              take: 1,
+            },
+          },
         },
       },
     });

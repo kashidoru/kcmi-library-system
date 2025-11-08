@@ -624,15 +624,20 @@ export function BookReservations() {
           bookTitle: selectedReservation.bookTitle,
         })
       );
-    } catch {}
+    } catch (error) {
+      console.error('Failed to save reservation data to sessionStorage:', error);
+    }
 
-    // Navigate in the same tab
-    const borrowUrl = `/dashboard?module=borrow-books&reservationId=${selectedReservation.id}&userId=${selectedReservation.borrowerId}&bookId=${selectedReservation.bookId}`;
-    window.location.href = borrowUrl;
-
+    // Close dialogs first to prevent state issues
     setSelectedReservation(null);
+    setReviewNotes("");
     setShowConfirmDialog(false);
     setConfirmAction(null);
+    
+    // Use router.push for client-side navigation to avoid full page reload
+    // This prevents the page restart and maintains state
+    const borrowUrl = `/dashboard?module=borrow-books&reservationId=${selectedReservation.id}&userId=${selectedReservation.borrowerId}&bookId=${selectedReservation.bookId}`;
+    router.push(borrowUrl);
   };
 
   const handleConfirmAction = () => {

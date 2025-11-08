@@ -246,9 +246,89 @@ export function BorrowBooksEnhanced() {
           }
           
           // Pre-fill book if reservation data has bookId
-          if (parsed.bookId) {
+          if (parsed.bookId && parsed.reservationId) {
+            // Fetch reservation details to get the reserved copy ID
+            try {
+              const reservationResponse = await fetch(`/api/book-reservations/${parsed.reservationId}`);
+              if (reservationResponse.ok) {
+                const reservationData = await reservationResponse.json();
+                const reservation = Array.isArray(reservationData) ? reservationData[0] : (reservationData.reservation || reservationData);
+                
+                if (reservation && reservation.status === 'READY') {
+                  // Get the reserved copy from the API response if available
+                  let reservedCopyId: string | null = null;
+                  if (reservation.book?.bookcopy && reservation.book.bookcopy.length > 0) {
+                    reservedCopyId = reservation.book.bookcopy[0].id;
+                  }
+                  
+                  // Find the copy - prioritize the one from API, then search by status
+                  let foundCopy = null;
+                  if (reservedCopyId) {
+                    foundCopy = allCopies.find(c => c.id === reservedCopyId);
+                  }
+                  
+                  // If not found by ID, search by bookId and status (RESERVED or AVAILABLE)
+                  if (!foundCopy) {
+                    foundCopy = allCopies.find(
+                      c => c.bookId === parsed.bookId && (c.status === 'RESERVED' || c.status === 'AVAILABLE')
+                    );
+                  }
+                  
+                  if (foundCopy) {
+                    const newItem: BorrowItem = {
+                      bookCopy: foundCopy,
+                      condition: foundCopy.condition,
+                    };
+                    setBorrowItems([newItem]);
+                    toast({
+                      title: "Reservation Loaded",
+                      description: `Ready to process borrowing for "${parsed.bookTitle || reservation.book?.title || 'the reserved book'}"`,
+                    });
+                  } else {
+                    toast({
+                      title: "Copy Not Found",
+                      description: "The reserved book copy is not available. Please check the reservation status or refresh the page.",
+                      variant: "destructive",
+                    });
+                  }
+                } else {
+                  toast({
+                    title: "Reservation Not Ready",
+                    description: `Reservation status is "${reservation?.status || 'unknown'}". Only READY reservations can be processed.`,
+                    variant: "destructive",
+                  });
+                }
+              } else {
+                throw new Error('Failed to fetch reservation');
+              }
+            } catch (fetchError) {
+              console.error('Failed to fetch reservation details:', fetchError);
+              // Fallback: search for available or reserved copies
+              const foundCopy = allCopies.find(
+                c => c.bookId === parsed.bookId && (c.status === 'AVAILABLE' || c.status === 'RESERVED')
+              );
+              if (foundCopy) {
+                const newItem: BorrowItem = {
+                  bookCopy: foundCopy,
+                  condition: foundCopy.condition,
+                };
+                setBorrowItems([newItem]);
+                toast({
+                  title: "Book Found",
+                  description: "Found a copy for this book. Please verify it's the correct reserved copy.",
+                });
+              } else {
+                toast({
+                  title: "Copy Not Found",
+                  description: "Could not find an available or reserved copy for this book. Please check the reservation status.",
+                  variant: "destructive",
+                });
+              }
+            }
+          } else if (parsed.bookId) {
+            // Fallback: just search for available or reserved copies
             const foundCopy = allCopies.find(
-              c => c.bookId === parsed.bookId && c.status === 'AVAILABLE'
+              c => c.bookId === parsed.bookId && (c.status === 'AVAILABLE' || c.status === 'RESERVED')
             );
             if (foundCopy) {
               const newItem: BorrowItem = {

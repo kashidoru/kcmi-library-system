@@ -62,7 +62,7 @@ export function LostDamagedBooks() {
     useState(false);
   const [showReplacementDialog, setShowReplacementDialog] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
-    "resolve" | "payment" | "resolution-choice" | "replacement" | null
+    "resolve" | "resolution-choice" | "replacement" | null
   >(null);
   const [activeTab, setActiveTab] = useState("pending");
   const [resolutionChoice, setResolutionChoice] = useState("");
@@ -431,9 +431,7 @@ export function LostDamagedBooks() {
   };
 
   const handleConfirmAction = () => {
-    if (confirmAction === "payment") {
-      setShowPaymentDialog(true);
-    } else if (confirmAction === "resolve") {
+    if (confirmAction === "resolve") {
       handleResolve();
     } else if (confirmAction === "resolution-choice") {
       setShowResolutionChoiceDialog(true);
@@ -879,20 +877,7 @@ export function LostDamagedBooks() {
                                       Set Resolution Choice
                                     </Button>
                                   )}
-                                {selectedReport?.status === "PENDING" &&
-                                  selectedReport?.resolutionChoice ===
-                                    "PAY" && (
-                                    <Button
-                                      onClick={() => {
-                                        setConfirmAction("payment");
-                                        setShowConfirmDialog(true);
-                                      }}
-                                      className="bg-orange-600 hover:bg-orange-700"
-                                    >
-                                      <CreditCard className="w-4 h-4 mr-2" />
-                                      Set Payment
-                                    </Button>
-                                  )}
+                                {/* "Set Payment" button removed - fine amount is now set when choosing PAY resolution */}
                                 {selectedReport?.status === "PENDING" &&
                                   selectedReport?.resolutionChoice ===
                                     "REPLACE" && (

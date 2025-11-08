@@ -10,9 +10,11 @@ export async function GET(request: NextRequest) {
     console.log('Overdue Fines API: Starting request...', { status, userId });
 
     // Get all active borrow transactions that are due today or overdue
+    // Must check returnDate null (not returned) and include both ACTIVE and OVERDUE statuses
     const overdueTransactions = await prisma.borrowtransaction.findMany({
       where: {
-        status: 'ACTIVE',
+        returnDate: null, // Not returned yet - this is the definitive check
+        status: { in: ['ACTIVE', 'OVERDUE'] }, // Include both ACTIVE and OVERDUE statuses
         dueDate: {
           lte: new Date() // Due date is today or in the past
         },
@@ -90,13 +92,26 @@ export async function GET(request: NextRequest) {
     });
 
     // Get lost/damaged reports with fines
+    // Include both RESOLVED (paid) and ON_PROCESS (fine set but not paid) reports
     const lostDamagedReports = await prisma.lost_damaged_report.findMany({
       where: {
-        status: 'RESOLVED',
-        resolutionType: 'FINE_PAID',
-        fineAmount: {
-          gt: 0
-        }
+        OR: [
+          {
+            status: 'RESOLVED',
+            resolutionType: 'FINE_PAID',
+            fineAmount: { gt: 0 }
+          },
+          {
+            status: 'ON_PROCESS',
+            resolutionChoice: 'PAY',
+            fineAmount: { gt: 0 }
+          },
+          {
+            status: 'RESOLVED',
+            resolutionType: 'FINE_PAID_COMPLETE',
+            fineAmount: { gt: 0 }
+          }
+        ]
       },
       orderBy: {
         resolutionDate: 'desc'
@@ -127,15 +142,21 @@ export async function GET(request: NextRequest) {
           }),
         ]);
 
+        // Determine status and amount due based on report status
+        const fineAmount = Number(report.fineAmount) || 0;
+        const isPaid = report.status === 'RESOLVED' && report.resolutionType === 'FINE_PAID_COMPLETE';
+        const amountPaid = isPaid ? fineAmount : 0;
+        const amountDue = fineAmount - amountPaid;
+        
         return {
           id: `lost-damaged-${report.id}`,
           transactionId: report.transactionId,
           userId: report.userId,
-          amount: Number(report.fineAmount) || 0,
-          amountPaid: Number(report.fineAmount) || 0,
-          amountDue: 0, // Already paid
+          amount: fineAmount,
+          amountPaid: amountPaid,
+          amountDue: amountDue,
           fineType: `${report.reportType} book fine`,
-          status: 'PAID',
+          status: isPaid ? 'PAID' : 'UNPAID', // UNPAID if ON_PROCESS, PAID if FINE_PAID_COMPLETE
           dateIssued: report.resolutionDate || report.reportDate,
           daysOverdue: 0,
           notes: `Lost/Damaged book: ${book?.title || 'Unknown'}`,
@@ -150,11 +171,16 @@ export async function GET(request: NextRequest) {
     // Combine overdue fines and lost/damaged fines
     const allFines = [...processedFines, ...lostDamagedFines];
 
-    // Filter by status if specified and only include fines with amount due > 0
-    let filteredFines = allFines.filter(fine => fine.amountDue > 0);
+    // Filter by status if specified
+    // Include all fines (both paid and unpaid) for comprehensive reporting
+    // Only filter by amountDue > 0 if we want to show only active fines
+    let filteredFines = allFines;
     if (status) {
       filteredFines = filteredFines.filter(fine => fine.status === status.toUpperCase());
     }
+    
+    // If no status filter, show all fines (both paid and unpaid) for complete reporting
+    // But if user wants only active fines, they can filter by status=UNPAID
 
     console.log('Overdue Fines API: Returning fines:', filteredFines.length);
 

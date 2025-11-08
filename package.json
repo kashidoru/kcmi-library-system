@@ -14,6 +14,7 @@
     "clear:lost-damaged": "node scripts/clear-lost-damaged-reports.js",
     "add:overdue": "node scripts/add-specific-overdue.js",
     "add:missing": "node scripts/add-missing-overdue.js",
+    "add:2-27": "node scripts/add-2-27-overdue.js",
     "fix:overdue-notes": "node scripts/fix-overdue-notes.js",
     "test-mysql": "node scripts/test-mysql.js",
     "seed:pending": "node scripts/seed-pending-from-excel.js",

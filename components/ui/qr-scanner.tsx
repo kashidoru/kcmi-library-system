@@ -53,6 +53,8 @@ export function QRScanner({
         experimentalFeatures: {
           useBarCodeDetectorIfSupported: true,
         },
+        // Suppress verbose logging to reduce console noise
+        verbose: false,
       };
 
       const scanner = new Html5QrcodeScanner(elementId, config, false);
@@ -79,7 +81,18 @@ export function QRScanner({
         },
         (errorMessage: string) => {
           // Handle scan errors (but don't show for every frame)
-          if (!errorMessage.includes("NotFoundException")) {
+          // Suppress common scanning errors that occur during normal operation
+          const suppressedErrors = [
+            "NotFoundException",
+            "No MultiFormat Readers were able to detect the code",
+            "QR code parse error",
+          ];
+          
+          const shouldSuppress = suppressedErrors.some((suppressed) =>
+            errorMessage.includes(suppressed)
+          );
+
+          if (!shouldSuppress) {
             console.error("QR scan error:", errorMessage);
 
             // Check for camera permission errors
@@ -92,6 +105,16 @@ export function QRScanner({
               );
               onError?.(
                 "Camera permission denied. Please allow camera access and try again."
+              );
+            } else if (
+              errorMessage.includes("NotFoundError") ||
+              errorMessage.includes("NotReadableError")
+            ) {
+              setError(
+                "Camera not found or not accessible. Please check your camera settings."
+              );
+              onError?.(
+                "Camera not found or not accessible. Please check your camera settings."
               );
             }
           }

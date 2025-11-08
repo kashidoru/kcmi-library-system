@@ -79,6 +79,40 @@ export async function POST(
       }
     });
 
+    // If fine is fully paid, update the associated lost/damaged report
+    if (newStatus === 'PAID' || newAmountDue <= 0) {
+      try {
+        // Find the associated lost/damaged report
+        const lostDamagedReport = await prisma.lost_damaged_report.findFirst({
+          where: {
+            transactionId: fine.transactionId,
+            resolutionType: 'FINE_PAID', // Only update reports that are waiting for fine payment
+          },
+        });
+
+        if (lostDamagedReport) {
+          // Update the report to indicate the fine has been completely paid and resolved
+          await prisma.lost_damaged_report.update({
+            where: { id: lostDamagedReport.id },
+            data: {
+              status: 'RESOLVED', // Mark as resolved
+              resolutionType: 'FINE_PAID_COMPLETE', // Indicates fine is fully paid and case is complete
+              resolutionDate: new Date(), // Set resolution date when fine is paid
+              resolutionNotes: lostDamagedReport.resolutionNotes 
+                ? `${lostDamagedReport.resolutionNotes}\n\nFine payment completed on ${new Date().toLocaleDateString()}`
+                : `Fine payment completed on ${new Date().toLocaleDateString()}`,
+              updatedAt: new Date(),
+            },
+          });
+
+          console.log(`✅ Mobile API: Updated lost/damaged report ${lostDamagedReport.id} to RESOLVED (FINE_PAID_COMPLETE) after fine payment`);
+        }
+      } catch (error) {
+        console.error('Error updating associated lost/damaged report:', error);
+        // Don't fail the fine payment if the report update fails
+      }
+    }
+
     // Generate receipt number
     const receiptNumber = `RCP-${new Date().getFullYear()}-${String(transactionLog.id).padStart(3, '0')}`;
 

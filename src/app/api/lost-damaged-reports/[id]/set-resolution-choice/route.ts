@@ -14,10 +14,11 @@ export async function POST(
     const body = await request.json();
     console.log("🔧 Set Resolution Choice API: Request body:", body);
     
-    const { resolutionChoice, librarianId, notes } = body as {
+    const { resolutionChoice, librarianId, notes, fineAmount } = body as {
       resolutionChoice?: "PAY" | "REPLACE" | string;
       librarianId?: string;
       notes?: string;
+      fineAmount?: number | string;
     };
 
     if (!resolutionChoice) {
@@ -76,8 +77,21 @@ export async function POST(
     let updated: any;
     
     if (normalizedChoice === "PAY") {
-      // For PAY: Upsert fine record and update transaction/copy status
+      // For PAY: Validate fine amount and create fine record
       console.log("🔧 Set Resolution Choice API: Processing PAY resolution...");
+      
+      // Validate fine amount
+      const parsedFineAmount = fineAmount !== undefined 
+        ? parseFloat(String(fineAmount))
+        : (report.fineAmount || report.replacementCost || 0);
+      
+      if (parsedFineAmount <= 0) {
+        console.log("❌ Set Resolution Choice API: Invalid fine amount:", parsedFineAmount);
+        return NextResponse.json(
+          { error: "Fine amount must be greater than 0. Please set a valid fine amount." },
+          { status: 400 }
+        );
+      }
       
       // Get the borrow transaction
       const borrowTransaction = await prisma.borrowtransaction.findUnique({
@@ -89,37 +103,51 @@ export async function POST(
         return NextResponse.json({ error: "Borrow transaction not found" }, { status: 404 });
       }
       
-      // Upsert fine record to avoid duplicate on retries (unique on transactionId)
-      const fine = await prisma.fine.upsert({
+      // Check if a fine already exists for this transaction
+      const existingFine = await prisma.fine.findUnique({
         where: { transactionId: report.transactionId },
-        update: {
-          amount: report.fineAmount || 0,
-          amountDue: report.fineAmount || 0,
-          status: 'UNPAID',
-          notes: notes ?? undefined
-        },
-        create: {
-          id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          transactionId: report.transactionId,
-          userId: report.userId,
-          amount: report.fineAmount || 0,
-          amountDue: report.fineAmount || 0,
-          fineType: `${report.reportType} book fine`,
-          daysOverdue: 0,
-          status: 'UNPAID',
-          notes: notes ?? undefined
-        }
       });
       
-      console.log("✅ Set Resolution Choice API: Created fine:", fine.id);
+      if (existingFine) {
+        console.log("⚠️ Set Resolution Choice API: Fine already exists, updating it");
+        // Update existing fine
+        await prisma.fine.update({
+          where: { id: existingFine.id },
+          data: {
+            amount: parsedFineAmount,
+            amountDue: parsedFineAmount,
+            status: 'UNPAID',
+            notes: notes ?? existingFine.notes ?? undefined
+          }
+        });
+      } else {
+        // Create new fine record
+        const fine = await prisma.fine.create({
+          data: {
+            id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            transactionId: report.transactionId,
+            userId: report.userId,
+            amount: parsedFineAmount,
+            amountPaid: 0,
+            amountDue: parsedFineAmount,
+            fineType: `${report.reportType} book fine`,
+            daysOverdue: 0,
+            status: 'UNPAID',
+            notes: notes ?? `Fine for ${report.reportType.toLowerCase()} book`
+          }
+        });
+        console.log("✅ Set Resolution Choice API: Created fine:", fine.id);
+      }
       
-      // Update the report (mark as ON_PROCESS; defer resolutionType until payment)
+      // Update the report (mark as ON_PROCESS with FINE_PAID to indicate fine is set but not paid)
       updated = await prisma.lost_damaged_report.update({
         where: { id },
         data: {
           resolutionChoice: normalizedChoice as any,
           status: 'ON_PROCESS' as any,
-          resolutionDate: new Date(),
+          resolutionType: 'FINE_PAID' as any, // Indicates fine is set but waiting for payment
+          fineAmount: parsedFineAmount,
+          resolutionDate: null, // Don't set resolution date until fine is paid
           resolutionNotes: notes ?? report.resolutionNotes ?? null,
           librarianId: effectiveLibrarianId ?? report.librarianId ?? null,
         },
@@ -178,7 +206,7 @@ export async function POST(
       message:
         normalizedChoice === "REPLACE"
           ? "Resolution choice set to REPLACE. Waiting for replacement copy."
-          : "Resolution choice set to PAY. Proceed to set or collect fine.",
+          : `Fine of ₱${parsedFineAmount.toFixed(2)} has been set. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.`,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

@@ -22,6 +22,18 @@ export async function POST(
       );
     }
 
+    // If report is waiting for fine payment, prevent manual resolution
+    // It should only be resolved automatically when fine is fully paid
+    if (report.resolutionType === "FINE_PAID" || (report.resolutionChoice === "PAY" && report.status === "ON_PROCESS" && !report.resolutionType)) {
+      return NextResponse.json(
+        { 
+          error: "This report is waiting for fine payment. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.",
+          code: "FINE_PENDING"
+        },
+        { status: 400 }
+      );
+    }
+
     // If replacement choice but not yet verified, prevent generic resolve
     if (report.resolutionChoice === "REPLACE" && report.replacementStatus !== "REPLACEMENT_VERIFIED") {
       return NextResponse.json(

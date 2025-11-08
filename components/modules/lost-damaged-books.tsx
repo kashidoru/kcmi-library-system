@@ -295,7 +295,13 @@ export function LostDamagedBooks() {
         fetchReports(); // Refresh the list
       } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to resolve report");
+        const errorMessage = errorData.error || "Failed to resolve report";
+        // Show specific message for FINE_PENDING error
+        if (errorData.code === "FINE_PENDING") {
+          alert(errorMessage);
+        } else {
+          throw new Error(errorMessage);
+        }
       }
     } catch (error) {
       console.error("Error resolving report:", error);
@@ -324,6 +330,7 @@ export function LostDamagedBooks() {
           },
           body: JSON.stringify({
             resolutionChoice,
+            fineAmount: resolutionChoice === "PAY" ? (fineAmount || selectedReport.replacementCost) : undefined,
             librarianId: "current_librarian", // This should come from auth context
             notes: resolutionNotes,
           }),
@@ -337,6 +344,7 @@ export function LostDamagedBooks() {
         setSelectedReport(null);
         setResolutionChoice("");
         setResolutionNotes("");
+        setFineAmount(""); // Clear fine amount
         fetchReports(); // Refresh the list
       } else {
         const errorData = await response.json();
@@ -910,6 +918,7 @@ export function LostDamagedBooks() {
                                 size="sm"
                                 onClick={() => {
                                   setSelectedReport(report);
+                                  setFineAmount(report.replacementCost?.toString() || ""); // Pre-fill fine amount
                                   setConfirmAction("resolution-choice");
                                   setShowConfirmDialog(true);
                                 }}
@@ -918,23 +927,7 @@ export function LostDamagedBooks() {
                                 Set Resolution
                               </Button>
                             )}
-                          {report.status === "PENDING" &&
-                            report.resolutionChoice === "PAY" && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedReport(report);
-                                  setFineAmount(
-                                    report.replacementCost.toString()
-                                  );
-                                  setShowPaymentDialog(true);
-                                }}
-                              >
-                                <CreditCard className="w-4 h-4 mr-2" />
-                                Set Payment
-                              </Button>
-                            )}
+                          {/* "Set Payment" button removed - fine amount is now set when choosing PAY resolution */}
                           {report.status === "PENDING" &&
                             report.resolutionChoice === "REPLACE" && (
                               <Button
@@ -1721,7 +1714,7 @@ export function LostDamagedBooks() {
                         <div>
                           <div className="font-medium">Pay Fine</div>
                           <div className="text-xs text-gray-500">
-                            Pay ₱{selectedReport.replacementCost.toFixed(2)}
+                            Pay fine for lost/damaged book
                           </div>
                         </div>
                       </div>
@@ -1740,6 +1733,26 @@ export function LostDamagedBooks() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {resolutionChoice === "PAY" && (
+                <div>
+                  <label className="text-sm font-medium">
+                    Fine Amount * <span className="text-xs text-gray-500">(Suggested: ₱{selectedReport.replacementCost.toFixed(2)})</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    className="w-full p-2 border border-gray-300 rounded-md text-sm mt-1"
+                    placeholder={`Enter fine amount (e.g., ${selectedReport.replacementCost.toFixed(2)})`}
+                    value={fineAmount || selectedReport.replacementCost.toFixed(2)}
+                    onChange={(e) => setFineAmount(e.target.value)}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    This fine will be created in the Fine Management module for payment processing.
+                  </p>
+                </div>
+              )}
 
               <div>
                 <label className="text-sm font-medium">Notes</label>
@@ -1763,7 +1776,7 @@ export function LostDamagedBooks() {
             </Button>
             <Button
               onClick={handleSetResolutionChoice}
-              disabled={!resolutionChoice || settingResolution}
+              disabled={!resolutionChoice || settingResolution || (resolutionChoice === "PAY" && (!fineAmount || parseFloat(fineAmount) <= 0))}
             >
               {settingResolution ? (
                 <>

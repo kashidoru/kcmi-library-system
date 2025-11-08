@@ -495,12 +495,13 @@ export async function PATCH(
       const finalInitialCondition = initialCondition || (bookCopy as any).condition || 'GOOD'
 
       // Transaction: create borrowtransaction, update copy, update request, update condition
+      // Use increased timeout (15 seconds) to handle all operations
       let borrowTransaction
       try {
         borrowTransaction = await prisma.$transaction(async (tx) => {
           console.log('Creating borrow transaction for request:', requestId)
           
-          // First, get the book ID from the copy if needed
+          // First, get the book ID and condition from the copy (optimized query)
           const copyWithBook = await tx.bookcopy.findUnique({
             where: { id: bookCopy.id },
             select: { bookId: true, condition: true }
@@ -510,6 +511,9 @@ export async function PATCH(
             throw new Error('Book copy not found')
           }
 
+          const previousCondition = copyWithBook.condition
+
+          // Create borrow transaction
           const created = await tx.borrowtransaction.create({
             data: {
               id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -528,18 +532,18 @@ export async function PATCH(
             }
           })
 
+          // Update book copy status and condition in one operation
           console.log('Updating book copy status to BORROWED:', bookCopy.id)
           await tx.bookcopy.update({ 
             where: { id: bookCopy.id }, 
             data: { 
               status: 'BORROWED',
-              condition: finalInitialCondition, // Update condition in the same transaction
+              condition: finalInitialCondition,
               lastUpdated: new Date()
             } 
           })
 
-          // Update condition history within the same transaction
-          const previousCondition = copyWithBook.condition
+          // Update condition history only if condition changed (optimize by checking first)
           if (previousCondition !== finalInitialCondition) {
             console.log('Recording condition change:', previousCondition, '->', finalInitialCondition)
             await tx.conditionchange.create({
@@ -556,43 +560,12 @@ export async function PATCH(
             })
           }
 
-          // Update book overall condition if needed
-          try {
-            const allCopies = await tx.bookcopy.findMany({
-              where: { bookId: borrowRequest.bookId },
-              select: { condition: true }
-            })
-
-            if (allCopies.length > 0) {
-              const conditionScores = allCopies.map((copy: { condition: any }) => {
-                const scores: Record<string, number> = { 'EXCELLENT': 5, 'GOOD': 4, 'FAIR': 3, 'POOR': 2, 'DAMAGED': 1 }
-                return scores[copy.condition] || 3
-              })
-
-              const averageScore = conditionScores.reduce((a: number, b: number) => a + b, 0) / conditionScores.length
-
-              let overallCondition = 'FAIR'
-              if (averageScore >= 4.5) overallCondition = 'EXCELLENT'
-              else if (averageScore >= 3.5) overallCondition = 'GOOD'
-              else if (averageScore >= 2.5) overallCondition = 'FAIR'
-              else if (averageScore >= 1.5) overallCondition = 'POOR'
-              else overallCondition = 'DAMAGED'
-
-              await tx.book.update({
-                where: { id: borrowRequest.bookId },
-                data: { condition: overallCondition }
-              })
-            }
-          } catch (conditionUpdateError) {
-            console.warn('Failed to update book overall condition:', conditionUpdateError)
-            // Don't fail the transaction if condition update fails
-          }
-
+          // Update borrow request status (critical - must be in transaction)
           console.log('Updating borrow request status to COMPLETED:', requestId)
           await tx.borrowrequest.update({
             where: { id: requestId },
             data: {
-              status: borrowrequest_status.COMPLETED, // Mark as completed since transaction was created
+              status: borrowrequest_status.COMPLETED,
               processedDate: new Date(),
               processedBy: processedById === 'system' ? null : processedById
             }
@@ -600,6 +573,9 @@ export async function PATCH(
 
           console.log('Transaction completed successfully')
           return created
+        }, {
+          maxWait: 10000, // Maximum time to wait for a transaction slot (10 seconds)
+          timeout: 20000, // Maximum time the transaction can run (20 seconds)
         })
       } catch (txError: any) {
         console.error('Transaction error:', txError)
@@ -607,7 +583,7 @@ export async function PATCH(
         const errorMessage = txError?.message || 'Failed to create borrow transaction'
         const errorCode = txError?.code || 'TRANSACTION_FAILED'
         
-        // Check if it's a Prisma transaction error
+        // Check for specific Prisma transaction errors
         if (errorMessage.includes('Transaction not found') || errorMessage.includes('disconnecting')) {
           return NextResponse.json(
             { 
@@ -616,6 +592,21 @@ export async function PATCH(
                 code: 'DATABASE_CONNECTION_ERROR', 
                 message: 'Database connection issue. Please try again.',
                 details: 'The transaction could not be completed due to a database connection problem.'
+              } 
+            },
+            { status: 500 }
+          )
+        }
+        
+        // Check for transaction timeout errors
+        if (errorMessage.includes('Transaction already closed') || errorMessage.includes('expired transaction') || errorMessage.includes('timeout')) {
+          return NextResponse.json(
+            { 
+              success: false, 
+              error: { 
+                code: 'TRANSACTION_TIMEOUT', 
+                message: 'The operation took too long to complete. Please try again.',
+                details: 'The transaction timed out. This may happen during high load. Please retry the operation.'
               } 
             },
             { status: 500 }
@@ -633,6 +624,41 @@ export async function PATCH(
           },
           { status: 500 }
         )
+      }
+
+      // Update book overall condition outside transaction (non-critical, can be async)
+      // This is done outside the transaction to avoid timeout issues
+      try {
+        const allCopies = await prisma.bookcopy.findMany({
+          where: { bookId: borrowRequest.bookId },
+          select: { condition: true }
+        })
+
+        if (allCopies.length > 0) {
+          const conditionScores = allCopies.map((copy: { condition: any }) => {
+            const scores: Record<string, number> = { 'EXCELLENT': 5, 'GOOD': 4, 'FAIR': 3, 'POOR': 2, 'DAMAGED': 1 }
+            return scores[copy.condition] || 3
+          })
+
+          const averageScore = conditionScores.reduce((a: number, b: number) => a + b, 0) / conditionScores.length
+
+          let overallCondition = 'FAIR'
+          if (averageScore >= 4.5) overallCondition = 'EXCELLENT'
+          else if (averageScore >= 3.5) overallCondition = 'GOOD'
+          else if (averageScore >= 2.5) overallCondition = 'FAIR'
+          else if (averageScore >= 1.5) overallCondition = 'POOR'
+          else overallCondition = 'DAMAGED'
+
+          await prisma.book.update({
+            where: { id: borrowRequest.bookId },
+            data: { condition: overallCondition }
+          })
+          
+          console.log('Updated book overall condition to:', overallCondition)
+        }
+      } catch (conditionUpdateError) {
+        console.warn('Failed to update book overall condition (non-critical):', conditionUpdateError)
+        // Don't fail the request if condition update fails - it's not critical
       }
 
       // Create notification for the user (mobile app)

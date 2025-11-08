@@ -10,11 +10,22 @@ export async function POST(
     const body = await request.json();
     const {
       replacementBookCopyId,
+      replacementBookDetails,
       librarianId,
       notes,
       verify,
     }: {
       replacementBookCopyId?: string;
+      replacementBookDetails?: {
+        isbn?: string;
+        title?: string;
+        author?: string;
+        publisher?: string;
+        year?: string;
+        edition?: string;
+        condition?: string;
+        copyNumber?: string;
+      };
       librarianId?: string;
       notes?: string;
       verify?: boolean;
@@ -64,17 +75,110 @@ export async function POST(
     }
 
     // Otherwise, record the replacement copy brought by the borrower
-    if (!replacementBookCopyId) {
+    let finalReplacementBookCopyId = replacementBookCopyId;
+
+    // If replacementBookDetails is provided, create book and copy
+    if (replacementBookDetails) {
+      const { isbn, title, author, publisher, year, edition, condition, copyNumber } = replacementBookDetails;
+
+      // Validate required fields
+      if (!isbn || !title || !author || !condition || !copyNumber) {
+        return NextResponse.json(
+          { error: "Missing required fields: ISBN, title, author, condition, and copy number are required" },
+          { status: 400 }
+        );
+      }
+
+      // Find or create the book
+      let book = await prisma.book.findFirst({
+        where: {
+          OR: [
+            { isbn: isbn },
+            { id: isbn }, // In case ISBN is used as ID
+          ],
+        },
+      });
+
+      if (!book) {
+        // Create new book
+        const bookId = isbn; // Use ISBN as book ID
+        book = await prisma.book.create({
+          data: {
+            id: bookId,
+            isbn: isbn,
+            title: title,
+            author: author,
+            publisher: publisher || null,
+            year: year ? parseInt(year) : null,
+            edition: edition || null,
+            category: "Replacement Book",
+            isArchived: false,
+            isSpecialBook: false,
+          },
+        });
+      }
+
+      // Get the next copy ID - find the highest numbered copy ID across all copies
+      const allCopies = await prisma.bookcopy.findMany({
+        orderBy: { id: 'desc' },
+        take: 1,
+      });
+
+      let nextCopyId: string;
+      if (allCopies.length > 0 && allCopies[0].id.startsWith('cp')) {
+        const lastNumber = parseInt(allCopies[0].id.replace('cp', '')) || 0;
+        const nextNumber = lastNumber + 1;
+        nextCopyId = `cp${String(nextNumber).padStart(3, '0')}`;
+      } else {
+        // Find the highest cp number
+        const copiesWithNumbers = await prisma.bookcopy.findMany({
+          where: {
+            id: { startsWith: 'cp' }
+          },
+          orderBy: { id: 'desc' },
+          take: 1,
+        });
+        
+        if (copiesWithNumbers.length > 0) {
+          const lastNumber = parseInt(copiesWithNumbers[0].id.replace('cp', '')) || 0;
+          const nextNumber = lastNumber + 1;
+          nextCopyId = `cp${String(nextNumber).padStart(3, '0')}`;
+        } else {
+          nextCopyId = 'cp001';
+        }
+      }
+
+      // Create the replacement book copy
+      const replacementCopy = await prisma.bookcopy.create({
+        data: {
+          id: nextCopyId,
+          bookId: book.id,
+          copyNumber: parseInt(copyNumber) || 1,
+          condition: condition.toUpperCase() as any,
+          status: 'AVAILABLE' as any, // New replacement copy is available
+          location: 'Main Library',
+          dateAcquired: new Date(),
+          lastUpdated: new Date(),
+        },
+      });
+
+      finalReplacementBookCopyId = replacementCopy.id;
+    }
+
+    // Validate that we have a replacement book copy ID
+    if (!finalReplacementBookCopyId) {
       return NextResponse.json(
-        { error: "replacementBookCopyId is required" },
+        { error: "replacementBookCopyId or replacementBookDetails is required" },
         { status: 400 }
       );
     }
 
+    // Verify the book copy exists
     const bookCopy = await prisma.bookcopy.findUnique({
-      where: { id: replacementBookCopyId },
+      where: { id: finalReplacementBookCopyId },
       include: { book: true },
     });
+
     if (!bookCopy) {
       return NextResponse.json(
         { error: "Replacement book copy not found" },
@@ -82,19 +186,17 @@ export async function POST(
       );
     }
 
-    // Optional: ensure the replacement is of the same book title/ISBN
-    if (bookCopy.bookId !== report.bookId) {
-      // We strictly require identical book; adjust if you allow equivalent ISBN
-      return NextResponse.json(
-        { error: "Replacement must be the identical book" },
-        { status: 400 }
-      );
+    // Optional: ensure the replacement is of the same book title/ISBN (if original book exists)
+    if (report.bookId && bookCopy.bookId !== report.bookId) {
+      // Allow replacement even if not identical book (librarian can verify later)
+      // Just log a warning
+      console.log(`⚠️ Replacement book (${bookCopy.bookId}) differs from original (${report.bookId})`);
     }
 
     const updated = await prisma.lost_damaged_report.update({
       where: { id },
       data: {
-        replacementBookCopyId,
+        replacementBookCopyId: finalReplacementBookCopyId,
         replacementStatus: "REPLACEMENT_BROUGHT" as any,
         resolutionNotes: notes ?? report.resolutionNotes ?? null,
         librarianId: librarianId ?? report.librarianId ?? null,

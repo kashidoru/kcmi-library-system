@@ -243,9 +243,13 @@ export function ReportsAnalysis({
         case "unreturned":
           endpoint = "/api/borrow-transactions";
           params.append("status", "active");
+          // Remove pagination limits to get all unreturned books
+          params.append("limit", "10000"); // Large limit to get all transactions
+          params.append("page", "1");
           break;
         case "lost-damaged":
           endpoint = "/api/lost-damaged-reports";
+          // No pagination needed - API returns all reports
           break;
         case "overdue-fines":
           endpoint = "/api/overdue-fines";
@@ -455,8 +459,9 @@ export function ReportsAnalysis({
         break;
 
       case "unreturned":
+        // Filter by returnDate null (not returned) instead of just status
         const activeItems = data.filter(
-          (item: any) => item.status === "ACTIVE"
+          (item: any) => !item.returnDate && (item.status === "ACTIVE" || item.status === "OVERDUE")
         );
         const overdueItems = activeItems.filter((item: any) => {
           const dueDate = new Date(item.dueDate);

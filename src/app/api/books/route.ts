@@ -117,7 +117,7 @@ export async function GET(request: Request) {
             lastUpdated: true,
             _count: {
               select: {
-                borrowtransaction: true,
+                borrowtransaction: true, // Count ALL borrow transactions (including returned ones) for accurate statistics
               }
             }
           }

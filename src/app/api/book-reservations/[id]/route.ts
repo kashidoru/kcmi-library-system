@@ -5,10 +5,10 @@ import { getEventBus, EVENT_NAMES } from "@/lib/event-bus";
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { status, notes, librarianId } = body;
 
@@ -38,6 +38,7 @@ export async function PATCH(
         },
         user: {
           select: {
+            id: true,
             firstName: true,
             lastName: true,
             email: true
@@ -246,11 +247,50 @@ export async function PATCH(
       }
     }
 
-    return NextResponse.json(updatedReservation);
-  } catch (error) {
+    return NextResponse.json({
+      success: true,
+      message: "Reservation updated successfully",
+      data: updatedReservation
+    });
+  } catch (error: any) {
     console.error("Error updating book reservation:", error);
+    
+    // Provide more detailed error information
+    const errorMessage = error?.message || "Failed to update book reservation";
+    const errorCode = error?.code || "RESERVATION_UPDATE_FAILED";
+    
+    // Check for specific Prisma errors
+    if (errorMessage.includes("Record to update not found")) {
+      return NextResponse.json(
+        { 
+          success: false,
+          error: "Reservation not found",
+          code: "RESERVATION_NOT_FOUND",
+          details: "The reservation may have been deleted or does not exist."
+        },
+        { status: 404 }
+      );
+    }
+    
+    if (errorMessage.includes("Unique constraint")) {
+      return NextResponse.json(
+        { 
+          success: false,
+          error: "Duplicate reservation",
+          code: "DUPLICATE_RESERVATION",
+          details: "A reservation for this book already exists for this user."
+        },
+        { status: 409 }
+      );
+    }
+    
     return NextResponse.json(
-      { error: "Failed to update book reservation" },
+      { 
+        success: false,
+        error: errorMessage,
+        code: errorCode,
+        details: error?.meta || "An unexpected error occurred while updating the reservation."
+      },
       { status: 500 }
     );
   }
@@ -258,10 +298,10 @@ export async function PATCH(
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
 
     const reservation = await prisma.bookreservation.findUnique({
       where: { id },

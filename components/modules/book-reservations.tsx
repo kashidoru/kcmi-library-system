@@ -540,48 +540,63 @@ export function BookReservations() {
         }
       );
 
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || errorData.message || `Server error: ${response.status}`);
+      }
+
       const responseData = await response.json();
 
-      if (response.ok) {
+      if (responseData.success) {
         if (responseData.data?.queued) {
           // Reservation approved but queued
           toast({
             title: "Reservation Approved & Queued",
-            description: `The reservation has been approved and added to the queue. ${responseData.data.user.firstName} ${responseData.data.user.lastName} will be notified when the book becomes available.`,
+            description: `The reservation has been approved and added to the queue. ${responseData.data.user?.firstName || ''} ${responseData.data.user?.lastName || ''} will be notified when the book becomes available.`,
           });
         } else {
           // Reservation approved and ready for pickup
           toast({
             title: "Reservation Approved",
-            description: "The book is now ready for pickup.",
+            description: responseData.message || "The book is now ready for pickup.",
           });
         }
         setSelectedReservation(null);
         setReviewNotes("");
+        setShowReviewDialog(false);
         fetchReservations(); // Refresh the list
       } else {
+        // Handle error response
+        const errorMessage = responseData.error || responseData.message || "Failed to approve reservation";
+        const errorDetails = responseData.details || responseData.code || "";
+        
         toast({
           title: "Cannot Approve Reservation",
-          description: responseData.error || "Failed to approve reservation",
+          description: errorMessage + (errorDetails ? ` (${errorDetails})` : ""),
           variant: "destructive",
         });
 
         // Show additional details if available
-        if (responseData.details) {
+        if (responseData.details && typeof responseData.details === 'string') {
           toast({
-            title: "Details",
-            description: `Book: ${responseData.details.bookTitle}. Available copies: ${responseData.details.availableCopies}/${responseData.details.totalCopies}`,
+            title: "Error Details",
+            description: responseData.details,
             variant: "destructive",
           });
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error approving reservation:", error);
+      const errorMessage = error?.message || "Failed to approve reservation. Please try again.";
+      
       toast({
         title: "Error",
-        description: "Failed to approve reservation. Please try again.",
+        description: errorMessage,
         variant: "destructive",
       });
+    } finally {
+      setShowConfirmDialog(false);
+      setConfirmAction(null);
     }
   };
 

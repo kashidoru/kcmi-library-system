@@ -551,9 +551,29 @@ async function seedOverdueTransactions() {
   }
 
   // Create 26, 27, 28 day overdue for different users
+  // First, check if 26-day overdue already exists, if not create it
   // Use any active users, but check for duplicates
   const longOverdueDays = [26, 27, 28];
   const usedUserIds = new Set([...students.slice(0, 8).map(s => s.id), ...teachers.slice(0, 10).map(t => t.id)]);
+  
+  // Check for existing 25-day overdue and remove it if found (should be 26 instead)
+  try {
+    const existing25Day = await prisma.borrowtransaction.findFirst({
+      where: {
+        status: 'OVERDUE',
+        returnDate: null,
+        notes: { contains: '25 days overdue' }
+      }
+    });
+    if (existing25Day) {
+      await prisma.borrowtransaction.delete({
+        where: { id: existing25Day.id }
+      });
+      console.log(`   🧹 Removed existing 25-day overdue transaction (should be 26 days)`);
+    }
+  } catch (error) {
+    // Ignore if not found
+  }
   
   // First try users without overdue, then use any available users
   let remainingUsers = usersWithoutOverdue.filter(u => !usedUserIds.has(u.id));
@@ -621,7 +641,37 @@ async function seedOverdueTransactions() {
 
       if (existingOverdueWithSameDays) {
         console.log(`   ⚠️  User ${user.firstName} ${user.lastName} already has a ${daysOverdue}-day overdue transaction`);
+        // For 26 days, ensure it exists globally even if this user has it
+        if (daysOverdue === 26) {
+          const global26Day = await prisma.borrowtransaction.findFirst({
+            where: {
+              status: 'OVERDUE',
+              returnDate: null,
+              notes: { contains: '26 days overdue' }
+            }
+          });
+          if (global26Day) {
+            console.log(`   ✅ 26-day overdue transaction already exists`);
+            overdueCount++; // Count it as existing
+          }
+        }
         continue;
+      }
+      
+      // For 26 days, check globally to ensure only one exists
+      if (daysOverdue === 26) {
+        const global26Day = await prisma.borrowtransaction.findFirst({
+          where: {
+            status: 'OVERDUE',
+            returnDate: null,
+            notes: { contains: '26 days overdue' }
+          }
+        });
+        if (global26Day) {
+          console.log(`   ℹ️  26-day overdue transaction already exists globally`);
+          overdueCount++; // Count it as existing
+          continue;
+        }
       }
 
       await prisma.bookcopy.update({
@@ -664,6 +714,20 @@ async function seedOverdueTransactions() {
 
 async function seedLostDamagedReports() {
   console.log('📋 Step 4: Creating lost and damaged book reports...');
+  
+  // First, clear existing pending lost/damaged reports
+  try {
+    const deletedReports = await prisma.lost_damaged_report.deleteMany({
+      where: {
+        status: 'PENDING'
+      }
+    });
+    if (deletedReports.count > 0) {
+      console.log(`   🧹 Cleared ${deletedReports.count} existing pending reports`);
+    }
+  } catch (error) {
+    console.log(`   ⚠️  Error clearing existing reports: ${error.message}`);
+  }
   
   // First, create some active borrowings for reporting
   const activeUsers = await prisma.user.findMany({

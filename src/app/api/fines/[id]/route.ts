@@ -60,8 +60,11 @@ export async function PATCH(
     });
 
     // If fine status is changed to PAID, update the associated lost/damaged report
-    // Only mark as resolved when fine is completely paid (amountDue = 0 or status = PAID)
-    const isFullyPaid = status === 'PAID' || (updatedFine.amountDue !== undefined && updatedFine.amountDue <= 0);
+    // Only mark as resolved when fine is completely paid (amountDue = 0 or status = PAID or amountPaid >= amount)
+    const isFullyPaid = status === 'PAID' || 
+                        (updatedFine.amountDue !== undefined && updatedFine.amountDue <= 0) ||
+                        (updatedFine.amountPaid !== undefined && updatedFine.amount !== undefined && 
+                         updatedFine.amountPaid >= updatedFine.amount);
     
     if (isFullyPaid) {
       try {

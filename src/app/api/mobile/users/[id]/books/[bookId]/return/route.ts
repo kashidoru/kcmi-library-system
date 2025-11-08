@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { BookConditionService } from '../../../../../../../../lib/services/book-condition-service'
-import { ReservationService } from '../../../../../../../../lib/services/reservation-service'
+import { BookConditionService } from '@/lib/services/book-condition-service'
+import { ReservationService } from '@/lib/services/reservation-service'
 import { NotificationService } from '@/lib/notification-service'
 
 export async function POST(

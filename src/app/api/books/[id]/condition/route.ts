@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { book_condition } from '@prisma/client'
-import { BookConditionService } from '../../../../../lib/services/book-condition-service'
+import { BookConditionService } from '@/lib/services/book-condition-service'
 
 // Define condition hierarchy for validation (strict - no improvements allowed)
 const CONDITION_HIERARCHY: Record<book_condition, number> = {

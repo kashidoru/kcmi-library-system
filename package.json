@@ -12,6 +12,7 @@
     "seed:complete": "node scripts/seed-complete-data.js",
     "clear:fines": "node scripts/clear-seeded-fines.js",
     "clear:lost-damaged": "node scripts/clear-lost-damaged-reports.js",
+    "add:overdue": "node scripts/add-specific-overdue.js",
     "test-mysql": "node scripts/test-mysql.js",
     "seed:pending": "node scripts/seed-pending-from-excel.js",
     "seed:three": "node scripts/seed-pending-three.js",

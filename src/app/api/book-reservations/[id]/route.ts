@@ -12,12 +12,43 @@ export async function PATCH(
     const body = await request.json();
     const { status, notes, librarianId } = body;
 
-    if (!status || !librarianId) {
+    if (!status) {
       return NextResponse.json(
-        { error: "Missing required fields" },
+        { error: "Missing required field: status" },
         { status: 400 }
       );
     }
+
+    // Validate librarianId if provided (it's optional but must be valid if provided)
+    let validLibrarianId: string | null = null;
+    if (librarianId && librarianId !== "current_librarian" && librarianId !== "system") {
+      // Check if librarian exists
+      const librarian = await prisma.user.findUnique({
+        where: { id: librarianId },
+        select: { id: true, role: true }
+      });
+
+      if (!librarian) {
+        return NextResponse.json(
+          { 
+            success: false,
+            error: "Invalid librarian ID",
+            code: "INVALID_LIBRARIAN_ID",
+            details: "The provided librarian ID does not exist in the database."
+          },
+          { status: 400 }
+        );
+      }
+
+      // Optionally check if user is a librarian
+      if (librarian.role !== "LIBRARIAN") {
+        console.warn(`User ${librarianId} is not a librarian but attempting to process reservation`);
+        // Allow it but log a warning
+      }
+
+      validLibrarianId = librarianId;
+    }
+    // If librarianId is null, undefined, "current_librarian", or "system", set to null
 
     // Get the reservation with book details for any status update
     const reservation = await prisma.bookreservation.findUnique({
@@ -66,7 +97,7 @@ export async function PATCH(
           where: { id },
           data: {
             status: "ACTIVE", // Changed from READY to ACTIVE for queued reservations
-            librarianId,
+            librarianId: validLibrarianId,
             librarianNotes: notes,
             updated_at: new Date(),
           },
@@ -123,7 +154,7 @@ export async function PATCH(
           where: { id },
           data: {
             status: "READY",
-            librarianId,
+            librarianId: validLibrarianId,
             librarianNotes: notes,
             fulfilledDate: new Date(),
             updated_at: new Date(),
@@ -183,7 +214,7 @@ export async function PATCH(
       where: { id },
       data: {
         status: status.toUpperCase(),
-        librarianId,
+        librarianId: validLibrarianId,
         librarianNotes: notes,
         updated_at: new Date(),
         ...(status.toUpperCase() === "CANCELLED" && { cancelledDate: new Date() }),

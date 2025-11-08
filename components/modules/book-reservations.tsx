@@ -535,7 +535,7 @@ export function BookReservations() {
           body: JSON.stringify({
             status: "READY",
             notes: reviewNotes || undefined,
-            librarianId: "current_librarian", // This should come from auth context
+            librarianId: null, // Optional - will be set to null if not provided
           }),
         }
       );
@@ -672,7 +672,7 @@ export function BookReservations() {
           body: JSON.stringify({
             status: "CANCELLED",
             notes: reviewNotes,
-            librarianId: "current_librarian", // This should come from auth context
+            librarianId: null, // Optional - will be set to null if not provided
           }),
         }
       );
@@ -703,7 +703,7 @@ export function BookReservations() {
           body: JSON.stringify({
             status: "FULFILLED",
             notes: "Reservation fulfilled",
-            librarianId: "current_librarian", // This should come from auth context
+            librarianId: null, // Optional - will be set to null if not provided
           }),
         }
       );

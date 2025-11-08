@@ -48,7 +48,7 @@ async function addSpecificOverdueTransactions() {
     console.log('   📅 Checking for 1-day overdue transaction...');
     
     // Check if 1-day overdue already exists (check both plural and singular)
-    const existing1Day = await prisma.borrowtransaction.findFirst({
+    let existing1Day = await prisma.borrowtransaction.findFirst({
       where: {
         status: 'OVERDUE',
         returnDate: null,
@@ -59,25 +59,30 @@ async function addSpecificOverdueTransactions() {
       }
     });
 
+    let shouldCreate1Day = true;
     if (existing1Day) {
       // Check if it's actually showing as 1 day late (due date should be 1 day ago)
       const dueDate = new Date(existing1Day.dueDate);
       const today = new Date();
+      today.setHours(0, 0, 0, 0); // Normalize to start of day
+      dueDate.setHours(0, 0, 0, 0); // Normalize to start of day
       const daysLate = Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
       
       if (daysLate === 1) {
         console.log('   ✅ 1-day overdue transaction already exists and is correct. Skipping...');
+        shouldCreate1Day = false;
       } else {
         console.log(`   ⚠️  Found existing 1-day overdue but it's actually ${daysLate} days late. Recreating...`);
         // Delete the incorrect one
         await prisma.borrowtransaction.delete({
           where: { id: existing1Day.id }
         });
-        // Continue to create new one below
+        existing1Day = null;
+        shouldCreate1Day = true;
       }
     }
     
-    if (!existing1Day || (existing1Day && Math.ceil((new Date().getTime() - new Date(existing1Day.dueDate).getTime()) / (1000 * 60 * 60 * 24)) !== 1)) {
+    if (shouldCreate1Day) {
       // Find a user without existing 1-day overdue
       let user1Day = null;
       for (const user of activeUsers) {
@@ -122,8 +127,12 @@ async function addSpecificOverdueTransactions() {
         if (!book1Day || !copy1Day) {
           console.log('   ⚠️  No available book copies for 1-day overdue. Skipping...');
         } else {
-          const dueDate1Day = new Date(now);
-          dueDate1Day.setDate(dueDate1Day.getDate() - 1); // 1 day ago
+          // Calculate due date to be exactly 1 day ago from now
+          const today = new Date(now);
+          today.setHours(0, 0, 0, 0); // Normalize to start of today
+          const dueDate1Day = new Date(today);
+          dueDate1Day.setDate(dueDate1Day.getDate() - 1);
+          dueDate1Day.setHours(23, 59, 59, 999); // Set to end of yesterday
 
           const borrowDate1Day = new Date(dueDate1Day);
           borrowDate1Day.setDate(borrowDate1Day.getDate() - 14); // Borrowed 14 days before due date
@@ -171,7 +180,7 @@ async function addSpecificOverdueTransactions() {
     console.log('\n   📅 Checking for 26-day overdue transaction...');
     
     // Check if 26-day overdue already exists
-    const existing26Day = await prisma.borrowtransaction.findFirst({
+    let existing26Day = await prisma.borrowtransaction.findFirst({
       where: {
         status: 'OVERDUE',
         returnDate: null,
@@ -182,25 +191,30 @@ async function addSpecificOverdueTransactions() {
       }
     });
 
+    let shouldCreate26Day = true;
     if (existing26Day) {
       // Check if it's actually showing as 26 days late (due date should be 26 days ago)
       const dueDate = new Date(existing26Day.dueDate);
       const today = new Date();
+      today.setHours(0, 0, 0, 0); // Normalize to start of day
+      dueDate.setHours(0, 0, 0, 0); // Normalize to start of day
       const daysLate = Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
       
       if (daysLate === 26) {
         console.log('   ✅ 26-day overdue transaction already exists and is correct. Skipping...');
+        shouldCreate26Day = false;
       } else {
         console.log(`   ⚠️  Found existing 26-day overdue but it's actually ${daysLate} days late. Recreating...`);
         // Delete the incorrect one
         await prisma.borrowtransaction.delete({
           where: { id: existing26Day.id }
         });
-        // Continue to create new one below
+        existing26Day = null;
+        shouldCreate26Day = true;
       }
     }
     
-    if (!existing26Day || (existing26Day && Math.ceil((new Date().getTime() - new Date(existing26Day.dueDate).getTime()) / (1000 * 60 * 60 * 24)) !== 26)) {
+    if (shouldCreate26Day) {
       // Find a user without existing 26-day overdue
       let user26Day = null;
       for (const user of activeUsers) {
@@ -245,8 +259,12 @@ async function addSpecificOverdueTransactions() {
         if (!book26Day || !copy26Day) {
           console.log('   ⚠️  No available book copies for 26-day overdue. Skipping...');
         } else {
-          const dueDate26Day = new Date(now);
-          dueDate26Day.setDate(dueDate26Day.getDate() - 26); // 26 days ago
+          // Calculate due date to be exactly 26 days ago from now
+          const today = new Date(now);
+          today.setHours(0, 0, 0, 0); // Normalize to start of today
+          const dueDate26Day = new Date(today);
+          dueDate26Day.setDate(dueDate26Day.getDate() - 26);
+          dueDate26Day.setHours(23, 59, 59, 999); // Set to end of that day
 
           const borrowDate26Day = new Date(dueDate26Day);
           borrowDate26Day.setDate(borrowDate26Day.getDate() - 14); // Borrowed 14 days before due date

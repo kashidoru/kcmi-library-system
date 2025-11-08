@@ -53,7 +53,8 @@ export async function GET(request: NextRequest) {
                 contains: `userId:${userId}`
               }
             },
-            // Also check for reservationId, bookId, fineId, transactionId that match userId
+            // Also check for reservationId, bookId, fineId that match userId
+            // Note: transactionId is NOT the userId - it's the transaction ID, so we check if the transaction belongs to the user
             {
               data: {
                 contains: `"reservationId":"${userId}"`
@@ -67,11 +68,6 @@ export async function GET(request: NextRequest) {
             {
               data: {
                 contains: `"fineId":"${userId}"`
-              }
-            },
-            {
-              data: {
-                contains: `"transactionId":"${userId}"`
               }
             }
           ]
@@ -95,9 +91,64 @@ export async function GET(request: NextRequest) {
       take: limit,
     });
 
-    // Return notifications in a format that mobile app expects
+    // Post-process to filter notifications that have transactionId in data
+    // For notifications with transactionId, we need to verify the transaction belongs to the user
+    let filteredNotifications = notifications;
+    if (userId) {
+      const notificationsWithTransaction = notifications.filter(n => {
+        try {
+          const data = typeof n.data === 'string' ? JSON.parse(n.data) : (n.data || {});
+          return data.transactionId && !data.userId; // Has transactionId but no userId in data
+        } catch {
+          return false;
+        }
+      });
+
+      if (notificationsWithTransaction.length > 0) {
+        // Get transaction IDs
+        const transactionIds = notificationsWithTransaction.map(n => {
+          try {
+            const data = typeof n.data === 'string' ? JSON.parse(n.data) : (n.data || {});
+            return data.transactionId;
+          } catch {
+            return null;
+          }
+        }).filter(id => id);
+
+        // Verify transactions belong to the user
+        if (transactionIds.length > 0) {
+          const userTransactions = await prisma.borrowtransaction.findMany({
+            where: {
+              id: { in: transactionIds },
+              userId: userId
+            },
+            select: { id: true }
+          });
+
+          const validTransactionIds = new Set(userTransactions.map(t => t.id));
+
+          // Filter notifications - keep those with userId in data OR valid transactionId
+          filteredNotifications = notifications.filter(n => {
+            try {
+              const data = typeof n.data === 'string' ? JSON.parse(n.data) : (n.data || {});
+              // If it has userId, it's already valid
+              if (data.userId === userId) return true;
+              // If it has transactionId, check if it's valid
+              if (data.transactionId && validTransactionIds.has(data.transactionId)) return true;
+              // If it has no userId or transactionId, check other fields
+              return data.reservationId === userId || data.bookId === userId || data.fineId === userId;
+            } catch {
+              // If we can't parse, include it if it passed the initial filter
+              return true;
+            }
+          });
+        }
+      }
+    }
+
+    // Return filtered notifications in a format that mobile app expects
     // Mobile app expects array directly, but also supports { data: [...] } format
-    return NextResponse.json(notifications, {
+    return NextResponse.json(filteredNotifications, {
       headers: {
         'Content-Type': 'application/json',
       }

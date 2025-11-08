@@ -57,7 +57,26 @@ export async function GET(request: NextRequest) {
       
       return json(request, { valid: true });
     } else {
-      return json(request, { valid: false });
+      // Session not found - check if there are other active sessions for this user
+      // If yes, it means user logged in from another device
+      // If no, it might be a missing session (don't force logout)
+      const otherSessions = await prisma.userSession.findFirst({
+        where: {
+          userId,
+          isActive: true,
+          NOT: { sessionId }
+        }
+      });
+
+      if (otherSessions) {
+        // Another device is logged in
+        return json(request, { valid: false, reason: "ANOTHER_DEVICE" });
+      } else {
+        // Session doesn't exist but no other device is logged in
+        // This might be a missing session - don't force logout, just return invalid
+        // The app should handle this gracefully
+        return json(request, { valid: false, reason: "SESSION_NOT_FOUND" });
+      }
     }
   } catch (error) {
     console.error("Session check error:", error);

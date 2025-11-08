@@ -298,7 +298,7 @@ async function seedBooks() {
 async function seedOverdueTransactions() {
   console.log('⏰ Step 3: Creating overdue transactions...');
   
-  // Get active students and teachers (exclude users who already have overdue transactions)
+  // Get active students and teachers
   const activeUsers = await prisma.user.findMany({
     where: {
       role: { in: ['STUDENT', 'TEACHER'] },
@@ -314,7 +314,8 @@ async function seedOverdueTransactions() {
     }
   });
 
-  // Filter out users who already have overdue transactions
+  // For short overdue (1-10 days), use users without existing overdue
+  // For long overdue (26-28 days), we can use any user but check for duplicates
   const usersWithoutOverdue = activeUsers.filter(u => u.borrowtransaction.length === 0);
 
   if (usersWithoutOverdue.length < 15) {
@@ -402,6 +403,21 @@ async function seedOverdueTransactions() {
         continue;
       }
 
+      // Check if user already has an overdue transaction with the same days overdue
+      const existingOverdueWithSameDays = await prisma.borrowtransaction.findFirst({
+        where: {
+          userId: user.id,
+          status: 'OVERDUE',
+          returnDate: null,
+          notes: { contains: `${daysOverdue} days overdue` }
+        }
+      });
+
+      if (existingOverdueWithSameDays) {
+        console.log(`   ⚠️  User ${user.firstName} ${user.lastName} already has a ${daysOverdue}-day overdue transaction`);
+        continue;
+      }
+
       // Update copy status
       await prisma.bookcopy.update({
         where: { id: copy.id },
@@ -485,6 +501,21 @@ async function seedOverdueTransactions() {
         continue;
       }
 
+      // Check if user already has an overdue transaction with the same days overdue
+      const existingOverdueWithSameDays = await prisma.borrowtransaction.findFirst({
+        where: {
+          userId: user.id,
+          status: 'OVERDUE',
+          returnDate: null,
+          notes: { contains: `${daysOverdue} days overdue` }
+        }
+      });
+
+      if (existingOverdueWithSameDays) {
+        console.log(`   ⚠️  User ${user.firstName} ${user.lastName} already has a ${daysOverdue}-day overdue transaction`);
+        continue;
+      }
+
       await prisma.bookcopy.update({
         where: { id: copy.id },
         data: { status: 'BORROWED' }
@@ -519,10 +550,20 @@ async function seedOverdueTransactions() {
     }
   }
 
-  // Create 24, 25, 26 day overdue for different users
-  const longOverdueDays = [24, 25, 26];
+  // Create 26, 27, 28 day overdue for different users
+  // Use any active users, but check for duplicates
+  const longOverdueDays = [26, 27, 28];
   const usedUserIds = new Set([...students.slice(0, 8).map(s => s.id), ...teachers.slice(0, 10).map(t => t.id)]);
-  const remainingUsers = usersWithoutOverdue.filter(u => !usedUserIds.has(u.id)).slice(0, 3);
+  
+  // First try users without overdue, then use any available users
+  let remainingUsers = usersWithoutOverdue.filter(u => !usedUserIds.has(u.id));
+  if (remainingUsers.length < 3) {
+    // If not enough users without overdue, use any active users
+    const allActiveUsers = activeUsers.filter(u => !usedUserIds.has(u.id));
+    remainingUsers = [...remainingUsers, ...allActiveUsers].slice(0, 3);
+  } else {
+    remainingUsers = remainingUsers.slice(0, 3);
+  }
 
   for (let i = 0; i < remainingUsers.length && i < longOverdueDays.length; i++) {
     const user = remainingUsers[i];
@@ -565,6 +606,21 @@ async function seedOverdueTransactions() {
 
       if (existingTransaction) {
         console.log(`   ⚠️  Transaction already exists for ${user.firstName} ${user.lastName} and copy ${copy.id}`);
+        continue;
+      }
+
+      // Check if user already has an overdue transaction with the same days overdue
+      const existingOverdueWithSameDays = await prisma.borrowtransaction.findFirst({
+        where: {
+          userId: user.id,
+          status: 'OVERDUE',
+          returnDate: null,
+          notes: { contains: `${daysOverdue} days overdue` }
+        }
+      });
+
+      if (existingOverdueWithSameDays) {
+        console.log(`   ⚠️  User ${user.firstName} ${user.lastName} already has a ${daysOverdue}-day overdue transaction`);
         continue;
       }
 
@@ -733,7 +789,7 @@ async function seedLostDamagedReports() {
         data: { status: 'LOST' }
       });
 
-      // Check if report already exists
+      // Check if report already exists for this transaction
       const existingLostReport = await prisma.lost_damaged_report.findFirst({
         where: {
           transactionId: borrowing.id,
@@ -745,26 +801,40 @@ async function seedLostDamagedReports() {
         console.log(`   ⚠️  Lost report already exists for transaction ${borrowing.id}`);
         // Skip creating duplicate report
       } else {
-        // Create lost report
-        const report = await prisma.lost_damaged_report.create({
-          data: {
-            id: `ldr_${Date.now()}_lost_${Math.random().toString(36).slice(2, 9)}`,
-            reportType: 'LOST',
-            bookId: borrowing.bookId,
+        // Also check if a lost report already exists for this book copy
+        const existingLostReportForCopy = await prisma.lost_damaged_report.findFirst({
+          where: {
             bookCopyId: borrowing.bookCopyId,
-            userId: borrowing.userId,
-            transactionId: borrowing.id,
-            reportDate: new Date(),
-            reportedBy: 'BORROWER',
-            description: 'Book was lost by borrower',
-            replacementCost: 500.00,
-            fineAmount: 500.00,
-            status: 'PENDING'
+            reportType: 'LOST',
+            status: { in: ['PENDING', 'RESOLVED'] }
           }
         });
 
-        console.log(`   ✅ Created LOST report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
-        lostCount++;
+        if (existingLostReportForCopy) {
+          console.log(`   ⚠️  Lost report already exists for book copy ${borrowing.bookCopyId}`);
+          // Skip creating duplicate report
+        } else {
+          // Create lost report
+          const report = await prisma.lost_damaged_report.create({
+            data: {
+              id: `ldr_${Date.now()}_lost_${Math.random().toString(36).slice(2, 9)}`,
+              reportType: 'LOST',
+              bookId: borrowing.bookId,
+              bookCopyId: borrowing.bookCopyId,
+              userId: borrowing.userId,
+              transactionId: borrowing.id,
+              reportDate: new Date(),
+              reportedBy: 'BORROWER',
+              description: 'Book was lost by borrower',
+              replacementCost: 500.00,
+              fineAmount: 500.00,
+              status: 'PENDING'
+            }
+          });
+
+          console.log(`   ✅ Created LOST report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
+          lostCount++;
+        }
       }
     } catch (error) {
       console.error(`   ❌ Error creating lost report:`, error.message);
@@ -787,7 +857,7 @@ async function seedLostDamagedReports() {
         data: { status: 'DAMAGED' }
       });
 
-      // Check if report already exists
+      // Check if report already exists for this transaction
       const existingDamagedReport = await prisma.lost_damaged_report.findFirst({
         where: {
           transactionId: borrowing.id,
@@ -799,26 +869,40 @@ async function seedLostDamagedReports() {
         console.log(`   ⚠️  Damaged report already exists for transaction ${borrowing.id}`);
         // Skip creating duplicate report
       } else {
-        // Create damaged report
-        const report = await prisma.lost_damaged_report.create({
-          data: {
-            id: `ldr_${Date.now()}_damaged_${Math.random().toString(36).slice(2, 9)}`,
-            reportType: 'DAMAGED',
-            bookId: borrowing.bookId,
+        // Also check if a damaged report already exists for this book copy
+        const existingDamagedReportForCopy = await prisma.lost_damaged_report.findFirst({
+          where: {
             bookCopyId: borrowing.bookCopyId,
-            userId: borrowing.userId,
-            transactionId: borrowing.id,
-            reportDate: new Date(),
-            reportedBy: 'BORROWER',
-            description: 'Book was damaged by borrower - pages torn and cover damaged',
-            replacementCost: 300.00,
-            fineAmount: 300.00,
-            status: 'PENDING'
+            reportType: 'DAMAGED',
+            status: { in: ['PENDING', 'RESOLVED'] }
           }
         });
 
-        console.log(`   ✅ Created DAMAGED report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
-        damagedCount++;
+        if (existingDamagedReportForCopy) {
+          console.log(`   ⚠️  Damaged report already exists for book copy ${borrowing.bookCopyId}`);
+          // Skip creating duplicate report
+        } else {
+          // Create damaged report
+          const report = await prisma.lost_damaged_report.create({
+            data: {
+              id: `ldr_${Date.now()}_damaged_${Math.random().toString(36).slice(2, 9)}`,
+              reportType: 'DAMAGED',
+              bookId: borrowing.bookId,
+              bookCopyId: borrowing.bookCopyId,
+              userId: borrowing.userId,
+              transactionId: borrowing.id,
+              reportDate: new Date(),
+              reportedBy: 'BORROWER',
+              description: 'Book was damaged by borrower - pages torn and cover damaged',
+              replacementCost: 300.00,
+              fineAmount: 300.00,
+              status: 'PENDING'
+            }
+          });
+
+          console.log(`   ✅ Created DAMAGED report for ${borrowing.user.firstName} ${borrowing.user.lastName}`);
+          damagedCount++;
+        }
       }
     } catch (error) {
       console.error(`   ❌ Error creating damaged report:`, error.message);
@@ -849,7 +933,7 @@ async function main() {
     console.log('📝 Summary:');
     console.log('   ✅ Users seeded (active and pending)');
     console.log('   ✅ KCMI Koronadal books added (elementary, high school, senior high, college)');
-    console.log('   ✅ Overdue transactions created (1-10 days, 24-26 days)');
+    console.log('   ✅ Overdue transactions created (1-10 days, 26-28 days)');
     console.log('   ✅ Lost and damaged reports created');
 
   } catch (error) {

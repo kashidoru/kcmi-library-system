@@ -408,7 +408,7 @@ async function seedOverdueTransactions() {
         data: { status: 'BORROWED' }
       });
 
-      // Create transaction
+      // Create transaction (fines will be created when processed from Overdue Tracking)
       const transaction = await prisma.borrowtransaction.create({
         data: {
           id: `bt_${Date.now()}_${transactionIndex}`,
@@ -423,25 +423,6 @@ async function seedOverdueTransactions() {
         }
       });
 
-      // Create fine for overdue transaction (typically 5 PHP per day)
-      const fineAmountPerDay = 5.0;
-      const fineAmount = daysOverdue * fineAmountPerDay;
-      
-      await prisma.fine.create({
-        data: {
-          id: `fine_${transaction.id}`,
-          transactionId: transaction.id,
-          userId: user.id,
-          amount: fineAmount,
-          amountDue: fineAmount,
-          fineType: 'Overdue fine',
-          daysOverdue: daysOverdue,
-          status: 'UNPAID',
-          dateIssued: new Date(),
-          notes: `Fine for ${daysOverdue} days overdue`
-        }
-      });
-
       // Update book counts
       await prisma.book.update({
         where: { id: book.id },
@@ -450,7 +431,7 @@ async function seedOverdueTransactions() {
         }
       });
 
-      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role}) with fine of ₱${fineAmount.toFixed(2)}`);
+      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role})`);
       transactionIndex++;
       overdueCount++;
     } catch (error) {
@@ -523,25 +504,6 @@ async function seedOverdueTransactions() {
         }
       });
 
-      // Create fine for overdue transaction (typically 5 PHP per day)
-      const fineAmountPerDay = 5.0;
-      const fineAmount = daysOverdue * fineAmountPerDay;
-      
-      await prisma.fine.create({
-        data: {
-          id: `fine_${transaction.id}`,
-          transactionId: transaction.id,
-          userId: user.id,
-          amount: fineAmount,
-          amountDue: fineAmount,
-          fineType: 'Overdue fine',
-          daysOverdue: daysOverdue,
-          status: 'UNPAID',
-          dateIssued: new Date(),
-          notes: `Fine for ${daysOverdue} days overdue`
-        }
-      });
-
       await prisma.book.update({
         where: { id: book.id },
         data: {
@@ -549,7 +511,7 @@ async function seedOverdueTransactions() {
         }
       });
 
-      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role}) with fine of ₱${fineAmount.toFixed(2)}`);
+      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} (${user.role})`);
       transactionIndex++;
       overdueCount++;
     } catch (error) {
@@ -625,25 +587,6 @@ async function seedOverdueTransactions() {
         }
       });
 
-      // Create fine for overdue transaction (typically 5 PHP per day)
-      const fineAmountPerDay = 5.0;
-      const fineAmount = daysOverdue * fineAmountPerDay;
-      
-      await prisma.fine.create({
-        data: {
-          id: `fine_${transaction.id}`,
-          transactionId: transaction.id,
-          userId: user.id,
-          amount: fineAmount,
-          amountDue: fineAmount,
-          fineType: 'Overdue fine',
-          daysOverdue: daysOverdue,
-          status: 'UNPAID',
-          dateIssued: new Date(),
-          notes: `Fine for ${daysOverdue} days overdue`
-        }
-      });
-
       await prisma.book.update({
         where: { id: book.id },
         data: {
@@ -651,7 +594,7 @@ async function seedOverdueTransactions() {
         }
       });
 
-      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName} with fine of ₱${fineAmount.toFixed(2)}`);
+      console.log(`   ✅ Created ${daysOverdue}-day overdue for ${user.firstName} ${user.lastName}`);
       transactionIndex++;
       overdueCount++;
     } catch (error) {

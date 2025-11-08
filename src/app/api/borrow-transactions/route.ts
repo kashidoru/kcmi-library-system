@@ -42,8 +42,10 @@ export async function GET(request: Request) {
       } else if (status === 'returned') {
         whereClause.status = 'RETURNED'
       } else if (status === 'overdue') {
-        whereClause.status = 'ACTIVE'
+        // Include both ACTIVE and OVERDUE statuses for overdue transactions
+        whereClause.status = { in: ['ACTIVE', 'OVERDUE'] }
         whereClause.dueDate = { lt: new Date() }
+        whereClause.returnDate = null // Not returned yet
       }
     }
 

@@ -10,6 +10,7 @@
     "setup": "node scripts/setup-database.js",
     "setup:railway": "node scripts/setup-railway-complete.js",
     "seed:complete": "node scripts/seed-complete-data.js",
+    "clear:fines": "node scripts/clear-seeded-fines.js",
     "test-mysql": "node scripts/test-mysql.js",
     "seed:pending": "node scripts/seed-pending-from-excel.js",
     "seed:three": "node scripts/seed-pending-three.js",

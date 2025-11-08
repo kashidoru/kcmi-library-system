@@ -67,7 +67,9 @@ export async function GET(request: Request) {
             title: true,
             author: true,
             isbn: true,
-            qrCode: true
+            qrCode: true,
+            isArchived: true,
+            deletionReason: true
           }
         },
         borrowtransaction: {
@@ -103,9 +105,10 @@ export async function GET(request: Request) {
       borrowerName: copy.borrowtransaction[0]?.user ? 
         `${copy.borrowtransaction[0].user.firstName} ${copy.borrowtransaction[0].user.lastName}` : null,
       dueDate: copy.borrowtransaction[0]?.dueDate || null,
-      // Use the actual stored archive reason, fallback to status-based mapping
+      // Use the actual stored archive reason, or book's deletionReason if book was archived, fallback to status-based mapping
       archiveReason: copy.archiveReason || 
-                    (copy.status === 'LOST' ? 'Archived (Lost)' : 
+                    (copy.book.isArchived && copy.book.deletionReason ? copy.book.deletionReason :
+                     copy.status === 'LOST' ? 'Archived (Lost)' : 
                      copy.status === 'DAMAGED' ? 'Archived (Damaged)' : 'Archived'),
       archiveDate: copy.archiveDate || copy.lastUpdated
     }))

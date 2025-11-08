@@ -103,8 +103,8 @@ async function ensureMainLibrarian() {
 
   const email = 'kashidour13@gmail.com'
   const hashedPassword = await bcrypt.hash('Librarian123', 12)
-
-  const librarian = await prisma.user.upsert({
+    
+    const librarian = await prisma.user.upsert({
     where: { email },
     update: {
       passwordHash: hashedPassword,
@@ -118,15 +118,15 @@ async function ensureMainLibrarian() {
       emailVerifiedAt: new Date(),
       statusDetail: 'Active main librarian account'
     },
-    create: {
-      id: 'librarian-main-001',
+      create: {
+        id: 'librarian-main-001',
       email,
-      passwordHash: hashedPassword,
+        passwordHash: hashedPassword,
       firstName: 'Main',
       lastName: 'Librarian',
-      role: 'LIBRARIAN',
-      status: 'ACTIVE',
-      idNumber: 'LIB001',
+        role: 'LIBRARIAN',
+        status: 'ACTIVE',
+        idNumber: 'LIB001',
       librarianRole: 'Head Librarian',
       preApprovedByLibrarian: true,
       emailVerifiedAt: new Date(),
@@ -169,11 +169,11 @@ async function addLibraryBooks() {
       const lastIdNumber = parseInt(lastCopy.id.replace('cp', ''))
       nextCopyId = lastIdNumber + 1
     }
-
+    
     let addedCount = 0
     let skippedCount = 0
     let totalCopiesAdded = 0
-
+    
     for (const bookData of booksToAdd) {
       try {
         const existingBook = await prisma.book.findFirst({
@@ -184,13 +184,13 @@ async function addLibraryBooks() {
             ]
           }
         })
-
+        
         if (existingBook) {
           console.log(`⚠️  Book already exists: "${bookData.title}" (ISBN: ${bookData.isbn})`)
           skippedCount += 1
           continue
         }
-
+        
         const numberOfCopies = getRandomCopies()
         const bookId = generateBookId(nextBookId)
 
@@ -216,11 +216,11 @@ async function addLibraryBooks() {
               id: copyId,
               bookId,
               copyNumber: i,
-              condition: bookData.condition,
-              status: 'AVAILABLE',
+            condition: bookData.condition,
+            status: 'AVAILABLE',
               location: copyLocation,
-              dateAcquired: new Date(),
-              lastUpdated: new Date(),
+            dateAcquired: new Date(),
+            lastUpdated: new Date(),
               qr: `${bookData.qrCode}-${i}`
             }
           })
@@ -235,13 +235,13 @@ async function addLibraryBooks() {
         console.error(`❌ Error adding book "${bookData.title}":`, error.message)
       }
     }
-
+    
     console.log('\n📊 Book Addition Summary:')
     console.log(`✅ Successfully added: ${addedCount} books`)
     console.log(`⚠️  Skipped (already exist): ${skippedCount} books`)
     console.log(`📚 Total books processed: ${bookStats.uniqueCount}`)
     console.log(`🪄 Copies created: ${totalCopiesAdded}`)
-
+    
     const totalBooks = await prisma.book.count()
     const totalBookCopies = await prisma.bookcopy.count()
     console.log(`📖 Total books in database: ${totalBooks}`)

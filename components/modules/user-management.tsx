@@ -331,12 +331,30 @@ export function UserManagement({ type }: UserManagementProps) {
       const fd = new FormData();
       fd.append("file", file);
       const res = await fetch("/api/roster", { method: "POST", body: fd });
-      if (!res.ok) throw new Error(await res.text());
-      toast.success("Roster uploaded and matched. Refreshing users...");
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(errorText);
+      }
+      const data = await res.json();
+      const matchedCount = data.matched || 0;
+      const unmatchedCount = data.unmatched || 0;
+      
+      toast.success(
+        `Roster uploaded successfully! ${matchedCount} users matched, ${unmatchedCount} not found. Refreshing...`,
+        { duration: 5000 }
+      );
+      
+      // Force a refresh of users to show updated roster match status
       await refreshUsers();
+      
+      // Also update local state to ensure UI reflects changes immediately
+      setTimeout(() => {
+        refreshUsers();
+      }, 500);
     } catch (e: any) {
-      console.error(e);
-      toast.error("Failed to upload roster");
+      console.error("Roster upload error:", e);
+      const errorMessage = e.message || "Failed to upload roster";
+      toast.error(errorMessage);
     } finally {
       setRosterUploading(false);
     }

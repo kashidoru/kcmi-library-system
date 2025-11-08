@@ -41,7 +41,8 @@ export async function PATCH(
       },
     })
 
-    // Archive all associated book copies
+    // Archive all associated book copies with the same reason as the book
+    const archiveReason = reason || 'Archived by librarian'
     if (bookWithCopies.bookcopy.length > 0) {
       await prisma.bookcopy.updateMany({
         where: {
@@ -52,7 +53,7 @@ export async function PATCH(
         },
         data: {
           status: 'LOST', // Using LOST status to mark as archived
-          archiveReason: reason || 'Archived with parent book',
+          archiveReason: archiveReason, // Use the same reason as the book
           archiveDate: new Date(),
           lastUpdated: new Date()
         }

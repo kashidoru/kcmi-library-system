@@ -82,14 +82,33 @@ export async function POST(request: NextRequest) {
       upserts++;
     }
 
-    // Optionally auto-refresh roster match flags for pending users
-    const pendingUsers = await prisma.user.findMany({ where: { status: 'PENDING' as any } });
-    for (const u of pendingUsers) {
-      const candidateId = (u.idNumber || u.id || '').toString().trim();
-      const candidateIdUpper = candidateId.toUpperCase();
-      if (!candidateId) continue;
-      const roster = await prisma.roster_record.findUnique({ where: { idNumber: candidateIdUpper } });
-      if (roster) {
+    // Auto-refresh roster match flags for ALL users (not just pending)
+    // This ensures that when roster is uploaded, all existing users are re-checked
+    const allUsers = await prisma.user.findMany({
+      where: {
+        role: { in: ['STUDENT', 'TEACHER'] }
+      }
+    });
+    
+    let matchedCount = 0;
+    let unmatchedCount = 0;
+    
+    for (const u of allUsers) {
+      // Try multiple ID fields: idNumber, id, and check if id starts with S/T followed by numbers
+      const candidateIdNumber = (u.idNumber || '').toString().trim().toUpperCase();
+      const candidateId = (u.id || '').toString().trim().toUpperCase();
+      
+      // Check both idNumber and id fields against roster
+      let roster = null;
+      if (candidateIdNumber) {
+        roster = await prisma.roster_record.findUnique({ where: { idNumber: candidateIdNumber } });
+      }
+      if (!roster && candidateId) {
+        roster = await prisma.roster_record.findUnique({ where: { idNumber: candidateId } });
+      }
+      
+      if (roster && roster.role === u.role) {
+        // Match found - update user
         await prisma.user.update({
           where: { id: u.id },
           data: {
@@ -98,7 +117,9 @@ export async function POST(request: NextRequest) {
             rosterLastMatchedAt: new Date(),
           } as any,
         });
+        matchedCount++;
       } else {
+        // No match found - mark as not matched
         await prisma.user.update({
           where: { id: u.id },
           data: {
@@ -107,10 +128,18 @@ export async function POST(request: NextRequest) {
             rosterLastMatchedAt: new Date(),
           } as any,
         });
+        unmatchedCount++;
       }
     }
+    
+    console.log(`Roster matching complete: ${matchedCount} matched, ${unmatchedCount} unmatched`);
 
-    return new Response(JSON.stringify({ processed: rows.length, upserts }), {
+    return new Response(JSON.stringify({ 
+      processed: rows.length, 
+      upserts,
+      matched: matchedCount,
+      unmatched: unmatchedCount
+    }), {
       status: 200,
       headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
     });

@@ -118,13 +118,14 @@ export async function POST(
       },
     });
 
-    // Update the report status to RESOLVED since fine is set
+    // Update the report status to ON_PROCESS (waiting for payment)
+    // Don't mark as RESOLVED until fine is actually paid in the Fine Management module
     const updatedReport = await prisma.lost_damaged_report.update({
       where: { id },
       data: {
-        status: "RESOLVED",
-        resolutionType: "FINE_PAID",
-        resolutionDate: new Date(),
+        status: "ON_PROCESS", // Keep in ON_PROCESS until fine is paid
+        resolutionType: "FINE_PAID", // Indicates fine is set but not yet paid
+        resolutionDate: null, // Don't set resolution date until fine is paid
         resolutionNotes: notes,
         librarianId,
         fineAmount: parseFloat(fineAmount),
@@ -136,7 +137,7 @@ export async function POST(
     return NextResponse.json({
       fine,
       report: updatedReport,
-      message: "Fine has been set successfully. Report is now RESOLVED. The fine can be managed in the Fine Management module.",
+      message: "Fine has been set successfully. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be marked as resolved once the fine is fully paid.",
     });
   } catch (error) {
     console.error("Error processing payment:", error);

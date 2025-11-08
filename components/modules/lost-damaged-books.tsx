@@ -123,8 +123,9 @@ export function LostDamagedBooks() {
 
   // Derived view states
   const isOnProcess = (r: any) =>
-    (r.status === "RESOLVED" && r.resolutionType === "FINE_PAID") ||
-    (r.status === "ON_PROCESS" && r.resolutionChoice === "PAY" && !r.resolutionType);
+    (r.status === "ON_PROCESS" && r.resolutionType === "FINE_PAID") || // Fine set, waiting for payment
+    (r.status === "ON_PROCESS" && r.resolutionChoice === "PAY" && !r.resolutionType) || // Payment choice set but fine not yet set
+    (r.status === "RESOLVED" && r.resolutionType === "FINE_PAID"); // Legacy: fine set but not yet paid (should be ON_PROCESS)
   const isPendingReplacement = (r: any) =>
     r.replacementStatus === "PENDING_REPLACEMENT" &&
     (r.status === "PENDING" || r.status === "ON_PROCESS") &&
@@ -137,7 +138,7 @@ export function LostDamagedBooks() {
     r.status === "RESOLVED" &&
     (r.resolutionType === "REPLACEMENT" ||
       r.resolutionType === "WAIVED" ||
-      r.resolutionType === "FINE_PAID_COMPLETE");
+      r.resolutionType === "FINE_PAID_COMPLETE"); // Only show as resolved when fine is completely paid
 
   const filteredReports = reports.filter((report) => {
     const matchesSearch =
@@ -245,7 +246,7 @@ export function LostDamagedBooks() {
       if (response.ok) {
         const result = await response.json();
         alert(
-          "Fine has been set successfully! Report is now RESOLVED. The fine can be managed in the Fine Management module."
+          "Fine has been set successfully! The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be marked as resolved once the fine is fully paid."
         );
         setShowPaymentDialog(false);
         setSelectedReport(null);
@@ -1169,16 +1170,26 @@ export function LostDamagedBooks() {
                               )}
 
                               <DialogFooter>
-                                <Button
-                                  onClick={() => {
-                                    setConfirmAction("resolve");
-                                    setShowConfirmDialog(true);
-                                  }}
-                                  className="bg-green-600 hover:bg-green-700"
-                                >
-                                  <CheckCircle className="w-4 h-4 mr-2" />
-                                  Mark as Resolved
-                                </Button>
+                                {selectedReport?.resolutionType === "FINE_PAID" && (
+                                  <div className="text-sm text-gray-600 mb-2">
+                                    <p>⚠️ This report is waiting for fine payment.</p>
+                                    <p>Please process the payment in the Fine Management module.</p>
+                                    <p>The report will be automatically marked as resolved once the fine is fully paid.</p>
+                                  </div>
+                                )}
+                                {/* Only show "Mark as Resolved" for non-fine-payment cases or if fine is already paid */}
+                                {selectedReport?.resolutionType !== "FINE_PAID" && (
+                                  <Button
+                                    onClick={() => {
+                                      setConfirmAction("resolve");
+                                      setShowConfirmDialog(true);
+                                    }}
+                                    className="bg-green-600 hover:bg-green-700"
+                                  >
+                                    <CheckCircle className="w-4 h-4 mr-2" />
+                                    Mark as Resolved
+                                  </Button>
+                                )}
                               </DialogFooter>
                             </DialogContent>
                           </Dialog>

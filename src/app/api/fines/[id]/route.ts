@@ -60,7 +60,10 @@ export async function PATCH(
     });
 
     // If fine status is changed to PAID, update the associated lost/damaged report
-    if (status === 'PAID') {
+    // Only mark as resolved when fine is completely paid (amountDue = 0 or status = PAID)
+    const isFullyPaid = status === 'PAID' || (updatedFine.amountDue !== undefined && updatedFine.amountDue <= 0);
+    
+    if (isFullyPaid) {
       try {
         // Find the associated lost/damaged report
         const lostDamagedReport = await prisma.lost_damaged_report.findFirst({
@@ -71,18 +74,21 @@ export async function PATCH(
         });
 
         if (lostDamagedReport) {
-          // Update the report to indicate the fine has been completed
+          // Update the report to indicate the fine has been completely paid and resolved
           await prisma.lost_damaged_report.update({
             where: { id: lostDamagedReport.id },
             data: {
-              resolutionType: 'REPLACEMENT', // Use REPLACEMENT to indicate case is fully resolved
+              status: 'RESOLVED', // Mark as resolved
+              resolutionType: 'FINE_PAID_COMPLETE', // Indicates fine is fully paid and case is complete
+              resolutionDate: new Date(), // Set resolution date when fine is paid
               resolutionNotes: lostDamagedReport.resolutionNotes 
                 ? `${lostDamagedReport.resolutionNotes}\n\nFine payment completed on ${new Date().toLocaleDateString()}`
                 : `Fine payment completed on ${new Date().toLocaleDateString()}`,
+              updatedAt: new Date(),
             },
           });
 
-          console.log(`Updated lost/damaged report ${lostDamagedReport.id} to reflect fine payment completion`);
+          console.log(`✅ Updated lost/damaged report ${lostDamagedReport.id} to RESOLVED (FINE_PAID_COMPLETE) after fine payment`);
         }
       } catch (error) {
         console.error('Error updating associated lost/damaged report:', error);

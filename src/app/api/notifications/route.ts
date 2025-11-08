@@ -52,6 +52,27 @@ export async function GET(request: NextRequest) {
               data: {
                 contains: `userId:${userId}`
               }
+            },
+            // Also check for reservationId, bookId, fineId, transactionId that match userId
+            {
+              data: {
+                contains: `"reservationId":"${userId}"`
+              }
+            },
+            {
+              data: {
+                contains: `"bookId":"${userId}"`
+              }
+            },
+            {
+              data: {
+                contains: `"fineId":"${userId}"`
+              }
+            },
+            {
+              data: {
+                contains: `"transactionId":"${userId}"`
+              }
             }
           ]
         },
@@ -74,7 +95,13 @@ export async function GET(request: NextRequest) {
       take: limit,
     });
 
-    return NextResponse.json(notifications);
+    // Return notifications in a format that mobile app expects
+    // Mobile app expects array directly, but also supports { data: [...] } format
+    return NextResponse.json(notifications, {
+      headers: {
+        'Content-Type': 'application/json',
+      }
+    });
   } catch (error) {
     console.error('Error fetching notifications:', error);
     return NextResponse.json(

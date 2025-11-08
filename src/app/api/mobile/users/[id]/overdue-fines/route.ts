@@ -16,10 +16,12 @@ export async function GET(
     const userId = params.id;
 
     // Get overdue books with fines
+    // Include both ACTIVE and OVERDUE statuses, and ensure returnDate is null
     const overdueBooks = await prisma.borrowtransaction.findMany({
       where: {
         userId,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'OVERDUE'] },
+        returnDate: null, // Not returned yet
         dueDate: {
           lt: new Date()
         }

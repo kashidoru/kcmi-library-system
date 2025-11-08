@@ -224,6 +224,47 @@ export function BorrowBooksEnhanced() {
     };
   };
 
+  // Load reservation data from sessionStorage on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const storedReservationData = sessionStorage.getItem('reservationData');
+      if (storedReservationData) {
+        try {
+          const parsed = JSON.parse(storedReservationData);
+          setReservationData(parsed);
+          setFromReservation(true);
+          
+          // Pre-fill borrower if reservation data has userId
+          if (parsed.userId) {
+            const foundUser = allUsers.find(u => u.id === parsed.userId);
+            if (foundUser) {
+              const borrowingStatus = getUserBorrowingStatus(foundUser.id);
+              const userData: UserType = { ...foundUser, ...borrowingStatus };
+              setSelectedBorrower(userData);
+              setBorrowerSearch(`${foundUser.firstName} ${foundUser.lastName}`);
+            }
+          }
+          
+          // Pre-fill book if reservation data has bookId
+          if (parsed.bookId) {
+            const foundCopy = allCopies.find(
+              c => c.bookId === parsed.bookId && c.status === 'AVAILABLE'
+            );
+            if (foundCopy) {
+              const newItem: BorrowItem = {
+                bookCopy: foundCopy,
+                condition: foundCopy.condition,
+              };
+              setBorrowItems([newItem]);
+            }
+          }
+        } catch (error) {
+          console.error('Failed to parse reservation data from sessionStorage:', error);
+        }
+      }
+    }
+  }, [allUsers, allCopies]);
+
   // Handle QR scan
   const handleQRScan = (scanData: any) => {
     console.log("QR Scan Data:", scanData);
@@ -430,10 +471,14 @@ export function BorrowBooksEnhanced() {
 
       for (const item of borrowItems) {
         try {
+          // Check if this borrow is from a reservation
+          const reservationId = reservationData?.reservationId || null;
+          
           await createTransaction({
             userId: selectedBorrower.id,
             bookCopyId: item.bookCopy.id,
             initialCondition: item.condition,
+            reservationId: reservationId, // Pass reservationId to mark it as completed
           });
 
           await updateCopyStatus(item.bookCopy.id, "BORROWED");
@@ -444,6 +489,16 @@ export function BorrowBooksEnhanced() {
               error instanceof Error ? error.message : "Unknown error"
             }`
           );
+        }
+      }
+      
+      // Clear reservation data after successful borrow
+      if (errors.length === 0 && reservationData) {
+        setReservationData(null);
+        setFromReservation(false);
+        // Clear sessionStorage if it exists
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem('reservationData');
         }
       }
 

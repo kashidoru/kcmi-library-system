@@ -292,6 +292,29 @@ export async function POST(request: Request) {
       await tx.bookcopy.update({ where: { id: data.bookCopyId }, data: { status: 'BORROWED' } })
       await tx.book.update({ where: { id: bookCopy.bookId }, data: { availableCopies: { decrement: 1 } } })
 
+      // Mark reservation as COMPLETED if this borrow is from a reservation
+      if (data.reservationId) {
+        try {
+          await tx.bookreservation.updateMany({
+            where: {
+              id: data.reservationId,
+              userId: data.userId,
+              bookId: bookCopy.bookId,
+              status: { in: ['READY', 'ACTIVE'] } // Only update if still active/ready
+            },
+            data: {
+              status: 'COMPLETED',
+              fulfilledDate: new Date(),
+              updated_at: new Date()
+            }
+          })
+          console.log('✅ Marked reservation as COMPLETED:', data.reservationId)
+        } catch (reservationError) {
+          console.error('Failed to mark reservation as completed (non-critical):', reservationError)
+          // Don't fail the borrow transaction if reservation update fails
+        }
+      }
+
       return created
     })
 

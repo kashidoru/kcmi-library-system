@@ -43,6 +43,8 @@ interface CreateBorrowTransactionData {
   bookCopyId: string
   initialCondition: 'EXCELLENT' | 'GOOD' | 'FAIR' | 'POOR' | 'DAMAGED'
   notes?: string
+  reservationId?: string // Optional: for marking reservation as completed
+  librarianId?: string // Optional: librarian who processed the borrow
 }
 
 export function useBorrowTransactions() {

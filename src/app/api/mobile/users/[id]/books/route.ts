@@ -86,11 +86,11 @@ export async function GET(
         // Days 1-25: ₱2 first day, ₱1 each additional day
         return 2 + (daysOverdue - 1);
       } else {
-        // Day 26 onwards: ₱25 per day (accumulating)
-        const baseFine = 2 + 24; // ₱2 + 24 days × ₱1 = ₱26 (by day 25)
+        // After day 25 (₱26), add ₱26 per day
+        // Day 25: ₱26, Day 26: ₱52, Day 27: ₱78, etc.
+        const baseFine = 26; // Amount at day 25
         const additionalDays = daysOverdue - 25;
-        const additionalFine = additionalDays * 25; // ₱25 per additional day
-        return baseFine + additionalFine;
+        return baseFine + (additionalDays * 26); // ₱26 + (additional days * ₱26)
       }
     };
 

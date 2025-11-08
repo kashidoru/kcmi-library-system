@@ -119,12 +119,11 @@ export async function PUT(
         } else if (daysOverdue <= 25) {
           fineAmount = 2 + (daysOverdue - 1); // ₱2 for first day + ₱1 for each additional day
         } else {
-          // After ₱25 (day 25), double to ₱50, then add ₱25 per day
-          const baseAmount = 25; // Amount at day 25
-          const doubledAmount = baseAmount * 2; // ₱50
+          // After day 25 (₱26), add ₱26 per day
+          // Day 25: ₱26, Day 26: ₱52, Day 27: ₱78, etc.
+          const baseAmount = 26; // Amount at day 25
           const additionalDays = daysOverdue - 25;
-          const additionalAmount = additionalDays * 25; // ₱25 per day after doubling
-          fineAmount = doubledAmount + additionalAmount;
+          fineAmount = baseAmount + (additionalDays * 26); // ₱26 + (additional days * ₱26)
         }
       }
       

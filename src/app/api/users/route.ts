@@ -78,17 +78,18 @@ export async function GET(request: NextRequest) {
           select: {
             borrowtransaction: {
               where: {
-                status: 'ACTIVE'
+                returnDate: null // Count only transactions that haven't been returned
               }
             }
           }
         },
         borrowtransaction: {
           where: {
-            status: 'ACTIVE'
+            returnDate: null // Get only transactions that haven't been returned
           },
           select: {
-            dueDate: true
+            dueDate: true,
+            status: true
           }
         },
         fine: {
@@ -111,7 +112,7 @@ export async function GET(request: NextRequest) {
       const totalFines = (user.fine as any[]).reduce((sum: number, fine: any) => sum + (fine?.amount || 0), 0);
       const hasFines = totalFines > 0;
       
-      // Check for overdue books
+      // Check for overdue books (only for transactions that haven't been returned)
       const hasOverdue = (user.borrowtransaction as any[]).some((txn: { dueDate: Date }) => {
         const dueDate = new Date(txn.dueDate);
         return dueDate < new Date();

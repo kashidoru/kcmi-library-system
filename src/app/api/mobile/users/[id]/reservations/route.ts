@@ -46,12 +46,26 @@ export async function GET(
             isbn: true,
             qrCode: true
           }
+        },
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true
+          }
         }
       },
       orderBy: { reservationDate: 'desc' }
     })
 
     console.log('Mobile User Reservations API: Found reservations:', reservations.length)
+    
+    // Filter out reservations with missing books (orphaned reservations)
+    const validReservations = reservations.filter(r => r.book !== null);
+    
+    if (validReservations.length < reservations.length) {
+      console.log(`⚠️ Filtered out ${reservations.length - validReservations.length} reservations with missing books`);
+    }
 
     // Transform to mobile API format
     const transformReservation = (reservation: any) => {
@@ -90,7 +104,7 @@ export async function GET(
       }
     }
 
-    const transformedReservations = reservations.map(transformReservation)
+    const transformedReservations = validReservations.map(transformReservation)
 
     return NextResponse.json({
       success: true,

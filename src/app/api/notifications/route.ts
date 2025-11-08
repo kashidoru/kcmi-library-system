@@ -131,12 +131,13 @@ export async function GET(request: NextRequest) {
           filteredNotifications = notifications.filter(n => {
             try {
               const data = typeof n.data === 'string' ? JSON.parse(n.data) : (n.data || {});
-              // If it has userId, it's already valid
+              // If it has userId matching the user, it's valid
               if (data.userId === userId) return true;
               // If it has transactionId, check if it's valid
               if (data.transactionId && validTransactionIds.has(data.transactionId)) return true;
-              // If it has no userId or transactionId, check other fields
-              return data.reservationId === userId || data.bookId === userId || data.fineId === userId;
+              // Don't check reservationId, bookId, or fineId as userId - they are different IDs
+              // If notification passed initial filter but doesn't have userId or valid transactionId, exclude it
+              return false;
             } catch {
               // If we can't parse, include it if it passed the initial filter
               return true;

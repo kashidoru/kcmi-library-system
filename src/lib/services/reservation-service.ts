@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { NotificationService } from '@/lib/notification-service'
+import { getEventBus, EVENT_NAMES } from '@/lib/event-bus'
 
 export class ReservationService {
   /**
@@ -22,6 +23,7 @@ export class ReservationService {
         include: {
           user: {
             select: {
+              id: true,
               firstName: true,
               lastName: true,
               email: true
@@ -29,6 +31,7 @@ export class ReservationService {
           },
           book: {
             select: {
+              id: true,
               title: true,
               author: true
             }
@@ -70,6 +73,21 @@ export class ReservationService {
 
       // Send notification to librarians about available book with reservation
       await this.sendBookAvailableNotification(nextReservation.book, nextReservation)
+
+      // Emit real-time event for reservation status update
+      try {
+        const bus = getEventBus();
+        bus.emit(EVENT_NAMES.ReservationUpdated, {
+          id: nextReservation.id,
+          status: 'READY',
+          bookId: bookId,
+          userId: nextReservation.userId,
+          timestamp: new Date().toISOString(),
+        });
+        console.log('🔄 Emitted real-time event for reservation ready');
+      } catch (eventErr) {
+        console.log('Event emit failed (non-fatal):', eventErr);
+      }
 
       console.log('ReservationService: Successfully fulfilled reservation:', nextReservation.id)
       return true

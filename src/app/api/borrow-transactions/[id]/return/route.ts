@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { BookCondition, BookStatus } from '@prisma/client'
+import { ReservationService } from '@/lib/services/reservation-service'
 
 export async function PUT(
   request: Request,
@@ -103,6 +104,21 @@ export async function PUT(
         },
       },
     })
+
+    // Check and fulfill pending reservations for this book
+    try {
+      const reservationFulfilled = await ReservationService.checkAndFulfillReservations(
+        transaction.bookId,
+        transaction.bookCopyId
+      )
+      
+      if (reservationFulfilled) {
+        console.log('Web Return API: Reservation fulfilled for book:', transaction.bookId)
+      }
+    } catch (reservationError) {
+      console.error('Web Return API: Error checking/fulfilling reservations (non-critical):', reservationError)
+      // Don't fail the return transaction if reservation check fails
+    }
 
     // Check if the book is overdue and create a fine if necessary
     const dueDate = new Date(transaction.dueDate)

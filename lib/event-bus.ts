@@ -26,6 +26,7 @@ export type NotificationCreatedEvent = {
 
 export const EVENT_NAMES = {
   NotificationCreated: "notification-created",
+  ReservationUpdated: "reservation-updated",
 } as const;
 
 export function getEventBus(): EventEmitter {

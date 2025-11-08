@@ -425,15 +425,15 @@ export async function PATCH(
         }
       })
     } else if (action.toUpperCase() === 'PROCESS') {
-      // Process ready-for-pickup request into a borrow transaction
-      // Validate request status
-      if (borrowRequest.status !== 'READY_FOR_PICKUP' as any) {
+      // Process approved/ready-for-pickup request into a borrow transaction
+      // Validate request status - allow processing from APPROVED or READY_FOR_PICKUP
+      if (borrowRequest.status !== 'APPROVED' && borrowRequest.status !== 'READY_FOR_PICKUP' as any) {
         return NextResponse.json(
           { 
             success: false, 
             error: { 
               code: 'REQUEST_NOT_READY', 
-              message: 'Request must be READY_FOR_PICKUP before processing. Please mark it as ready first.' 
+              message: 'Request must be APPROVED or READY_FOR_PICKUP before processing.' 
             } 
           },
           { status: 400 }
@@ -495,37 +495,58 @@ export async function PATCH(
       const finalInitialCondition = initialCondition || (bookCopy as any).condition || 'GOOD'
 
       // Transaction: create borrowtransaction, update copy, update request
-      const borrowTransaction = await prisma.$transaction(async (tx) => {
-        const created = await tx.borrowtransaction.create({
-          data: {
-            id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-            userId: borrowRequest.userId,
-            bookId: borrowRequest.bookId,
-            bookCopyId: bookCopy.id,
-            borrowDate: new Date(),
-            dueDate: dueDate,
-            initialCondition: finalInitialCondition,
-            librarianId: processedById === 'system' ? null : processedById
+      let borrowTransaction
+      try {
+        borrowTransaction = await prisma.$transaction(async (tx) => {
+          console.log('Creating borrow transaction for request:', requestId)
+          const created = await tx.borrowtransaction.create({
+            data: {
+              id: `borrow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+              userId: borrowRequest.userId,
+              bookId: borrowRequest.bookId,
+              bookCopyId: bookCopy.id,
+              borrowDate: new Date(),
+              dueDate: dueDate,
+              initialCondition: finalInitialCondition,
+              status: 'ACTIVE', // Set initial status
+              librarianId: processedById === 'system' ? null : processedById
+            },
+            include: {
+              book: { select: { id: true, title: true, author: true, isbn: true } },
+              bookcopy: { select: { id: true, copyNumber: true, condition: true } }
+            }
+          })
+
+          console.log('Updating book copy status to BORROWED:', bookCopy.id)
+          await tx.bookcopy.update({ where: { id: bookCopy.id }, data: { status: 'BORROWED' } })
+
+          console.log('Updating borrow request status to COMPLETED:', requestId)
+          await tx.borrowrequest.update({
+            where: { id: requestId },
+            data: {
+              status: borrowrequest_status.COMPLETED, // Mark as completed since transaction was created
+              processedDate: new Date(),
+              processedBy: processedById === 'system' ? null : processedById
+            }
+          })
+
+          console.log('Transaction completed successfully')
+          return created
+        })
+      } catch (txError: any) {
+        console.error('Transaction error:', txError)
+        return NextResponse.json(
+          { 
+            success: false, 
+            error: { 
+              code: 'TRANSACTION_FAILED', 
+              message: txError?.message || 'Failed to create borrow transaction',
+              details: txError?.meta || undefined
+            } 
           },
-          include: {
-            book: { select: { id: true, title: true, author: true, isbn: true } },
-            bookcopy: { select: { id: true, copyNumber: true, condition: true } }
-          }
-        })
-
-        await tx.bookcopy.update({ where: { id: bookCopy.id }, data: { status: 'BORROWED' } })
-
-        await tx.borrowrequest.update({
-          where: { id: requestId },
-          data: {
-            status: borrowrequest_status.COMPLETED, // Mark as completed since transaction was created
-            processedDate: new Date(),
-            processedBy: processedById === 'system' ? null : processedById
-          }
-        })
-
-        return created
-      })
+          { status: 500 }
+        )
+      }
 
       // Update condition and record history using the centralized service
       try {
@@ -537,6 +558,48 @@ export async function PATCH(
         })
       } catch (e) {
         console.warn('Borrow Request API: Condition update failed post-process:', e)
+      }
+
+      // Create notification for the user (mobile app)
+      try {
+        await prisma.notification.create({
+          data: {
+            type: 'borrow-request',
+            title: '✅ Book Borrowed Successfully',
+            message: `Your borrow request for "${borrowRequest.book.title}" has been processed. The book is now borrowed.`,
+            module: 'borrow-requests',
+            submodule: 'request-completed',
+            data: JSON.stringify({ 
+              requestId: requestId, 
+              userId: borrowRequest.userId,
+              bookId: borrowRequest.bookId,
+              bookTitle: borrowRequest.book.title,
+              transactionId: borrowTransaction.id
+            }),
+            target: 'user',
+            timestamp: new Date(),
+            read: false,
+          },
+        });
+        console.log('✅ Created user notification for completed borrow request:', requestId);
+      } catch (notifErr) {
+        console.error('Failed to create user notification:', notifErr);
+      }
+
+      // Emit event for real-time updates
+      try {
+        const bus = getEventBus();
+        bus.emit(EVENT_NAMES.NotificationCreated, {
+          id: requestId,
+          type: 'borrow-request',
+          module: 'borrow-requests',
+          target: 'user',
+          userId: borrowRequest.userId,
+          timestamp: new Date().toISOString(),
+        });
+        console.log('🔄 Emitted real-time event for borrow request completion');
+      } catch (eventErr) {
+        console.log('Event emit failed (non-fatal):', eventErr);
       }
 
       return NextResponse.json({

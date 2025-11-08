@@ -249,6 +249,7 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
             copyId: selectedCopy?.id, // Send the specific copy ID
             initialCondition: bookCondition || currentCondition, // Use selected or default to current
             conditionNotes: conditionNotes,
+            expectedReturnDate: selectedRequest.expectedReturnDate || undefined, // Include expected return date if available
             librarianId: "system", // You can get this from auth context
           }),
         }

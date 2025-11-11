@@ -36,11 +36,30 @@ export async function POST(
       return NextResponse.json({ error: "Report not found" }, { status: 404 });
     }
 
-    if (report.resolutionChoice !== "REPLACE") {
+    const resolutionChoice = String(report.resolutionChoice || "").toUpperCase();
+    if (resolutionChoice !== "REPLACE") {
       return NextResponse.json(
-        { error: "This report is not set for replacement" },
+        { 
+          error: `This report is not set for replacement. Current resolution choice: ${report.resolutionChoice || "None"}`,
+          currentResolutionChoice: report.resolutionChoice
+        },
         { status: 400 }
       );
+    }
+
+    // Allow recording replacement even if status is ON_PROCESS (as long as resolution choice is REPLACE)
+    // This handles cases where status might have changed but replacement hasn't been recorded yet
+    const reportStatus = String(report.status || "").toUpperCase();
+    const isValidStatus = reportStatus === "PENDING" || 
+                          reportStatus === "ON_PROCESS" || 
+                          report.replacementStatus === "PENDING_REPLACEMENT";
+    
+    if (!isValidStatus && reportStatus !== "RESOLVED") {
+      console.log("⚠️ Record Replacement API: Report status might prevent replacement:", {
+        status: report.status,
+        replacementStatus: report.replacementStatus
+      });
+      // Don't block, but log a warning - the replacement can still be recorded
     }
 
     // If verify=true, mark as verified (librarian confirms identical replacement)

@@ -319,8 +319,25 @@ export function LostDamagedBooks() {
       return;
     }
 
+    // Validate fine amount for PAY resolution
+    if (resolutionChoice === "PAY") {
+      const amountToUse = fineAmount || selectedReport.replacementCost?.toString() || "";
+      const parsedAmount = parseFloat(amountToUse);
+      
+      if (!amountToUse || isNaN(parsedAmount) || parsedAmount <= 0) {
+        alert("Please enter a valid fine amount greater than 0.");
+        return;
+      }
+    }
+
     try {
       setSettingResolution(true);
+      
+      // Determine the fine amount to send - use state value or fallback to replacement cost
+      const amountToSend = resolutionChoice === "PAY" 
+        ? parseFloat(fineAmount || selectedReport.replacementCost?.toString() || "0")
+        : undefined;
+
       const response = await fetch(
         `/api/lost-damaged-reports/${selectedReport.id}/set-resolution-choice`,
         {
@@ -330,7 +347,7 @@ export function LostDamagedBooks() {
           },
           body: JSON.stringify({
             resolutionChoice,
-            fineAmount: resolutionChoice === "PAY" ? (fineAmount || selectedReport.replacementCost) : undefined,
+            fineAmount: amountToSend,
             librarianId: "current_librarian", // This should come from auth context
             notes: resolutionNotes,
           }),
@@ -348,7 +365,17 @@ export function LostDamagedBooks() {
         fetchReports(); // Refresh the list
       } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to set resolution choice");
+        const errorMessage = errorData.error || "Failed to set resolution choice";
+        
+        // Check if the error is about report status
+        if (errorMessage.includes("Only PENDING reports")) {
+          alert(
+            `Cannot set resolution choice: ${errorMessage}. The report status may have changed. Please refresh the page and try again.`
+          );
+          fetchReports(); // Refresh to get latest status
+        } else {
+          throw new Error(errorMessage);
+        }
       }
     } catch (error) {
       console.error("Error setting resolution choice:", error);
@@ -434,6 +461,10 @@ export function LostDamagedBooks() {
     if (confirmAction === "resolve") {
       handleResolve();
     } else if (confirmAction === "resolution-choice") {
+      // Ensure fineAmount is initialized when opening resolution choice dialog
+      if (selectedReport && !fineAmount) {
+        setFineAmount(selectedReport.replacementCost?.toString() || "");
+      }
       setShowResolutionChoiceDialog(true);
     } else if (confirmAction === "replacement") {
       // Prefill replacement details with original book info
@@ -864,10 +895,16 @@ export function LostDamagedBooks() {
                               )}
 
                               <DialogFooter>
-                                {selectedReport?.status === "PENDING" &&
+                                {(selectedReport?.status === "PENDING" || (selectedReport?.status === "ON_PROCESS" && !selectedReport?.resolutionChoice)) &&
                                   !selectedReport?.resolutionChoice && (
                                     <Button
                                       onClick={() => {
+                                        // Initialize fine amount when opening dialog
+                                        if (selectedReport?.replacementCost) {
+                                          setFineAmount(selectedReport.replacementCost.toString());
+                                        }
+                                        setResolutionChoice(""); // Reset resolution choice
+                                        setResolutionNotes(""); // Reset notes
                                         setConfirmAction("resolution-choice");
                                         setShowConfirmDialog(true);
                                       }}
@@ -896,14 +933,18 @@ export function LostDamagedBooks() {
                             </DialogContent>
                           </Dialog>
 
-                          {report.status === "PENDING" &&
+                          {(report.status === "PENDING" || (report.status === "ON_PROCESS" && !report.resolutionChoice)) &&
                             !report.resolutionChoice && (
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => {
                                   setSelectedReport(report);
-                                  setFineAmount(report.replacementCost?.toString() || ""); // Pre-fill fine amount
+                                  // Pre-fill fine amount with replacement cost
+                                  const initialAmount = report.replacementCost?.toString() || "";
+                                  setFineAmount(initialAmount);
+                                  setResolutionChoice(""); // Reset resolution choice
+                                  setResolutionNotes(""); // Reset notes
                                   setConfirmAction("resolution-choice");
                                   setShowConfirmDialog(true);
                                 }}
@@ -1643,7 +1684,19 @@ export function LostDamagedBooks() {
       {/* Resolution Choice Dialog */}
       <Dialog
         open={showResolutionChoiceDialog}
-        onOpenChange={setShowResolutionChoiceDialog}
+        onOpenChange={(open) => {
+          setShowResolutionChoiceDialog(open);
+          // Initialize fine amount when dialog opens
+          if (open && selectedReport && !fineAmount) {
+            setFineAmount(selectedReport.replacementCost?.toString() || "");
+          }
+          // Reset when closing
+          if (!open) {
+            setResolutionChoice("");
+            setResolutionNotes("");
+            // Don't clear fineAmount here - it might be needed if dialog is reopened
+          }
+        }}
       >
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -1730,8 +1783,14 @@ export function LostDamagedBooks() {
                     step="0.01"
                     className="w-full p-2 border border-gray-300 rounded-md text-sm mt-1"
                     placeholder={`Enter fine amount (e.g., ${selectedReport.replacementCost.toFixed(2)})`}
-                    value={fineAmount || selectedReport.replacementCost.toFixed(2)}
+                    value={fineAmount || selectedReport.replacementCost?.toString() || ""}
                     onChange={(e) => setFineAmount(e.target.value)}
+                    onFocus={(e) => {
+                      // Initialize with replacement cost if empty when focused
+                      if (!fineAmount && selectedReport.replacementCost) {
+                        setFineAmount(selectedReport.replacementCost.toString());
+                      }
+                    }}
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     This fine will be created in the Fine Management module for payment processing.
@@ -1761,7 +1820,15 @@ export function LostDamagedBooks() {
             </Button>
             <Button
               onClick={handleSetResolutionChoice}
-              disabled={!resolutionChoice || settingResolution || (resolutionChoice === "PAY" && (!fineAmount || parseFloat(fineAmount) <= 0))}
+              disabled={
+                !resolutionChoice || 
+                settingResolution || 
+                (resolutionChoice === "PAY" && (
+                  !fineAmount || 
+                  parseFloat(fineAmount) <= 0 ||
+                  isNaN(parseFloat(fineAmount))
+                ))
+              }
             >
               {settingResolution ? (
                 <>

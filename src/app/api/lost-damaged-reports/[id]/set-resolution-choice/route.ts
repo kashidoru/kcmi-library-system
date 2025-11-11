@@ -53,10 +53,24 @@ export async function POST(
       currentResolutionChoice: report.resolutionChoice
     });
 
-    if (report.status !== "PENDING") {
-      console.log("❌ Set Resolution Choice API: Report not pending:", report.status);
+    // Allow setting resolution choice if report is PENDING or if it's ON_PROCESS but no resolution choice has been set yet
+    // This handles cases where the report status might have changed but resolution choice wasn't properly set
+    const reportStatus = String(report.status || "").toUpperCase();
+    const isPending = reportStatus === "PENDING";
+    const isOnProcessWithoutChoice = reportStatus === "ON_PROCESS" && !report.resolutionChoice;
+    
+    if (!isPending && !isOnProcessWithoutChoice) {
+      console.log("❌ Set Resolution Choice API: Report not in valid state:", {
+        status: report.status,
+        resolutionChoice: report.resolutionChoice,
+        canSet: isPending || isOnProcessWithoutChoice
+      });
       return NextResponse.json(
-        { error: "Only PENDING reports can set resolution choice" },
+        { 
+          error: `Cannot set resolution choice. Report status is "${report.status}". Only PENDING reports or ON_PROCESS reports without a resolution choice can set this.`,
+          currentStatus: report.status,
+          hasResolutionChoice: !!report.resolutionChoice
+        },
         { status: 400 }
       );
     }

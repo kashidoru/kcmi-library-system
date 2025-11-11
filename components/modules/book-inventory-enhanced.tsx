@@ -63,6 +63,7 @@ import {
   History,
   AlertTriangle,
   Loader2,
+  Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -124,6 +125,17 @@ interface Book {
   }>;
 }
 
+type CoverPreviewSource = "isbn" | "search";
+
+interface BookCoverPreviewState {
+  url: string | null;
+  source: CoverPreviewSource | null;
+  openLibraryUrl: string | null;
+  attribution: string | null;
+  error: string | null;
+  loading: boolean;
+}
+
 interface BookCopy {
   id: string;
   bookId: string;
@@ -155,6 +167,15 @@ interface BookCopy {
   };
 }
 
+const initialCoverPreviewState: BookCoverPreviewState = {
+  url: null,
+  source: null,
+  openLibraryUrl: null,
+  attribution: null,
+  error: null,
+  loading: false,
+};
+
 export function BookInventoryEnhanced() {
   const router = useRouter();
   const [deletionReason, setDeletionReason] = useState("");
@@ -169,6 +190,9 @@ export function BookInventoryEnhanced() {
   const [conditionFilter, setConditionFilter] = useState("all");
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [selectedCopy, setSelectedCopy] = useState<BookCopy | null>(null);
+  const [coverPreview, setCoverPreview] = useState<BookCoverPreviewState>(
+    initialCoverPreviewState
+  );
   const [isAddBookDialogOpen, setIsAddBookDialogOpen] = useState(false);
   const [isEditBookDialogOpen, setIsEditBookDialogOpen] = useState(false);
   const [isViewBookDialogOpen, setIsViewBookDialogOpen] = useState(false);
@@ -194,6 +218,188 @@ export function BookInventoryEnhanced() {
   } | null>(null);
   const [isRecoveryLoading, setIsRecoveryLoading] = useState(false);
   const [isArchiveLoading, setIsArchiveLoading] = useState<string | null>(null);
+
+  const fetchOpenLibraryCover = async (
+    book: Book
+  ): Promise<Omit<BookCoverPreviewState, "loading">> => {
+    const sanitizedIsbn = (book.isbn || "").replace(/[^0-9Xx]/g, "");
+
+    if (typeof window === "undefined") {
+      return {
+        url: null,
+        source: null,
+        openLibraryUrl: sanitizedIsbn
+          ? `https://openlibrary.org/isbn/${sanitizedIsbn}`
+          : null,
+        attribution: null,
+        error: null,
+      };
+    }
+
+    const attemptImageLoad = (url: string) =>
+      new Promise<boolean>((resolve) => {
+        const img = new window.Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src =
+          url + (url.includes("?") ? "&" : "?") + "cacheBust=" + Date.now();
+      });
+
+    if (sanitizedIsbn) {
+      const isbnCoverUrl = `https://covers.openlibrary.org/b/isbn/${sanitizedIsbn}-L.jpg?default=false`;
+      if (await attemptImageLoad(isbnCoverUrl)) {
+        return {
+          url: isbnCoverUrl,
+          source: "isbn",
+          openLibraryUrl: `https://openlibrary.org/isbn/${sanitizedIsbn}`,
+          attribution: "Cover image courtesy of Open Library",
+          error: null,
+        };
+      }
+    }
+
+    try {
+      const params = new URLSearchParams();
+      if (book.title) {
+        params.set("title", book.title);
+      }
+      if (book.author) {
+        params.set("author", book.author);
+      }
+      params.set("limit", "1");
+
+      const response = await fetch(
+        `https://openlibrary.org/search.json?${params.toString()}`
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        const doc = data?.docs?.[0];
+
+        if (doc?.cover_i) {
+          const coverUrl = `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`;
+          if (await attemptImageLoad(coverUrl)) {
+            return {
+              url: coverUrl,
+              source: "search",
+              openLibraryUrl: doc.key
+                ? `https://openlibrary.org${doc.key}`
+                : sanitizedIsbn
+                ? `https://openlibrary.org/isbn/${sanitizedIsbn}`
+                : `https://openlibrary.org/search?${new URLSearchParams({
+                    q: `${book.title} ${book.author ?? ""}`.trim(),
+                  }).toString()}`,
+              attribution: "Cover image courtesy of Open Library",
+              error: null,
+            };
+          }
+        }
+
+        if (doc?.key) {
+          return {
+            url: null,
+            source: null,
+            openLibraryUrl: `https://openlibrary.org${doc.key}`,
+            attribution: null,
+            error:
+              "Open Library lists this title but does not provide a cover image.",
+          };
+        }
+      }
+    } catch (error) {
+      console.warn("Open Library cover fetch failed:", error);
+      return {
+        url: null,
+        source: null,
+        openLibraryUrl: sanitizedIsbn
+          ? `https://openlibrary.org/isbn/${sanitizedIsbn}`
+          : null,
+        attribution: null,
+        error: "Unable to reach Open Library to retrieve a cover preview.",
+      };
+    }
+
+    return {
+      url: null,
+      source: null,
+      openLibraryUrl: sanitizedIsbn
+        ? `https://openlibrary.org/isbn/${sanitizedIsbn}`
+        : book.title
+        ? `https://openlibrary.org/search?${new URLSearchParams({
+            q: `${book.title} ${book.author ?? ""}`.trim(),
+          }).toString()}`
+        : null,
+      attribution: null,
+      error: "No cover image is currently available from Open Library.",
+    };
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCover = async () => {
+      if (!selectedBook || !isViewBookDialogOpen) {
+        if (!cancelled) {
+          setCoverPreview(initialCoverPreviewState);
+        }
+        return;
+      }
+
+      setCoverPreview((prev) => ({
+        ...prev,
+        loading: true,
+        error: null,
+      }));
+
+      try {
+        const result = await fetchOpenLibraryCover(selectedBook);
+        if (!cancelled) {
+          setCoverPreview({
+            ...result,
+            loading: false,
+          });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          const sanitizedIsbn = (selectedBook.isbn || "").replace(
+            /[^0-9Xx]/g,
+            ""
+          );
+          setCoverPreview({
+            url: null,
+            source: null,
+            openLibraryUrl: sanitizedIsbn
+              ? `https://openlibrary.org/isbn/${sanitizedIsbn}`
+              : null,
+            attribution: null,
+            error: "Unexpected error while loading cover preview.",
+            loading: false,
+          });
+        }
+      }
+    };
+
+    void loadCover();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedBook, isViewBookDialogOpen]);
+
+  const sanitizedSelectedBookIsbn = selectedBook?.isbn
+    ? selectedBook.isbn.replace(/[^0-9Xx]/g, "")
+    : "";
+
+  const fallbackOpenLibraryUrl =
+    coverPreview.openLibraryUrl ||
+    (sanitizedSelectedBookIsbn
+      ? `https://openlibrary.org/isbn/${sanitizedSelectedBookIsbn}`
+      : selectedBook?.title
+      ? `https://openlibrary.org/search?${new URLSearchParams({
+          q: `${selectedBook.title} ${selectedBook.author ?? ""}`.trim(),
+        }).toString()}`
+      : null);
 
   // Pagination state
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -4145,6 +4351,68 @@ export function BookInventoryEnhanced() {
                   <span>
                     {selectedBook.publisher} ({selectedBook.year})
                   </span>
+                </div>
+              </div>
+
+              {/* Cover Preview */}
+              <div className="bg-white p-6 rounded-lg border border-gray-200">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <ImageIcon className="w-5 h-5 text-indigo-600" />
+                  Cover Preview
+                </h3>
+                <div className="flex flex-col md:flex-row gap-6">
+                  <div className="flex justify-center">
+                    {coverPreview.loading ? (
+                      <Skeleton className="w-44 h-60 rounded-lg" />
+                    ) : coverPreview.url ? (
+                      <img
+                        src={coverPreview.url}
+                        alt={`Cover preview for ${selectedBook.title}`}
+                        className="w-44 h-60 object-cover rounded-lg shadow-sm border border-gray-200 bg-white"
+                      />
+                    ) : (
+                      <div className="w-44 h-60 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center bg-gray-50 text-xs text-gray-500 text-center px-3">
+                        No cover available
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 text-sm text-gray-600 space-y-3">
+                    {coverPreview.loading && (
+                      <p>Fetching the latest cover preview from Open Library…</p>
+                    )}
+                    {!coverPreview.loading && coverPreview.url && (
+                      <>
+                        <p>
+                          {coverPreview.source === "isbn"
+                            ? "Matched by ISBN via Open Library."
+                            : "Matched by title and author via Open Library."}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {coverPreview.attribution ||
+                            "Image courtesy of Open Library."}
+                        </p>
+                      </>
+                    )}
+                    {!coverPreview.loading && !coverPreview.url && (
+                      <p>
+                        {coverPreview.error ||
+                          "Open Library does not currently provide a cover image for this title."}
+                      </p>
+                    )}
+                    {fallbackOpenLibraryUrl && (
+                      <div className="pt-2">
+                        <Button variant="outline" size="sm" asChild>
+                          <a
+                            href={fallbackOpenLibraryUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View on Open Library
+                          </a>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 

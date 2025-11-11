@@ -96,7 +96,7 @@ interface Book {
     | "LOST"
     | "DAMAGED";
   qrCode: string;
-  coverImage?: string; // Cloudinary URL for book cover
+  images?: string[]; // Array of Cloudinary URLs for book images
   dateAdded: string;
   totalCopies: number;
   availableCopies: number;
@@ -1287,13 +1287,14 @@ export function OPAC() {
                       </Badge>
                       {getAvailabilityBadge(book.availabilityStatus)}
                     </div>
-                    {/* Cover Image */}
-                    {book.coverImage && (
+                    {/* Book Images */}
+                    {book.images && book.images.length > 0 && (
                       <div className="mb-3 flex justify-center">
                         <img
-                          src={book.coverImage}
+                          src={book.images[0]}
                           alt={`${book.title} cover`}
-                          className="w-32 h-48 object-cover rounded-lg border border-slate-200 shadow-sm"
+                          className="w-32 h-48 object-cover rounded-lg border border-slate-200 shadow-sm cursor-pointer hover:opacity-90 transition-opacity"
+                          onClick={() => openBookDetails(book)}
                           onError={(e) => {
                             // Hide image on error
                             (e.target as HTMLImageElement).style.display = 'none';

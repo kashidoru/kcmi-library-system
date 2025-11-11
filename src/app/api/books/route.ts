@@ -202,7 +202,8 @@ export async function GET(request: Request) {
         publicationYear: parseInt(book.year) || 2024,
         publisher: book.publisher,
         description: book.subtitle || '',
-        coverImage: (book as any).coverImage || '', // Cloudinary URL for book cover
+        coverImage: (book as any).images && (book as any).images.length > 0 ? (book as any).images[0] : '', // First image for mobile compatibility
+        images: (book as any).images || [], // All images array
         createdAt: book.dateAdded,
         updatedAt: book.dateAdded
       }));
@@ -335,7 +336,7 @@ export async function POST(request: Request) {
       totalCopies: numberOfCopies,
       availableCopies: numberOfCopies,
       isArchived: false,
-      coverImage: data.coverImage || null, // Cloudinary URL for book cover
+      images: Array.isArray(data.images) && data.images.length > 0 ? data.images : null, // Array of Cloudinary URLs for book images
     }
 
     console.log('Books API: Creating book with data:', bookData)

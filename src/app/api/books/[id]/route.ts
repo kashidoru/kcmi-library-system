@@ -121,8 +121,8 @@ export async function PATCH(
     if (data.pages !== undefined) {
       updateData.pages = parseInt(data.pages) || 0
     }
-    if (data.coverImage !== undefined) {
-      updateData.coverImage = data.coverImage || null
+    if (data.images !== undefined) {
+      updateData.images = Array.isArray(data.images) && data.images.length > 0 ? data.images : null
     }
     
     // Ensure we have at least one field to update

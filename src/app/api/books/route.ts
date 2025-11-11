@@ -19,6 +19,11 @@ export async function GET(request: Request) {
     const availability = searchParams.get('availability') || 'all'
     const sortBy = searchParams.get('sortBy') || 'dateAdded'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
+    
+    // Validate sortBy field to prevent SQL injection and invalid field errors
+    const allowedSortFields = ['id', 'title', 'author', 'publisher', 'year', 'category', 'dateAdded', 'totalCopies', 'availableCopies', 'ddcClassification', 'callNumber']
+    const validSortBy = allowedSortFields.includes(sortBy) ? sortBy : 'dateAdded'
+    const validSortOrder = sortOrder === 'asc' || sortOrder === 'desc' ? sortOrder : 'desc'
     const format = searchParams.get('format') || 'web' // 'web' or 'mobile'
     const includeBorrowCount = searchParams.get('includeBorrowCount') === 'true'
     const shelfLocation = searchParams.get('shelfLocation') || ''
@@ -123,7 +128,7 @@ export async function GET(request: Request) {
           }
         }
       },
-      orderBy: { [sortBy]: sortOrder },
+      orderBy: { [validSortBy]: validSortOrder },
       skip,
       take: limit
     })

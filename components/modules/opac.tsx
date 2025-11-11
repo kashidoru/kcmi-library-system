@@ -278,6 +278,9 @@ export function OPAC() {
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [selectedBookQueue, setSelectedBookQueue] = useState<any[]>([]);
   const [showQueueDialog, setShowQueueDialog] = useState(false);
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [selectedBookImages, setSelectedBookImages] = useState<string[]>([]);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   // Advanced filters
   const [authorFilter, setAuthorFilter] = useState("");
@@ -1294,7 +1297,11 @@ export function OPAC() {
                           src={book.images[0]}
                           alt={`${book.title} cover`}
                           className="w-32 h-48 object-cover rounded-lg border border-slate-200 shadow-sm cursor-pointer hover:opacity-90 transition-opacity"
-                          onClick={() => openBookDetails(book)}
+                          onClick={() => {
+                            setSelectedBookImages(book.images || []);
+                            setCurrentImageIndex(0);
+                            setShowImageModal(true);
+                          }}
                           onError={(e) => {
                             // Hide image on error
                             (e.target as HTMLImageElement).style.display = 'none';
@@ -1889,6 +1896,112 @@ export function OPAC() {
               <Button
                 variant="outline"
                 onClick={() => setShowQueueDialog(false)}
+              >
+                Close
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Image Viewer Modal */}
+        <Dialog open={showImageModal} onOpenChange={setShowImageModal}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            <DialogHeader>
+              <DialogTitle>Book Images</DialogTitle>
+              <DialogDescription>
+                {selectedBookImages.length > 1 && (
+                  <span>Image {currentImageIndex + 1} of {selectedBookImages.length}</span>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="flex-1 overflow-y-auto">
+              <div className="space-y-4">
+                {/* Current Image */}
+                <div className="flex justify-center items-center min-h-[400px] bg-gray-50 rounded-lg p-4">
+                  {selectedBookImages[currentImageIndex] && (
+                    <img
+                      src={selectedBookImages[currentImageIndex]}
+                      alt={`Book image ${currentImageIndex + 1}`}
+                      className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-lg"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  )}
+                </div>
+
+                {/* Navigation Buttons */}
+                {selectedBookImages.length > 1 && (
+                  <div className="flex justify-center items-center gap-4">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCurrentImageIndex((prev) => 
+                          prev > 0 ? prev - 1 : selectedBookImages.length - 1
+                        );
+                      }}
+                      disabled={selectedBookImages.length <= 1}
+                    >
+                      <ArrowLeft className="w-4 h-4 mr-2" />
+                      Previous
+                    </Button>
+                    <span className="text-sm text-gray-600">
+                      {currentImageIndex + 1} / {selectedBookImages.length}
+                    </span>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCurrentImageIndex((prev) => 
+                          prev < selectedBookImages.length - 1 ? prev + 1 : 0
+                        );
+                      }}
+                      disabled={selectedBookImages.length <= 1}
+                    >
+                      Next
+                      <ArrowLeft className="w-4 h-4 ml-2 rotate-180" />
+                    </Button>
+                  </div>
+                )}
+
+                {/* Thumbnail Gallery */}
+                {selectedBookImages.length > 1 && (
+                  <div className="border-t pt-4">
+                    <p className="text-sm font-medium text-gray-700 mb-3">All Images</p>
+                    <div className="grid grid-cols-4 md:grid-cols-6 gap-2 max-h-48 overflow-y-auto">
+                      {selectedBookImages.map((image, index) => (
+                        <div
+                          key={index}
+                          className={`relative cursor-pointer border-2 rounded-lg overflow-hidden transition-all ${
+                            index === currentImageIndex
+                              ? 'border-blue-500 ring-2 ring-blue-200'
+                              : 'border-gray-200 hover:border-gray-400'
+                          }`}
+                          onClick={() => setCurrentImageIndex(index)}
+                        >
+                          <img
+                            src={image}
+                            alt={`Thumbnail ${index + 1}`}
+                            className="w-full h-24 object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                            }}
+                          />
+                          {index === currentImageIndex && (
+                            <div className="absolute inset-0 bg-blue-500 bg-opacity-20" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end mt-4">
+              <Button
+                variant="outline"
+                onClick={() => setShowImageModal(false)}
               >
                 Close
               </Button>

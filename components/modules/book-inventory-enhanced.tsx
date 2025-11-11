@@ -4267,8 +4267,7 @@ export function BookInventoryEnhanced() {
                         <SelectTrigger className="w-32 h-auto text-xs border border-gray-300">
                           <SelectValue placeholder="Choose..." />
                         </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="">Clear</SelectItem>
+                            <SelectContent>
                           {callNumberOptions.slice(0, 50).map((callNumber) => (
                             <SelectItem key={callNumber} value={callNumber}>
                               {callNumber}
@@ -4535,7 +4534,6 @@ export function BookInventoryEnhanced() {
                           <SelectValue placeholder="Choose..." />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">Clear</SelectItem>
                           {publisherOptions.slice(0, 50).map((publisher) => (
                             <SelectItem key={publisher} value={publisher}>
                               {publisher.length > 20 ? `${publisher.substring(0, 20)}...` : publisher}

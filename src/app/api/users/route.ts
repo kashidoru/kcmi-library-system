@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import nodemailer from "nodemailer";
 import { corsHeaders } from "../_utils/cors";
 import { NotificationService } from "@/lib/notification-service";
+import { isEmailVerified, markEmailAsUsed } from "../otp/verify/route";
 
 export const runtime = 'nodejs';
 
@@ -297,6 +298,22 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Check if email is verified via OTP (required for new registrations)
+    // Skip OTP check if user already exists (admin updating existing user)
+    const existingUserCheck = await prisma.user.findUnique({ where: { email } });
+    if (!existingUserCheck) {
+      // New user registration - require OTP verification
+      if (!isEmailVerified(email)) {
+        return new Response(JSON.stringify({ 
+          error: "Email not verified. Please verify your email with OTP before registering.",
+          requiresOtpVerification: true
+        }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
+        });
+      }
+    }
+
     // Enhanced Gmail validation using the same logic as email probe API
     async function validateGmailStrict(toEmail: string): Promise<{ valid: boolean; error?: string }> {
       try {
@@ -416,7 +433,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Check if user already exists
+    // Check if user already exists (already checked above, but keep for clarity)
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       return new Response(JSON.stringify({ error: "User with this email already exists" }), {
@@ -424,6 +441,10 @@ export async function POST(request: NextRequest) {
         headers: { 'Content-Type': 'application/json', ...(corsHeaders(request) as Record<string, string>) },
       });
     }
+
+    // Mark email as used after successful user creation
+    // This prevents reuse of the same OTP verification
+    markEmailAsUsed(email);
 
     // Determine user ID: For STUDENT/TEACHER require provided idNumber and use it as primary id.
     // For LIBRARIAN/ADMIN fallback to generated id.

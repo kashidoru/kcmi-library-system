@@ -286,6 +286,14 @@ export function UserManagement({ type }: UserManagementProps) {
   const [rejectionReason, setRejectionReason] = useState("");
   const [isProcessingApproval, setIsProcessingApproval] = useState(false);
 
+  // OTP verification states
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpError, setOtpError] = useState("");
+
   // Form states
   const [formData, setFormData] = useState({
     firstName: "",
@@ -759,6 +767,11 @@ export function UserManagement({ type }: UserManagementProps) {
       email: "",
       password: "",
     });
+    // Reset OTP state
+    setOtp("");
+    setOtpSent(false);
+    setOtpVerified(false);
+    setOtpError("");
   };
 
   const handleAdd = async () => {
@@ -858,7 +871,88 @@ export function UserManagement({ type }: UserManagementProps) {
     await createUser();
   };
 
+  // Send OTP function
+  const sendOtp = async () => {
+    if (!formData.email.trim()) {
+      toast.error("Please enter an email address first");
+      return;
+    }
+
+    if (!validateEmail(formData.email)) {
+      toast.error("Please enter a valid email address");
+      return;
+    }
+
+    setSendingOtp(true);
+    setOtpError("");
+    try {
+      const response = await fetch("/api/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim().toLowerCase() }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to send OTP");
+      }
+
+      setOtpSent(true);
+      toast.success(`OTP sent to ${formData.email}. Please check your email.`);
+    } catch (error: any) {
+      console.error("Send OTP error:", error);
+      setOtpError(error.message || "Failed to send OTP. Please try again.");
+      toast.error(error.message || "Failed to send OTP. Please try again.");
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  // Verify OTP function
+  const verifyOtp = async () => {
+    if (!otp || otp.length !== 6) {
+      toast.error("Please enter a valid 6-digit OTP code");
+      return;
+    }
+
+    setVerifyingOtp(true);
+    setOtpError("");
+    try {
+      const response = await fetch("/api/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: formData.email.trim().toLowerCase(),
+          otp: otp.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "OTP verification failed");
+      }
+
+      setOtpVerified(true);
+      toast.success("Email verified successfully. You can now create the user.");
+    } catch (error: any) {
+      console.error("Verify OTP error:", error);
+      setOtpError(error.message || "OTP verification failed. Please try again.");
+      toast.error(error.message || "OTP verification failed. Please try again.");
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
   const createUser = async (rosterStatus?: string) => {
+    // Check if email is verified for new users
+    const existingUser = users.find((u) => u.email === formData.email.trim());
+    if (!existingUser && !otpVerified) {
+      toast.error("Please verify the email with OTP before creating the user");
+      return;
+    }
+
     startAction("add");
     try {
       const formDataToSend = new FormData();
@@ -1537,7 +1631,17 @@ export function UserManagement({ type }: UserManagementProps) {
                     type="email"
                     placeholder="Enter email address (e.g., user@example.com)"
                     value={formData.email}
-                    onChange={(e) => handleInputChange("email", e.target.value)}
+                    onChange={(e) => {
+                      handleInputChange("email", e.target.value);
+                      // Reset OTP state when email changes
+                      if (otpSent || otpVerified) {
+                        setOtpSent(false);
+                        setOtpVerified(false);
+                        setOtp("");
+                        setOtpError("");
+                      }
+                    }}
+                    disabled={otpVerified}
                     className={
                       formErrors.email
                         ? "border-red-500 focus:border-red-500"
@@ -1550,6 +1654,81 @@ export function UserManagement({ type }: UserManagementProps) {
                     </p>
                   )}
                 </div>
+
+                {/* OTP Verification Section */}
+                {!otpVerified && (
+                  <div className="grid gap-2 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <Label htmlFor="otp">Email Verification (OTP)</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="otp"
+                        type="text"
+                        placeholder="Enter 6-digit code"
+                        value={otp}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/\D/g, "").slice(0, 6);
+                          setOtp(value);
+                          setOtpError("");
+                        }}
+                        maxLength={6}
+                        className="flex-1"
+                        disabled={!otpSent}
+                      />
+                      {!otpSent ? (
+                        <Button
+                          type="button"
+                          onClick={sendOtp}
+                          disabled={sendingOtp || !formData.email.trim() || !validateEmail(formData.email)}
+                          variant="outline"
+                        >
+                          {sendingOtp ? "Sending..." : "Send OTP"}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          onClick={verifyOtp}
+                          disabled={verifyingOtp || !otp || otp.length !== 6}
+                          variant="default"
+                        >
+                          {verifyingOtp ? "Verifying..." : "Verify"}
+                        </Button>
+                      )}
+                    </div>
+                    {otpSent && !otpVerified && (
+                      <div className="flex items-center justify-between mt-2">
+                        <p className="text-xs text-gray-600">
+                          OTP sent to {formData.email}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={sendOtp}
+                          disabled={sendingOtp}
+                          className="text-xs h-auto p-1"
+                        >
+                          {sendingOtp ? "Resending..." : "Resend OTP"}
+                        </Button>
+                      </div>
+                    )}
+                    {otpError && (
+                      <p className="text-sm text-red-600 mt-1">{otpError}</p>
+                    )}
+                    {otpVerified && (
+                      <p className="text-sm text-green-600 mt-1">
+                        ✓ Email verified successfully
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {otpVerified && (
+                  <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                    <p className="text-sm text-green-700">
+                      ✓ Email verified: {formData.email}
+                    </p>
+                  </div>
+                )}
 
                 <div className="grid gap-2">
                   <Label htmlFor="password">Password *</Label>

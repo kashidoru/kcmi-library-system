@@ -42,14 +42,22 @@ export async function GET(
     const availableCopiesCount = book.bookcopy.filter(copy => copy.status === 'AVAILABLE').length
     const totalCopiesCount = book.bookcopy.length
 
-    // Parse images from JSON string
+    // Parse images from JSON string - handle null, empty string, or already parsed arrays
     let images: string[] = [];
     try {
-      if ((book as any).images) {
-        const parsed = JSON.parse((book as any).images);
-        images = Array.isArray(parsed) ? parsed : [];
+      const imagesField = (book as any).images;
+      if (imagesField) {
+        if (typeof imagesField === 'string' && imagesField.trim() !== '') {
+          // It's a JSON string, parse it
+          const parsed = JSON.parse(imagesField);
+          images = Array.isArray(parsed) ? parsed : [];
+        } else if (Array.isArray(imagesField)) {
+          // Already an array (shouldn't happen but handle it)
+          images = imagesField;
+        }
       }
-    } catch {
+    } catch (error) {
+      console.error('Error parsing images for book', book.id, error);
       images = [];
     }
 

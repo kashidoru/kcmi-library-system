@@ -121,7 +121,8 @@ export async function GET(request: Request) {
         qrCode: true,
         dateAdded: true,
         availableCopies: true,
-        totalCopies: true
+        totalCopies: true,
+        images: true  // Include images field
       },
       orderBy: { [validSortBy]: validSortOrder },
       skip,
@@ -131,31 +132,53 @@ export async function GET(request: Request) {
     console.log('Book Search API: Found books:', books.length)
 
     // Transform to OPAC/Admin Book shape using actual fields (with safe defaults for not-yet-migrated ones)
-    const opacBooks = books.map(book => ({
-      id: book.id,
-      isbn: book.isbn,
-      title: book.title,
-      subtitle: book.subtitle || null,
-      author: book.author,
-      publisher: book.publisher,
-      year: book.year,
-      edition: book.edition || '',
-      category: book.category,
-      ddcClassification: book.ddcClassification,
-      callNumber: book.callNumber,
-              shelfLocation: book.shelfLocation,
+    const opacBooks = books.map(book => {
+      // Parse images from JSON string - handle null, empty string, or already parsed arrays
+      let images: string[] = [];
+      try {
+        const imagesField = (book as any).images;
+        if (imagesField) {
+          if (typeof imagesField === 'string' && imagesField.trim() !== '') {
+            // It's a JSON string, parse it
+            const parsed = JSON.parse(imagesField);
+            images = Array.isArray(parsed) ? parsed : [];
+          } else if (Array.isArray(imagesField)) {
+            // Already an array (shouldn't happen but handle it)
+            images = imagesField;
+          }
+        }
+      } catch (error) {
+        console.error('Error parsing images for book', book.id, error);
+        images = [];
+      }
+
+      return {
+        id: book.id,
+        isbn: book.isbn,
+        title: book.title,
+        subtitle: book.subtitle || null,
+        author: book.author,
+        publisher: book.publisher,
+        year: book.year,
+        edition: book.edition || '',
+        category: book.category,
+        ddcClassification: book.ddcClassification,
+        callNumber: book.callNumber,
+        shelfLocation: book.shelfLocation,
         shelfLocationPrefix: book.shelfLocationPrefix || 'Fi',
         courseProgram: book.courseProgram || null,
         isBorrowable: book.isBorrowable !== false,
-      pages: book.pages,
-      condition: book.condition,
-      availabilityStatus: book.availabilityStatus,
-      qrCode: book.qrCode,
-      dateAdded: book.dateAdded,
-      totalCopies: book.totalCopies,
-      availableCopies: book.availableCopies,
-      copies: [] as any[]
-    }))
+        pages: book.pages,
+        condition: book.condition,
+        availabilityStatus: book.availabilityStatus,
+        qrCode: book.qrCode,
+        dateAdded: book.dateAdded,
+        totalCopies: book.totalCopies,
+        availableCopies: book.availableCopies,
+        images, // Parsed images array
+        copies: [] as any[]
+      };
+    })
 
     // Calculate pagination info
     const totalPages = Math.ceil(totalBooks / limit)

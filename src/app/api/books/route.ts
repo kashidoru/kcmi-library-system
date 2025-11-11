@@ -303,10 +303,15 @@ export async function GET(request: Request) {
     return NextResponse.json(response)
   } catch (error) {
     console.error('Books API Error:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Failed to fetch books. Please try again later.'
+    const errorStack = error instanceof Error ? error.stack : String(error)
+    console.error('Books API Error Details:', errorStack)
+    
     return NextResponse.json(
       { 
         success: false, 
-        error: 'Failed to fetch books. Please try again later.' 
+        error: errorMessage,
+        details: process.env.NODE_ENV === 'development' ? errorStack : undefined
       }, 
       { status: 500 }
     )

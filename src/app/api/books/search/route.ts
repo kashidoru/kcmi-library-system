@@ -208,6 +208,9 @@ export async function GET(request: Request) {
     return NextResponse.json(response)
   } catch (error) {
     console.error('Book Search API: Error:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Failed to search books'
+    const errorStack = error instanceof Error ? error.stack : String(error)
+    console.error('Book Search API Error Details:', errorStack)
     
     // Return a more detailed error response
     return NextResponse.json(
@@ -215,8 +218,8 @@ export async function GET(request: Request) {
         success: false, 
         error: { 
           code: 'INTERNAL_ERROR', 
-          message: 'Failed to search books',
-          details: error instanceof Error ? error.message : 'Unknown error'
+          message: errorMessage,
+          details: process.env.NODE_ENV === 'development' ? errorStack : undefined
         } 
       },
       { status: 500 }

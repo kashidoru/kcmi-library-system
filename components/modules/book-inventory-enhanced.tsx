@@ -64,6 +64,7 @@ import {
   AlertTriangle,
   Loader2,
   Image as ImageIcon,
+  X,
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -109,6 +110,7 @@ interface Book {
     | "LOST"
     | "DAMAGED";
   qrCode: string;
+  coverImage?: string; // Cloudinary URL for book cover
   isArchived?: boolean;
   deletionDate?: string;
   deletionReason?: string;
@@ -236,6 +238,31 @@ export function BookInventoryEnhanced() {
       };
     }
 
+    // First, check if book has a Cloudinary cover image
+    if (book.coverImage) {
+      const attemptImageLoad = (url: string) =>
+        new Promise<boolean>((resolve) => {
+          const img = new window.Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => resolve(true);
+          img.onerror = () => resolve(false);
+          img.src =
+            url + (url.includes("?") ? "&" : "?") + "cacheBust=" + Date.now();
+        });
+
+      if (await attemptImageLoad(book.coverImage)) {
+        return {
+          url: book.coverImage,
+          source: "isbn", // Using same source type for consistency
+          openLibraryUrl: sanitizedIsbn
+            ? `https://openlibrary.org/isbn/${sanitizedIsbn}`
+            : null,
+          attribution: "Cover image from library collection",
+          error: null,
+        };
+      }
+    }
+
     const attemptImageLoad = (url: string) =>
       new Promise<boolean>((resolve) => {
         const img = new window.Image();
@@ -246,6 +273,7 @@ export function BookInventoryEnhanced() {
           url + (url.includes("?") ? "&" : "?") + "cacheBust=" + Date.now();
       });
 
+    // Fallback to Open Library if no Cloudinary image
     if (sanitizedIsbn) {
       const isbnCoverUrl = `https://covers.openlibrary.org/b/isbn/${sanitizedIsbn}-L.jpg?default=false`;
       if (await attemptImageLoad(isbnCoverUrl)) {
@@ -420,7 +448,13 @@ export function BookInventoryEnhanced() {
     pages: "",
     copies: "1",
     shelfLocationPrefix: "Fi",
+    coverImage: "", // Cloudinary URL for book cover
   });
+
+  // Cover image upload state
+  const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
 
   const [copyFormData, setCopyFormData] = useState({
     condition: "GOOD" as BookCopy["condition"],
@@ -851,7 +885,10 @@ export function BookInventoryEnhanced() {
       pages: "",
       copies: "1",
       shelfLocationPrefix: "Fi",
+      coverImage: "",
     });
+    setCoverImageFile(null);
+    setCoverImagePreview(null);
   };
 
   const resetCopyForm = () => {
@@ -976,6 +1013,18 @@ export function BookInventoryEnhanced() {
         }
       }
 
+      // Upload cover image if a new file is selected
+      let coverImageUrl = bookFormData.coverImage;
+      if (coverImageFile) {
+        const uploadedUrl = await uploadCoverImage();
+        if (uploadedUrl) {
+          coverImageUrl = uploadedUrl;
+        } else {
+          // User can still proceed without cover image
+          console.warn("Cover image upload failed, proceeding without cover");
+        }
+      }
+
       // Format the data for the API
       const apiData = {
         ...bookFormData,
@@ -984,6 +1033,7 @@ export function BookInventoryEnhanced() {
         ddc: bookFormData.ddc,
         edition: formatEdition(bookFormData.edition),
         shelfLocationPrefix: (bookFormData as any).shelfLocationPrefix || "Fi",
+        coverImage: coverImageUrl || undefined,
       };
 
       const response = await fetch("/api/books", {
@@ -1078,6 +1128,18 @@ export function BookInventoryEnhanced() {
         }
       }
 
+      // Upload cover image if a new file is selected
+      let coverImageUrl = bookFormData.coverImage;
+      if (coverImageFile) {
+        const uploadedUrl = await uploadCoverImage();
+        if (uploadedUrl) {
+          coverImageUrl = uploadedUrl;
+        } else {
+          // User can still proceed without cover image
+          console.warn("Cover image upload failed, proceeding without cover");
+        }
+      }
+
       // Check if ISBN is being changed - normalize both ISBNs for comparison
       const formattedISBN = formatISBN(bookFormData.isbn);
       const normalizedOriginalISBN = selectedBook.isbn.replace(/[-\s]/g, "");
@@ -1168,6 +1230,9 @@ export function BookInventoryEnhanced() {
       }
       if (parseInt(bookFormData.pages) !== selectedBook.pages) {
         requestData.pages = bookFormData.pages;
+      }
+      if (coverImageUrl !== (selectedBook.coverImage || "")) {
+        requestData.coverImage = coverImageUrl || null;
       }
 
       // Check if there are any changes to update
@@ -2084,8 +2149,95 @@ export function BookInventoryEnhanced() {
       pages: book.pages.toString(),
       copies: book.totalCopies.toString(),
       shelfLocationPrefix: (book as any).shelfLocationPrefix || "Fi",
+      coverImage: book.coverImage || "",
     });
+    // Set preview if cover image exists
+    if (book.coverImage) {
+      setCoverImagePreview(book.coverImage);
+    } else {
+      setCoverImagePreview(null);
+    }
+    setCoverImageFile(null);
     setIsEditBookDialogOpen(true);
+  };
+
+  // Handle cover image file selection
+  const handleCoverImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith("image/")) {
+        toast({
+          title: "Error",
+          description: "Please select an image file",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        toast({
+          title: "Error",
+          description: "Image size must be less than 5MB",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setCoverImageFile(file);
+      
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setCoverImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Upload cover image to Cloudinary
+  const uploadCoverImage = async (): Promise<string | null> => {
+    if (!coverImageFile) {
+      return bookFormData.coverImage || null;
+    }
+
+    setIsUploadingCover(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", coverImageFile);
+      formData.append("type", "bookCover");
+      formData.append("bookId", selectedBook?.id || `book_${Date.now()}`);
+
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to upload cover image");
+      }
+
+      const result = await response.json();
+      if (result.success && result.data?.url) {
+        return result.data.url;
+      }
+      throw new Error("Upload succeeded but no URL returned");
+    } catch (error) {
+      console.error("Error uploading cover image:", error);
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to upload cover image",
+        variant: "destructive",
+      });
+      return null;
+    } finally {
+      setIsUploadingCover(false);
+    }
   };
 
   const openEditCopyDialog = async (copy: BookCopy) => {
@@ -3084,6 +3236,83 @@ export function BookInventoryEnhanced() {
                         }
                         className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
                       />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cover Image Upload */}
+                <div className="grid gap-3">
+                  <Label
+                    htmlFor="coverImage"
+                    className="text-sm font-semibold text-gray-700"
+                  >
+                    Book Cover Image
+                  </Label>
+                  <div className="border border-gray-200 rounded-lg p-4 bg-white">
+                    <div className="flex flex-col md:flex-row gap-4">
+                      {/* Image Preview */}
+                      <div className="flex-shrink-0">
+                        {coverImagePreview ? (
+                          <div className="relative">
+                            <img
+                              src={coverImagePreview}
+                              alt="Cover preview"
+                              className="w-32 h-48 object-cover rounded-lg border border-gray-200 shadow-sm"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setCoverImageFile(null);
+                                setCoverImagePreview(null);
+                                setBookFormData((prev) => ({
+                                  ...prev,
+                                  coverImage: "",
+                                }));
+                              }}
+                              className="absolute top-1 right-1 h-6 w-6 p-0 bg-red-500 hover:bg-red-600 text-white rounded-full"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="w-32 h-48 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center bg-gray-50">
+                            <div className="text-center text-xs text-gray-500">
+                              <ImageIcon className="w-8 h-8 mx-auto mb-2 text-gray-400" />
+                              <p>No cover</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Upload Controls */}
+                      <div className="flex-1 space-y-3">
+                        <div>
+                          <Input
+                            id="coverImage"
+                            type="file"
+                            accept="image/*"
+                            onChange={handleCoverImageChange}
+                            className="text-sm"
+                            disabled={isUploadingCover}
+                          />
+                          <p className="text-xs text-gray-500 mt-1">
+                            Upload a book cover image (JPG, PNG, max 5MB)
+                          </p>
+                        </div>
+                        {isUploadingCover && (
+                          <div className="flex items-center gap-2 text-sm text-blue-600">
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Uploading cover image...</span>
+                          </div>
+                        )}
+                        {coverImagePreview && !isUploadingCover && (
+                          <p className="text-xs text-green-600">
+                            ✓ Cover image ready to upload
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -202,7 +202,7 @@ export async function GET(request: Request) {
         publicationYear: parseInt(book.year) || 2024,
         publisher: book.publisher,
         description: book.subtitle || '',
-        coverImage: '', // TODO: Add cover image support
+        coverImage: (book as any).coverImage || '', // Cloudinary URL for book cover
         createdAt: book.dateAdded,
         updatedAt: book.dateAdded
       }));
@@ -335,6 +335,7 @@ export async function POST(request: Request) {
       totalCopies: numberOfCopies,
       availableCopies: numberOfCopies,
       isArchived: false,
+      coverImage: data.coverImage || null, // Cloudinary URL for book cover
     }
 
     console.log('Books API: Creating book with data:', bookData)

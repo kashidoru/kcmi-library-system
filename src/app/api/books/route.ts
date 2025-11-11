@@ -336,7 +336,9 @@ export async function POST(request: Request) {
       totalCopies: numberOfCopies,
       availableCopies: numberOfCopies,
       isArchived: false,
-      images: Array.isArray(data.images) && data.images.length > 0 ? data.images : null, // Array of Cloudinary URLs for book images
+      // Note: images field not in schema yet - store as JSON string if needed later
+      // For now, we'll skip it to avoid database errors
+      // images: Array.isArray(data.images) && data.images.length > 0 ? JSON.stringify(data.images) : null,
     }
 
     console.log('Books API: Creating book with data:', bookData)

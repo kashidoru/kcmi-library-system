@@ -332,6 +332,11 @@ export function BookInventoryEnhanced() {
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
 
+  // Dropdown options state
+  const [publisherOptions, setPublisherOptions] = useState<string[]>([]);
+  const [authorOptions, setAuthorOptions] = useState<string[]>([]);
+  const [callNumberOptions, setCallNumberOptions] = useState<string[]>([]);
+
   const [copyFormData, setCopyFormData] = useState({
     condition: "GOOD" as BookCopy["condition"],
     status: "AVAILABLE" as BookCopy["status"],
@@ -713,7 +718,40 @@ export function BookInventoryEnhanced() {
     fetchArchivedBooks();
     fetchArchivedBookCopies();
     fetchUsers();
+    fetchDropdownOptions();
   }, []);
+
+  // Fetch dropdown options from existing books
+  const fetchDropdownOptions = async () => {
+    try {
+      const response = await fetch("/api/books?limit=1000");
+      if (response.ok) {
+        const data = await response.json();
+        const books = data.data?.books || [];
+        
+        // Extract unique publishers
+        const publishers = Array.from(
+          new Set(books.map((book: Book) => book.publisher).filter(Boolean))
+        ).sort() as string[];
+        
+        // Extract unique authors
+        const authors = Array.from(
+          new Set(books.map((book: Book) => book.author).filter(Boolean))
+        ).sort() as string[];
+        
+        // Extract unique call numbers
+        const callNumbers = Array.from(
+          new Set(books.map((book: Book) => book.callNumber).filter(Boolean))
+        ).sort() as string[];
+        
+        setPublisherOptions(publishers);
+        setAuthorOptions(authors);
+        setCallNumberOptions(callNumbers);
+      }
+    } catch (error) {
+      console.error("Error fetching dropdown options:", error);
+    }
+  };
 
   // Update book counts when copies data changes
   useEffect(() => {
@@ -2879,15 +2917,43 @@ export function BookInventoryEnhanced() {
                       Call Number
                     </Label>
                     <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                      <Input
-                        id="callNumber"
-                        placeholder="004.0 SMI"
-                        value={bookFormData.callNumber}
-                        onChange={(e) =>
-                          handleBookInputChange("callNumber", e.target.value)
-                        }
-                        className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
-                      />
+                      <div className="flex gap-2">
+                        <Input
+                          id="callNumber"
+                          placeholder="004.0 SMI"
+                          value={bookFormData.callNumber}
+                          onChange={(e) =>
+                            handleBookInputChange("callNumber", e.target.value)
+                          }
+                          list={`callNumber-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}
+                          className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
+                        />
+                        <datalist id={`callNumber-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}>
+                          {callNumberOptions.map((callNumber) => (
+                            <option key={callNumber} value={callNumber} />
+                          ))}
+                        </datalist>
+                        {callNumberOptions.length > 0 && (
+                          <Select
+                            value={bookFormData.callNumber || ""}
+                            onValueChange={(value) => {
+                              handleBookInputChange("callNumber", value);
+                            }}
+                          >
+                            <SelectTrigger className="w-32 h-auto text-xs border border-gray-300">
+                              <SelectValue placeholder="Choose..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">Clear</SelectItem>
+                              {callNumberOptions.slice(0, 50).map((callNumber) => (
+                                <SelectItem key={callNumber} value={callNumber}>
+                                  {callNumber}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2934,12 +3000,57 @@ export function BookInventoryEnhanced() {
 
                 <div className="flex gap-6 items-start">
                   <div className="flex-1 grid gap-3">
-                    <Label
-                      htmlFor="author"
-                      className="text-sm font-semibold text-gray-700"
-                    >
-                      Author(s)
-                    </Label>
+                    <div className="flex items-center justify-between">
+                      <Label
+                        htmlFor="author"
+                        className="text-sm font-semibold text-gray-700"
+                      >
+                        Author(s)
+                      </Label>
+                      {authorOptions.length > 0 && (
+                        <Select
+                          value=""
+                          onValueChange={(value) => {
+                            if (value) {
+                              // Parse author name (format: "FirstName MiddleInitial LastName" or "FirstName LastName")
+                              const parts = value.trim().split(/\s+/);
+                              if (parts.length >= 2) {
+                                const firstName = parts[0];
+                                const lastName = parts[parts.length - 1];
+                                const middleInitial = parts.length > 2 ? parts[1] : "";
+                                
+                                // Update first author or add new one
+                                if (bookFormData.authors[0]?.firstName === "" && bookFormData.authors[0]?.lastName === "") {
+                                  updateAuthor(0, "firstName", firstName);
+                                  if (middleInitial) updateAuthor(0, "middleInitial", middleInitial);
+                                  updateAuthor(0, "lastName", lastName);
+                                } else {
+                                  // Add as new author
+                                  addAuthor();
+                                  setTimeout(() => {
+                                    const newIndex = bookFormData.authors.length;
+                                    updateAuthor(newIndex, "firstName", firstName);
+                                    if (middleInitial) updateAuthor(newIndex, "middleInitial", middleInitial);
+                                    updateAuthor(newIndex, "lastName", lastName);
+                                  }, 100);
+                                }
+                              }
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="w-40 h-8 text-xs border border-gray-300">
+                            <SelectValue placeholder="Quick Select..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {authorOptions.slice(0, 50).map((author) => (
+                              <SelectItem key={author} value={author}>
+                                {author.length > 30 ? `${author.substring(0, 30)}...` : author}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
 
                     {/* Author Input Container */}
                     <div className="space-y-3">
@@ -3081,15 +3192,43 @@ export function BookInventoryEnhanced() {
                       Publisher
                     </Label>
                     <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                      <Input
-                        id="publisher"
-                        placeholder="e.g., Addison-Wesley Professional"
-                        value={bookFormData.publisher}
-                        onChange={(e) =>
-                          handleBookInputChange("publisher", e.target.value)
-                        }
-                        className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
-                      />
+                      <div className="flex gap-2">
+                        <Input
+                          id="publisher"
+                          placeholder="e.g., Addison-Wesley Professional"
+                          value={bookFormData.publisher}
+                          onChange={(e) =>
+                            handleBookInputChange("publisher", e.target.value)
+                          }
+                          list={`publisher-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}
+                          className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
+                        />
+                        <datalist id={`publisher-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}>
+                          {publisherOptions.map((publisher) => (
+                            <option key={publisher} value={publisher} />
+                          ))}
+                        </datalist>
+                        {publisherOptions.length > 0 && (
+                          <Select
+                            value={bookFormData.publisher || ""}
+                            onValueChange={(value) => {
+                              handleBookInputChange("publisher", value);
+                            }}
+                          >
+                            <SelectTrigger className="w-32 h-9 text-xs border border-gray-300">
+                              <SelectValue placeholder="Choose..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">Clear</SelectItem>
+                              {publisherOptions.slice(0, 50).map((publisher) => (
+                                <SelectItem key={publisher} value={publisher}>
+                                  {publisher.length > 20 ? `${publisher.substring(0, 20)}...` : publisher}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -4089,15 +4228,43 @@ export function BookInventoryEnhanced() {
                   Call Number
                 </Label>
                 <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                  <Input
-                    id="callNumber"
-                    placeholder="004.0 SMI"
-                    value={bookFormData.callNumber}
-                    onChange={(e) =>
-                      handleBookInputChange("callNumber", e.target.value)
-                    }
-                    className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      id="callNumber"
+                      placeholder="004.0 SMI"
+                      value={bookFormData.callNumber}
+                      onChange={(e) =>
+                        handleBookInputChange("callNumber", e.target.value)
+                      }
+                      list={`callNumber-list-edit`}
+                      className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
+                    />
+                    <datalist id={`callNumber-list-edit`}>
+                      {callNumberOptions.map((callNumber) => (
+                        <option key={callNumber} value={callNumber} />
+                      ))}
+                    </datalist>
+                    {callNumberOptions.length > 0 && (
+                      <Select
+                        value={bookFormData.callNumber || ""}
+                        onValueChange={(value) => {
+                          handleBookInputChange("callNumber", value);
+                        }}
+                      >
+                        <SelectTrigger className="w-32 h-auto text-xs border border-gray-300">
+                          <SelectValue placeholder="Choose..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">Clear</SelectItem>
+                          {callNumberOptions.slice(0, 50).map((callNumber) => (
+                            <SelectItem key={callNumber} value={callNumber}>
+                              {callNumber}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -4144,12 +4311,57 @@ export function BookInventoryEnhanced() {
 
             <div className="flex gap-6 items-start">
               <div className="flex-1 grid gap-3">
-                <Label
-                  htmlFor="author"
-                  className="text-sm font-semibold text-gray-700"
-                >
-                  Author(s)
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label
+                    htmlFor="author"
+                    className="text-sm font-semibold text-gray-700"
+                  >
+                    Author(s)
+                  </Label>
+                  {authorOptions.length > 0 && (
+                    <Select
+                      value=""
+                      onValueChange={(value) => {
+                        if (value) {
+                          // Parse author name (format: "FirstName MiddleInitial LastName" or "FirstName LastName")
+                          const parts = value.trim().split(/\s+/);
+                          if (parts.length >= 2) {
+                            const firstName = parts[0];
+                            const lastName = parts[parts.length - 1];
+                            const middleInitial = parts.length > 2 ? parts[1] : "";
+                            
+                            // Update first author or add new one
+                            if (bookFormData.authors[0]?.firstName === "" && bookFormData.authors[0]?.lastName === "") {
+                              updateAuthor(0, "firstName", firstName);
+                              if (middleInitial) updateAuthor(0, "middleInitial", middleInitial);
+                              updateAuthor(0, "lastName", lastName);
+                            } else {
+                              // Add as new author
+                              addAuthor();
+                              setTimeout(() => {
+                                const newIndex = bookFormData.authors.length;
+                                updateAuthor(newIndex, "firstName", firstName);
+                                if (middleInitial) updateAuthor(newIndex, "middleInitial", middleInitial);
+                                updateAuthor(newIndex, "lastName", lastName);
+                              }, 100);
+                            }
+                          }
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="w-40 h-8 text-xs border border-gray-300">
+                        <SelectValue placeholder="Quick Select..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {authorOptions.slice(0, 50).map((author) => (
+                          <SelectItem key={author} value={author}>
+                            {author.length > 30 ? `${author.substring(0, 30)}...` : author}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
 
                 {/* Author Input Container */}
                 <div className="space-y-3">
@@ -4283,15 +4495,43 @@ export function BookInventoryEnhanced() {
                   Publisher
                 </Label>
                 <div className="border border-gray-200 rounded-lg p-3 bg-white">
-                  <Input
-                    id="publisher"
-                    placeholder="Enter publisher"
-                    value={bookFormData.publisher}
-                    onChange={(e) =>
-                      handleBookInputChange("publisher", e.target.value)
-                    }
-                    className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      id="publisher"
+                      placeholder="Enter publisher"
+                      value={bookFormData.publisher}
+                      onChange={(e) =>
+                        handleBookInputChange("publisher", e.target.value)
+                      }
+                      list={`publisher-list-edit`}
+                      className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
+                    />
+                    <datalist id={`publisher-list-edit`}>
+                      {publisherOptions.map((publisher) => (
+                        <option key={publisher} value={publisher} />
+                      ))}
+                    </datalist>
+                    {publisherOptions.length > 0 && (
+                      <Select
+                        value={bookFormData.publisher || ""}
+                        onValueChange={(value) => {
+                          handleBookInputChange("publisher", value);
+                        }}
+                      >
+                        <SelectTrigger className="w-32 h-9 text-xs border border-gray-300">
+                          <SelectValue placeholder="Choose..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">Clear</SelectItem>
+                          {publisherOptions.slice(0, 50).map((publisher) => (
+                            <SelectItem key={publisher} value={publisher}>
+                              {publisher.length > 20 ? `${publisher.substring(0, 20)}...` : publisher}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

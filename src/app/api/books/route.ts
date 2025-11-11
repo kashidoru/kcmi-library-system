@@ -202,26 +202,54 @@ export async function GET(request: Request) {
         publicationYear: parseInt(book.year) || 2024,
         publisher: book.publisher,
         description: book.subtitle || '',
-        coverImage: (book as any).images && (book as any).images.length > 0 ? (book as any).images[0] : '', // First image for mobile compatibility
-        images: (book as any).images || [], // All images array
+        coverImage: (() => {
+          try {
+            const images = (book as any).images ? JSON.parse((book as any).images) : [];
+            return Array.isArray(images) && images.length > 0 ? images[0] : '';
+          } catch {
+            return '';
+          }
+        })(), // First image for mobile compatibility
+        images: (() => {
+          try {
+            const images = (book as any).images ? JSON.parse((book as any).images) : [];
+            return Array.isArray(images) ? images : [];
+          } catch {
+            return [];
+          }
+        })(), // All images array
         createdAt: book.dateAdded,
         updatedAt: book.dateAdded
       }));
     } else {
       // Web format - full data structure with copies
-      responseBooks = filteredBooks.map(book => ({
-        ...book,
-        copies: (booksWithCounts.find(b => b.id === book.id)?.bookcopy as any) || [],
-        // Ensure all required fields are present
-        category: book.category || 'Uncategorized',
-        edition: book.edition || '1st Edition',
-        pages: book.pages || 0,
-        ddcClassification: book.ddcClassification || '000.0',
-        callNumber: book.callNumber || 'UNKNOWN',
-        shelfLocation: book.shelfLocation || 'UNKNOWN',
-        condition: book.condition || 'GOOD',
-        availabilityStatus: book.availabilityStatus || 'AVAILABLE'
-      }));
+      responseBooks = filteredBooks.map(book => {
+        // Parse images from JSON string
+        let images: string[] = [];
+        try {
+          if ((book as any).images) {
+            const parsed = JSON.parse((book as any).images);
+            images = Array.isArray(parsed) ? parsed : [];
+          }
+        } catch {
+          images = [];
+        }
+        
+        return {
+          ...book,
+          images, // Parsed images array
+          copies: (booksWithCounts.find(b => b.id === book.id)?.bookcopy as any) || [],
+          // Ensure all required fields are present
+          category: book.category || 'Uncategorized',
+          edition: book.edition || '1st Edition',
+          pages: book.pages || 0,
+          ddcClassification: book.ddcClassification || '000.0',
+          callNumber: book.callNumber || 'UNKNOWN',
+          shelfLocation: book.shelfLocation || 'UNKNOWN',
+          condition: book.condition || 'GOOD',
+          availabilityStatus: book.availabilityStatus || 'AVAILABLE'
+        };
+      });
     }
 
     // Calculate pagination info
@@ -336,9 +364,7 @@ export async function POST(request: Request) {
       totalCopies: numberOfCopies,
       availableCopies: numberOfCopies,
       isArchived: false,
-      // Note: images field not in schema yet - store as JSON string if needed later
-      // For now, we'll skip it to avoid database errors
-      // images: Array.isArray(data.images) && data.images.length > 0 ? JSON.stringify(data.images) : null,
+      images: Array.isArray(data.images) && data.images.length > 0 ? JSON.stringify(data.images) : null, // Store as JSON string
     }
 
     console.log('Books API: Creating book with data:', bookData)

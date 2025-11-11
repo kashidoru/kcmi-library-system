@@ -2134,16 +2134,31 @@ export function BookInventoryEnhanced() {
   const removeImagePreview = (index: number) => {
     setImagePreviews((prev) => prev.filter((_, i) => i !== index));
     setImageFiles((prev) => prev.filter((_, i) => i !== index));
+    // Also remove from bookFormData.images if it exists
+    if (bookFormData.images && bookFormData.images.length > index) {
+      const updatedImages = bookFormData.images.filter((_, i) => i !== index);
+      setBookFormData((prev) => ({ ...prev, images: updatedImages }));
+    }
   };
 
   // Upload book images to Cloudinary
   const uploadBookImages = async (): Promise<string[]> => {
     const uploadedUrls: string[] = [];
     
-    // Keep existing images
-    if (bookFormData.images && bookFormData.images.length > 0) {
-      uploadedUrls.push(...bookFormData.images);
-    }
+    // Keep existing images that are still in previews (not removed)
+    // Match existing images with previews to determine which to keep
+    const existingImages = bookFormData.images || [];
+    
+    // Add existing images that match previews (previews starting with http/https are existing images)
+    imagePreviews.forEach((preview, idx) => {
+      if (preview.startsWith('http://') || preview.startsWith('https://')) {
+        // This is an existing image, find it in bookFormData.images
+        const existingIdx = existingImages.findIndex(img => img === preview);
+        if (existingIdx >= 0) {
+          uploadedUrls.push(existingImages[existingIdx]);
+        }
+      }
+    });
 
     if (imageFiles.length === 0) {
       return uploadedUrls;
@@ -2918,16 +2933,16 @@ export function BookInventoryEnhanced() {
                     </Label>
                     <div className="border border-gray-200 rounded-lg p-3 bg-white">
                       <div className="flex gap-2">
-                        <Input
-                          id="callNumber"
-                          placeholder="004.0 SMI"
-                          value={bookFormData.callNumber}
-                          onChange={(e) =>
-                            handleBookInputChange("callNumber", e.target.value)
-                          }
+                      <Input
+                        id="callNumber"
+                        placeholder="004.0 SMI"
+                        value={bookFormData.callNumber}
+                        onChange={(e) =>
+                          handleBookInputChange("callNumber", e.target.value)
+                        }
                           list={`callNumber-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}
                           className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
-                        />
+                      />
                         <datalist id={`callNumber-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}>
                           {callNumberOptions.map((callNumber) => (
                             <option key={callNumber} value={callNumber} />
@@ -2944,7 +2959,6 @@ export function BookInventoryEnhanced() {
                               <SelectValue placeholder="Choose..." />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">Clear</SelectItem>
                               {callNumberOptions.slice(0, 50).map((callNumber) => (
                                 <SelectItem key={callNumber} value={callNumber}>
                                   {callNumber}
@@ -3001,12 +3015,12 @@ export function BookInventoryEnhanced() {
                 <div className="flex gap-6 items-start">
                   <div className="flex-1 grid gap-3">
                     <div className="flex items-center justify-between">
-                      <Label
-                        htmlFor="author"
-                        className="text-sm font-semibold text-gray-700"
-                      >
-                        Author(s)
-                      </Label>
+                    <Label
+                      htmlFor="author"
+                      className="text-sm font-semibold text-gray-700"
+                    >
+                      Author(s)
+                    </Label>
                       {authorOptions.length > 0 && (
                         <Select
                           value=""
@@ -3193,16 +3207,16 @@ export function BookInventoryEnhanced() {
                     </Label>
                     <div className="border border-gray-200 rounded-lg p-3 bg-white">
                       <div className="flex gap-2">
-                        <Input
-                          id="publisher"
-                          placeholder="e.g., Addison-Wesley Professional"
-                          value={bookFormData.publisher}
-                          onChange={(e) =>
-                            handleBookInputChange("publisher", e.target.value)
-                          }
+                      <Input
+                        id="publisher"
+                        placeholder="e.g., Addison-Wesley Professional"
+                        value={bookFormData.publisher}
+                        onChange={(e) =>
+                          handleBookInputChange("publisher", e.target.value)
+                        }
                           list={`publisher-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}
                           className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
-                        />
+                      />
                         <datalist id={`publisher-list-${isAddBookDialogOpen ? 'add' : 'edit'}`}>
                           {publisherOptions.map((publisher) => (
                             <option key={publisher} value={publisher} />
@@ -3219,7 +3233,6 @@ export function BookInventoryEnhanced() {
                               <SelectValue placeholder="Choose..." />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">Clear</SelectItem>
                               {publisherOptions.slice(0, 50).map((publisher) => (
                                 <SelectItem key={publisher} value={publisher}>
                                   {publisher.length > 20 ? `${publisher.substring(0, 20)}...` : publisher}
@@ -4229,16 +4242,16 @@ export function BookInventoryEnhanced() {
                 </Label>
                 <div className="border border-gray-200 rounded-lg p-3 bg-white">
                   <div className="flex gap-2">
-                    <Input
-                      id="callNumber"
-                      placeholder="004.0 SMI"
-                      value={bookFormData.callNumber}
-                      onChange={(e) =>
-                        handleBookInputChange("callNumber", e.target.value)
-                      }
+                  <Input
+                    id="callNumber"
+                    placeholder="004.0 SMI"
+                    value={bookFormData.callNumber}
+                    onChange={(e) =>
+                      handleBookInputChange("callNumber", e.target.value)
+                    }
                       list={`callNumber-list-edit`}
                       className="border-0 p-0 h-auto text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
-                    />
+                  />
                     <datalist id={`callNumber-list-edit`}>
                       {callNumberOptions.map((callNumber) => (
                         <option key={callNumber} value={callNumber} />
@@ -4312,12 +4325,12 @@ export function BookInventoryEnhanced() {
             <div className="flex gap-6 items-start">
               <div className="flex-1 grid gap-3">
                 <div className="flex items-center justify-between">
-                  <Label
-                    htmlFor="author"
-                    className="text-sm font-semibold text-gray-700"
-                  >
-                    Author(s)
-                  </Label>
+                <Label
+                  htmlFor="author"
+                  className="text-sm font-semibold text-gray-700"
+                >
+                  Author(s)
+                </Label>
                   {authorOptions.length > 0 && (
                     <Select
                       value=""
@@ -4496,16 +4509,16 @@ export function BookInventoryEnhanced() {
                 </Label>
                 <div className="border border-gray-200 rounded-lg p-3 bg-white">
                   <div className="flex gap-2">
-                    <Input
-                      id="publisher"
-                      placeholder="Enter publisher"
-                      value={bookFormData.publisher}
-                      onChange={(e) =>
-                        handleBookInputChange("publisher", e.target.value)
-                      }
+                  <Input
+                    id="publisher"
+                    placeholder="Enter publisher"
+                    value={bookFormData.publisher}
+                    onChange={(e) =>
+                      handleBookInputChange("publisher", e.target.value)
+                    }
                       list={`publisher-list-edit`}
                       className="border-0 p-0 h-9 text-sm focus-visible:ring-0 focus-visible:ring-offset-0 flex-1"
-                    />
+                  />
                     <datalist id={`publisher-list-edit`}>
                       {publisherOptions.map((publisher) => (
                         <option key={publisher} value={publisher} />

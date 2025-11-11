@@ -42,8 +42,20 @@ export async function GET(
     const availableCopiesCount = book.bookcopy.filter(copy => copy.status === 'AVAILABLE').length
     const totalCopiesCount = book.bookcopy.length
 
+    // Parse images from JSON string
+    let images: string[] = [];
+    try {
+      if ((book as any).images) {
+        const parsed = JSON.parse((book as any).images);
+        images = Array.isArray(parsed) ? parsed : [];
+      }
+    } catch {
+      images = [];
+    }
+
     const bookWithConditionHistory = {
       ...book,
+      images, // Parsed images array
       conditionHistory: allConditionChanges,
       copies: book.bookcopy, // Add copies array for mobile app compatibility
       availableCopies: availableCopiesCount, // Override with correct count
@@ -122,7 +134,7 @@ export async function PATCH(
       updateData.pages = parseInt(data.pages) || 0
     }
     if (data.images !== undefined) {
-      updateData.images = Array.isArray(data.images) && data.images.length > 0 ? data.images : null
+      updateData.images = Array.isArray(data.images) && data.images.length > 0 ? JSON.stringify(data.images) : null
     }
     
     // Ensure we have at least one field to update

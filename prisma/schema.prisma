@@ -35,6 +35,7 @@ model book {
   deletionDate        DateTime?
   deletionReason      String?
   isArchived          Boolean                 @default(false)
+  images              String?                 @db.Text  // JSON array of Cloudinary image URLs
   bookcopy            bookcopy[]
   bookreservation     bookreservation[]
   borrowrequest       borrowrequest[]

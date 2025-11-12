@@ -58,6 +58,19 @@ export function setOtpEntry(email: string, entry: OTPEntry): void {
   console.log(`💾 [OTP Store] Stored OTP for ${normalizedEmail}, store size: ${otpStore.size}`);
 }
 
+export function updateOtpEntry(email: string, updates: Partial<OTPEntry>): void {
+  const normalizedEmail = email.toLowerCase().trim();
+  const existing = otpStore.get(normalizedEmail);
+  if (existing) {
+    otpStore.set(normalizedEmail, {
+      ...existing,
+      ...updates,
+      email: normalizedEmail,
+    });
+    console.log(`🔄 [OTP Store] Updated OTP entry for ${normalizedEmail}`);
+  }
+}
+
 export function deleteOtpEntry(email: string): void {
   const normalizedEmail = email.toLowerCase().trim();
   otpStore.delete(normalizedEmail);

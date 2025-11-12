@@ -8,10 +8,10 @@ datasource db {
 }
 
 model book {
-  id                  String                  @id  // Now stores ISBN or special identifier
-  isbn                String?                 @unique(map: "Book_isbn_key")  // Made optional for special books
-  isSpecialBook       Boolean                 @default(false)  // Flag for books without ISBN
-  specialBookType     String?                 // Type like "Manuscript", "Rare Book", "Thesis"
+  id                  String                  @id // Now stores ISBN or special identifier
+  isbn                String?                 @unique(map: "Book_isbn_key") // Made optional for special books
+  isSpecialBook       Boolean                 @default(false) // Flag for books without ISBN
+  specialBookType     String? // Type like "Manuscript", "Rare Book", "Thesis"
   title               String
   subtitle            String?
   author              String
@@ -35,7 +35,7 @@ model book {
   deletionDate        DateTime?
   deletionReason      String?
   isArchived          Boolean                 @default(false)
-  images              String?                 @db.Text  // JSON array of Cloudinary image URLs
+  images              String?                 @db.Text // JSON array of Cloudinary image URLs
   bookcopy            bookcopy[]
   bookreservation     bookreservation[]
   borrowrequest       borrowrequest[]
@@ -45,20 +45,20 @@ model book {
 }
 
 model bookcopy {
-  id                  String                @id
-  bookId              String
-  copyNumber          Int
-  condition           bookcopy_condition
-  status              bookcopy_status
-  location            String
-  qr                  String?               @unique(map: "BookCopy_qr_key")
-  dateAcquired        DateTime              @default(now())
-  lastUpdated         DateTime
-  book                book                  @relation(fields: [bookId], references: [id], map: "BookCopy_bookId_fkey")
-  borrowtransaction   borrowtransaction[]
-  conditionchange     conditionchange[]
-  lost_damaged_report lost_damaged_report[]
-  return_transaction  return_transaction[]
+  id                                      String                @id
+  bookId                                  String
+  copyNumber                              Int
+  condition                               bookcopy_condition
+  status                                  bookcopy_status
+  location                                String
+  qr                                      String?               @unique(map: "BookCopy_qr_key")
+  dateAcquired                            DateTime              @default(now())
+  lastUpdated                             DateTime
+  book                                    book                  @relation(fields: [bookId], references: [id], map: "BookCopy_bookId_fkey")
+  borrowtransaction                       borrowtransaction[]
+  conditionchange                         conditionchange[]
+  lost_damaged_report                     lost_damaged_report[]
+  return_transaction                      return_transaction[]
   lost_damaged_report_replacementBookCopy lost_damaged_report[] @relation("lost_damaged_report_replacementBookCopy")
 
   @@index([bookId], map: "BookCopy_bookId_fkey")
@@ -88,26 +88,26 @@ model bookrequest {
 }
 
 model bookreservation {
-  id                String                 @id
-  bookId            String
-  userId            String
-  reservationDate   DateTime               @default(now())
-  expiryDate        DateTime
+  id                 String                 @id
+  bookId             String
+  userId             String
+  reservationDate    DateTime               @default(now())
+  expiryDate         DateTime
   expectedReturnDate DateTime?
-  status            bookreservation_status
-  priority          Int
-  notificationsSent Int                    @default(0)
-  notes             String?
-  initialCondition  String?
-  conditionNotes    String?
-  librarianId       String?
-  librarianNotes    String?
-  updated_at        DateTime               @default(now()) @updatedAt
-  cancelledDate     DateTime?
-  fulfilledDate     DateTime?
-  book              book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
-  user              user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
-  librarian         user?                  @relation("LibrarianReservations", fields: [librarianId], references: [id])
+  status             bookreservation_status
+  priority           Int
+  notificationsSent  Int                    @default(0)
+  notes              String?
+  initialCondition   String?
+  conditionNotes     String?
+  librarianId        String?
+  librarianNotes     String?
+  updated_at         DateTime               @default(now()) @updatedAt
+  cancelledDate      DateTime?
+  fulfilledDate      DateTime?
+  book               book                   @relation(fields: [bookId], references: [id], map: "BookReservation_bookId_fkey")
+  user               user                   @relation(fields: [userId], references: [id], map: "BookReservation_userId_fkey")
+  librarian          user?                  @relation("LibrarianReservations", fields: [librarianId], references: [id])
 
   @@index([bookId], map: "BookReservation_bookId_fkey")
   @@index([userId], map: "BookReservation_userId_fkey")
@@ -218,14 +218,14 @@ model user {
   dateCreated                                               DateTime              @default(now())
   lastLogin                                                 DateTime?
   // Email verification flow
-  emailVerifiedAt                                          DateTime?
-  emailVerificationToken                                   String?               @unique
-  emailVerificationExpires                                 DateTime?
-  preApprovedByLibrarian                                   Boolean              @default(false)
+  emailVerifiedAt                                           DateTime?
+  emailVerificationToken                                    String?               @unique
+  emailVerificationExpires                                  DateTime?
+  preApprovedByLibrarian                                    Boolean               @default(false)
   statusDetail                                              String?
   // School roster matching fields
   idNumber                                                  String?
-  rosterMatched                                             Boolean              @default(false)
+  rosterMatched                                             Boolean               @default(false)
   rosterEnrollmentStatus                                    String?
   rosterLastMatchedAt                                       DateTime?
   academicLevelType                                         String?
@@ -235,27 +235,27 @@ model user {
   librarianRole                                             String?
   studentPhoto                                              String?
   idPhoto                                                   String?
-  idPhotoApproved                                           Boolean              @default(false)
+  idPhotoApproved                                           Boolean               @default(false)
   idPhotoApprovedAt                                         DateTime?
   idPhotoApprovedBy                                         String?
-  idPhotoRejected                                           Boolean              @default(false)
+  idPhotoRejected                                           Boolean               @default(false)
   idPhotoRejectionReason                                    String?
-  studentPhotoApproved                                      Boolean              @default(false)
+  studentPhotoApproved                                      Boolean               @default(false)
   studentPhotoApprovedAt                                    DateTime?
   studentPhotoApprovedBy                                    String?
-  studentPhotoRejected                                      Boolean              @default(false)
+  studentPhotoRejected                                      Boolean               @default(false)
   studentPhotoRejectionReason                               String?
   deactivationReason                                        String?
   deactivationDate                                          DateTime?
-  passwordHash                                              String?              @db.VarChar(255)
-  resetToken                                                String?              @db.VarChar(255)
-  resetTokenExpiry                                          DateTime?            @db.DateTime(0)
+  passwordHash                                              String?               @db.VarChar(255)
+  resetToken                                                String?               @db.VarChar(255)
+  resetTokenExpiry                                          DateTime?             @db.DateTime(0)
   rejectionReason                                           String?
   rejectionDate                                             DateTime?
   bookrequest                                               bookrequest[]
   bookreservation                                           bookreservation[]
   borrowrequest                                             borrowrequest[]
-  processedBorrowRequests                                   borrowrequest[]      @relation("ProcessedBorrowRequests")
+  processedBorrowRequests                                   borrowrequest[]       @relation("ProcessedBorrowRequests")
   borrowtransaction                                         borrowtransaction[]
   librarianBorrows                                          borrowtransaction[]   @relation("LibrarianBorrows")
   fine                                                      fine[]
@@ -272,16 +272,16 @@ model user {
 
 /// School-provided roster record for matching student/teacher registrations
 model roster_record {
-  id              String    @id @default(cuid())
-  idNumber        String    @unique
-  role            user_role
+  id               String    @id @default(cuid())
+  idNumber         String    @unique
+  role             user_role
   enrollmentStatus String
-  firstName       String?
-  lastName        String?
-  department      String?
-  course          String?
-  gradeLevel      String?
-  uploadedAt      DateTime  @default(now())
+  firstName        String?
+  lastName         String?
+  department       String?
+  course           String?
+  gradeLevel       String?
+  uploadedAt       DateTime  @default(now())
 }
 
 model return_transaction {
@@ -332,18 +332,18 @@ model transaction_log {
 }
 
 model lost_damaged_report {
-  id                                         String                              @id
+  id                                         String                                 @id
   reportType                                 lost_damaged_reportType
   bookId                                     String
   bookCopyId                                 String
   userId                                     String
   transactionId                              String
-  reportDate                                 DateTime                            @default(now())
+  reportDate                                 DateTime                               @default(now())
   reportedBy                                 lost_damaged_reportedBy
   description                                String
-  replacementCost                            Float                               @default(0)
-  fineAmount                                 Float                               @default(0)
-  status                                     lost_damaged_report_status          @default(PENDING)
+  replacementCost                            Float                                  @default(0)
+  fineAmount                                 Float                                  @default(0)
+  status                                     lost_damaged_report_status             @default(PENDING)
   resolutionDate                             DateTime?
   resolutionType                             lost_damaged_report_resolutionType?
   resolutionNotes                            String?
@@ -353,19 +353,19 @@ model lost_damaged_report {
   replacementBookCopyId                      String?
   replacementVerifiedDate                    DateTime?
   replacementVerifiedBy                      String?
-  recoveryDate                               DateTime?                           // When book was found/recovered
-  recoveryCondition                          String?                             // Condition when book was found
-  recoveryNotes                              String?                             // Notes about recovery
-  recoveredBy                                String?                             // User/librarian who marked as recovered
-  createdAt                                  DateTime                            @default(now())
-  updatedAt                                  DateTime                            @updatedAt
-  bookcopy                                   bookcopy                            @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
-  book                                       book                                @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  user_lost_damaged_report_librarianIdTouser user?                               @relation("lost_damaged_report_librarianIdTouser", fields: [librarianId], references: [id])
-  borrowtransaction                          borrowtransaction                   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-  user_lost_damaged_report_userIdTouser      user                                @relation("lost_damaged_report_userIdTouser", fields: [userId], references: [id], onDelete: Cascade)
-  replacementBookCopy                        bookcopy?                           @relation("lost_damaged_report_replacementBookCopy", fields: [replacementBookCopyId], references: [id])
-  replacementVerifiedByUser                  user?                               @relation("lost_damaged_report_replacementVerifiedBy", fields: [replacementVerifiedBy], references: [id])
+  recoveryDate                               DateTime? // When book was found/recovered
+  recoveryCondition                          String? // Condition when book was found
+  recoveryNotes                              String? // Notes about recovery
+  recoveredBy                                String? // User/librarian who marked as recovered
+  createdAt                                  DateTime                               @default(now())
+  updatedAt                                  DateTime                               @updatedAt
+  bookcopy                                   bookcopy                               @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
+  book                                       book                                   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user_lost_damaged_report_librarianIdTouser user?                                  @relation("lost_damaged_report_librarianIdTouser", fields: [librarianId], references: [id])
+  borrowtransaction                          borrowtransaction                      @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  user_lost_damaged_report_userIdTouser      user                                   @relation("lost_damaged_report_userIdTouser", fields: [userId], references: [id], onDelete: Cascade)
+  replacementBookCopy                        bookcopy?                              @relation("lost_damaged_report_replacementBookCopy", fields: [replacementBookCopyId], references: [id])
+  replacementVerifiedByUser                  user?                                  @relation("lost_damaged_report_replacementVerifiedBy", fields: [replacementVerifiedBy], references: [id])
 
   @@index([bookId], map: "bookId")
   @@index([bookCopyId], map: "lost_damaged_report_bookCopyId_fkey")
@@ -597,6 +597,19 @@ enum borrowrequest_status {
   REJECTED
   CANCELLED
   COMPLETED
+}
+
+// Email verification OTP for new user registration
+model email_verification_otp {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  otp       String   @db.VarChar(6)
+  expiresAt DateTime @db.DateTime(0)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
 }
 
 enum renewal_request_status {

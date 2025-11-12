@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { corsHeaders } from "../../_utils/cors";
-import { otpStore, setOtpEntry, type OTPEntry } from "../../../../lib/otp-store";
+import { setOtpEntry, getOtpEntry, type OTPEntry } from "../../../../lib/otp-store-db";
 
 export const runtime = 'nodejs';
 const OTP_EXPIRY_MINUTES = 10;
@@ -34,10 +34,12 @@ export async function POST(request: NextRequest) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Check cooldown period
-    const existingEntry = otpStore.get(normalizedEmail);
+    // Check cooldown period from database
+    const existingEntry = await getOtpEntry(normalizedEmail);
     if (existingEntry) {
-      const timeSinceLastSend = Date.now() - (existingEntry.expiresAt - (OTP_EXPIRY_MINUTES * 60 * 1000));
+      // Calculate when the OTP was created (expiresAt - 10 minutes)
+      const otpCreatedAt = existingEntry.expiresAt - (OTP_EXPIRY_MINUTES * 60 * 1000);
+      const timeSinceLastSend = Date.now() - otpCreatedAt;
       if (timeSinceLastSend < OTP_RESEND_COOLDOWN_SECONDS * 1000) {
         const remainingSeconds = Math.ceil((OTP_RESEND_COOLDOWN_SECONDS * 1000 - timeSinceLastSend) / 1000);
         return NextResponse.json(
@@ -50,9 +52,9 @@ export async function POST(request: NextRequest) {
     // Generate 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store OTP with expiration
+    // Store OTP with expiration in database
     const expiresAt = Date.now() + (OTP_EXPIRY_MINUTES * 60 * 1000);
-    setOtpEntry(normalizedEmail, {
+    await setOtpEntry(normalizedEmail, {
       email: normalizedEmail,
       otp,
       expiresAt,
@@ -64,8 +66,6 @@ export async function POST(request: NextRequest) {
       email: normalizedEmail,
       otp: otp,
       expiresAt: new Date(expiresAt).toISOString(),
-      storeSize: otpStore.size,
-      storeKeys: Array.from(otpStore.keys())
     });
 
     // Send OTP via email

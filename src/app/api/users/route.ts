@@ -303,7 +303,7 @@ export async function POST(request: NextRequest) {
     const existingUserCheck = await prisma.user.findUnique({ where: { email } });
     if (!existingUserCheck) {
       // New user registration - require OTP verification
-      if (!isEmailVerified(email)) {
+      if (!(await isEmailVerified(email))) {
         return new Response(JSON.stringify({ 
           error: "Email not verified. Please verify your email with OTP before registering.",
           requiresOtpVerification: true
@@ -444,7 +444,7 @@ export async function POST(request: NextRequest) {
 
     // Mark email as used after successful user creation
     // This prevents reuse of the same OTP verification
-    markEmailAsUsed(email);
+    await markEmailAsUsed(email);
 
     // Determine user ID: For STUDENT/TEACHER require provided idNumber and use it as primary id.
     // For LIBRARIAN/ADMIN fallback to generated id.

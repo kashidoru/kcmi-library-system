@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { corsHeaders } from "../../_utils/cors";
-import { otpStore, getOtpEntry, deleteOtpEntry, setOtpEntry, updateOtpEntry, getAllOtpEntries, type OTPEntry } from "@/lib/otp-store";
+import { otpStore, getOtpEntry, deleteOtpEntry, setOtpEntry, updateOtpEntry, getAllOtpEntries, type OTPEntry } from "../../../lib/otp-store";
 
 export const runtime = 'nodejs';
 const MAX_ATTEMPTS = 3;

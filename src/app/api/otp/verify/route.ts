@@ -1,31 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { corsHeaders } from "../../_utils/cors";
+import { otpStore, getOtpEntry, deleteOtpEntry, setOtpEntry, getAllOtpEntries, type OTPEntry } from "@/lib/otp-store";
 
 export const runtime = 'nodejs';
-
-// Import the same OTP store (in production, use shared Redis/database)
-// For now, we'll use a simple approach - in production, use Redis or database
-interface OTPEntry {
-  email: string;
-  otp: string;
-  expiresAt: number;
-  attempts: number;
-}
-
-// This should match the store in send/route.ts
-// In production, use Redis or database for shared storage
-declare global {
-  var otpStore: Map<string, OTPEntry> | undefined;
-}
-
-// Use global variable to share OTP store across routes in development
-// In production, use Redis or database
-if (!global.otpStore) {
-  global.otpStore = new Map<string, OTPEntry>();
-  console.log('🔄 Initialized new OTP store in verify route');
-}
-
-const otpStore = global.otpStore;
 const MAX_ATTEMPTS = 3;
 
 export async function OPTIONS(request: NextRequest) {
@@ -54,15 +31,17 @@ export async function POST(request: NextRequest) {
     const normalizedOtp = otp.trim();
 
     // Debug logging
+    const allEntries = getAllOtpEntries();
     console.log('🔍 OTP Verify Request:', {
       email: normalizedEmail,
       otpLength: normalizedOtp.length,
       storeSize: otpStore.size,
-      storeKeys: Array.from(otpStore.keys())
+      storeKeys: Array.from(otpStore.keys()),
+      allEntries: allEntries.map(([email, entry]) => ({ email, otp: entry.otp, expiresAt: new Date(entry.expiresAt).toISOString() }))
     });
 
-    // Find OTP entry
-    const entry = otpStore.get(normalizedEmail);
+    // Find OTP entry using shared store
+    const entry = getOtpEntry(normalizedEmail);
 
     if (!entry) {
       console.error('❌ OTP not found for email:', normalizedEmail);
@@ -83,7 +62,7 @@ export async function POST(request: NextRequest) {
 
     // Check if expired
     if (Date.now() > entry.expiresAt) {
-      otpStore.delete(normalizedEmail);
+      deleteOtpEntry(normalizedEmail);
       return NextResponse.json(
         { error: "OTP has expired. Please request a new OTP." },
         { status: 400, headers: corsHeaders(request) as HeadersInit }
@@ -92,7 +71,7 @@ export async function POST(request: NextRequest) {
 
     // Check attempts
     if (entry.attempts >= MAX_ATTEMPTS) {
-      otpStore.delete(normalizedEmail);
+      deleteOtpEntry(normalizedEmail);
       return NextResponse.json(
         { error: "Maximum verification attempts exceeded. Please request a new OTP." },
         { status: 400, headers: corsHeaders(request) as HeadersInit }
@@ -134,7 +113,7 @@ export async function POST(request: NextRequest) {
     const verificationToken = `verified_${normalizedEmail}_${Date.now()}`;
     
     // Store verification for 30 minutes
-    otpStore.set(`verified_${normalizedEmail}`, {
+    setOtpEntry(`verified_${normalizedEmail}`, {
       email: normalizedEmail,
       otp: verificationToken,
       expiresAt: Date.now() + (30 * 60 * 1000), // 30 minutes
@@ -142,7 +121,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Remove the OTP entry after successful verification
-    otpStore.delete(normalizedEmail);
+    deleteOtpEntry(normalizedEmail);
 
     console.log(`✅ Email ${normalizedEmail} verified successfully`);
     console.log('📋 Store after verification:', {
@@ -170,7 +149,7 @@ export async function POST(request: NextRequest) {
 // Helper function to check if email is verified (can be imported by other routes)
 export function isEmailVerified(email: string): boolean {
   const normalizedEmail = email.toLowerCase().trim();
-  const verifiedEntry = otpStore.get(`verified_${normalizedEmail}`);
+  const verifiedEntry = getOtpEntry(`verified_${normalizedEmail}`);
   
   if (!verifiedEntry) {
     return false;
@@ -178,7 +157,7 @@ export function isEmailVerified(email: string): boolean {
 
   // Check if verification is still valid
   if (Date.now() > verifiedEntry.expiresAt) {
-    otpStore.delete(`verified_${normalizedEmail}`);
+    deleteOtpEntry(`verified_${normalizedEmail}`);
     return false;
   }
 
@@ -188,6 +167,6 @@ export function isEmailVerified(email: string): boolean {
 // Helper function to mark email as used (after successful registration)
 export function markEmailAsUsed(email: string): void {
   const normalizedEmail = email.toLowerCase().trim();
-  otpStore.delete(`verified_${normalizedEmail}`);
+  deleteOtpEntry(`verified_${normalizedEmail}`);
 }
 

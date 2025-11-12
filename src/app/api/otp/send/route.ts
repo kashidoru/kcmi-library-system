@@ -1,48 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { corsHeaders } from "../../_utils/cors";
+import { otpStore, setOtpEntry, type OTPEntry } from "@/lib/otp-store";
 
 export const runtime = 'nodejs';
-
-// In-memory OTP storage (in production, use Redis or database)
-interface OTPEntry {
-  email: string;
-  otp: string;
-  expiresAt: number;
-  attempts: number;
-}
-
-// Use global variable to share OTP store across routes in development
-// In production, use Redis or database
-declare global {
-  var otpStore: Map<string, OTPEntry> | undefined;
-  var otpStoreCleanupInterval: NodeJS.Timeout | undefined;
-}
-
-// Initialize OTP store if it doesn't exist
-if (!global.otpStore) {
-  global.otpStore = new Map<string, OTPEntry>();
-  console.log('🔄 Initialized new OTP store');
-}
-
-// Set up cleanup interval only once
-if (!global.otpStoreCleanupInterval) {
-  global.otpStoreCleanupInterval = setInterval(() => {
-    const now = Date.now();
-    let cleaned = 0;
-    for (const [email, entry] of global.otpStore!.entries()) {
-      if (entry.expiresAt < now) {
-        global.otpStore!.delete(email);
-        cleaned++;
-      }
-    }
-    if (cleaned > 0) {
-      console.log(`🧹 Cleaned up ${cleaned} expired OTP(s)`);
-    }
-  }, 60000); // Clean every minute
-}
-
-const otpStore = global.otpStore;
 const OTP_EXPIRY_MINUTES = 10;
 const MAX_ATTEMPTS = 3;
 const OTP_RESEND_COOLDOWN_SECONDS = 60; // 1 minute cooldown between resends
@@ -91,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     // Store OTP with expiration
     const expiresAt = Date.now() + (OTP_EXPIRY_MINUTES * 60 * 1000);
-    otpStore.set(normalizedEmail, {
+    setOtpEntry(normalizedEmail, {
       email: normalizedEmail,
       otp,
       expiresAt,

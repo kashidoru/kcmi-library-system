@@ -367,9 +367,11 @@ export function FineManagement() {
           transactionId: fine.transactionId,
           fineType: fine.fineType || fine.reason || "Overdue fine",
           daysOverdue: fine.daysOverdue ?? 0,
-          fineAmount: fine.amount,
-          amountPaid: fine.amountPaid ?? 0,
-          amountDue: fine.amountDue ?? fine.amount,
+          fineAmount: Number(fine.amount ?? 0),
+          amountPaid: Number(fine.amountPaid ?? 0),
+          amountDue: Number(
+            fine.amountDue !== undefined ? fine.amountDue : fine.amount ?? 0
+          ),
           status: fine.status,
           dateIssued: fine.dateIssued
             ? new Date(fine.dateIssued).toLocaleDateString()
@@ -634,11 +636,16 @@ export function FineManagement() {
       });
 
       // Prepare payment data - only send fields that exist in current database
+      const fullAmountPaid =
+        (selectedFine.amountPaid || 0) + (selectedFine.amountDue || 0);
+
       const paymentData = {
         status: "PAID",
+        amountPaid: fullAmountPaid,
+        amountDue: 0,
         datePaid: new Date().toISOString(),
         paymentMethod: "CASH",
-        notes: `Payment confirmed with receipt: ${receiptNumber}. Amount paid: ₱${selectedFine.amountDue.toFixed(
+        notes: `Payment confirmed with receipt: ${receiptNumber}. Amount paid: ₱${fullAmountPaid.toFixed(
           2
         )}`,
       };
@@ -1250,22 +1257,26 @@ export function FineManagement() {
                 .filter((fine) => {
                   // Only count PAID fines that were paid today
                   if (fine.status !== "PAID" || !fine.datePaid) return false;
-                  
-                  // Use datePaidRaw if available, otherwise parse datePaid
+
                   try {
                     const paidDate = fine.datePaidRaw || new Date(fine.datePaid);
                     const today = new Date();
-                    // Reset time to midnight for accurate comparison
-                    paidDate.setHours(0, 0, 0, 0);
-                    today.setHours(0, 0, 0, 0);
-                    return paidDate.getTime() === today.getTime();
+                    const paidISO = paidDate.toISOString().slice(0, 10);
+                    const todayISO = today.toISOString().slice(0, 10);
+                    return paidISO === todayISO;
                   } catch {
                     // Fallback: compare formatted strings
                     const todayStr = new Date().toLocaleDateString();
                     return fine.datePaid === todayStr;
                   }
                 })
-                .reduce((total, fine) => total + (fine.amountPaid || 0), 0)
+                .reduce((total, fine) => {
+                  const paymentAmount =
+                    fine.amountPaid && fine.amountPaid > 0
+                      ? fine.amountPaid
+                      : fine.fineAmount || 0;
+                  return total + paymentAmount;
+                }, 0)
                 .toFixed(2)}
             </div>
             <p className="text-xs text-muted-foreground">Payments received today</p>

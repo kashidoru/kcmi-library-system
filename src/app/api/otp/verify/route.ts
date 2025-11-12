@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       otpLength: normalizedOtp.length,
       storeSize: otpStore.size,
       storeKeys: Array.from(otpStore.keys()),
-      allEntries: allEntries.map(([email, entry]) => ({ email, otp: entry.otp, expiresAt: new Date(entry.expiresAt).toISOString() }))
+      allEntries: allEntries.map(([email, entry]: [string, OTPEntry]) => ({ email, otp: entry.otp, expiresAt: new Date(entry.expiresAt).toISOString() }))
     });
 
     // Find OTP entry using shared store

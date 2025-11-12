@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { corsHeaders } from "../../_utils/cors";
-import { otpStore, setOtpEntry, type OTPEntry } from "../../../lib/otp-store";
+import { otpStore, setOtpEntry, type OTPEntry } from "@/lib/otp-store";
 
 export const runtime = 'nodejs';
 const OTP_EXPIRY_MINUTES = 10;

@@ -91,12 +91,14 @@ export async function POST(request: NextRequest) {
     });
 
     if (storedOtp !== receivedOtp) {
-      entry.attempts += 1;
-      const remainingAttempts = MAX_ATTEMPTS - entry.attempts;
+      const newAttempts = entry.attempts + 1;
+      // Update the entry with new attempt count
+      updateOtpEntry(normalizedEmail, { attempts: newAttempts });
+      const remainingAttempts = MAX_ATTEMPTS - newAttempts;
       console.log('❌ OTP mismatch:', {
         stored: storedOtp,
         received: receivedOtp,
-        attempts: entry.attempts,
+        attempts: newAttempts,
         remaining: remainingAttempts
       });
       return NextResponse.json(

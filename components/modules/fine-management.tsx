@@ -339,12 +339,21 @@ export function FineManagement() {
   const [statementFine, setStatementFine] = useState<Fine | null>(null);
 
   // Fetch fines from API
-  const fetchFines = async () => {
+  const fetchFines = async (preserveData = false) => {
     try {
       setLoading(true);
       const response = await fetch("/api/fines");
       if (response.ok) {
         const data = await response.json();
+        // Ensure data is an array
+        if (!Array.isArray(data)) {
+          console.error("Fines API returned non-array data:", data);
+          if (!preserveData) {
+            setFines([]);
+          }
+          return;
+        }
+        
         // Transform API data to match our Fine interface
         const transformedFines = data.map((fine: any) => ({
           id: fine.id,
@@ -378,17 +387,33 @@ export function FineManagement() {
             ? fine.dateIssued
             : undefined,
         }));
-        setFines(transformedFines);
+        
+        // Only update if we have data, or if it's not a background refresh
+        if (transformedFines.length > 0 || !preserveData) {
+          setFines(transformedFines);
+        }
       } else {
-        throw new Error("Failed to fetch fines");
+        const errorText = await response.text();
+        console.error("Fines API error:", errorText);
+        // Don't clear data on API error - preserve existing data
+        if (!preserveData) {
+          toast({
+            title: "Error",
+            description: "Failed to fetch fines. Showing cached data.",
+            variant: "destructive",
+          });
+        }
       }
     } catch (error) {
       console.error("Error fetching fines:", error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch fines. Please try again.",
-        variant: "destructive",
-      });
+      // Don't clear data on error - preserve existing data
+      if (!preserveData) {
+        toast({
+          title: "Error",
+          description: "Failed to fetch fines. Showing cached data.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoading(false);
     }

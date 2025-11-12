@@ -115,7 +115,7 @@ export function OverdueTracking() {
     return { fineAmount, daysLate };
   };
 
-  const fetchOverdueTransactions = async (showToast = false) => {
+  const fetchOverdueTransactions = async (showToast = false, preserveData = false) => {
     try {
       setLoading(true);
       const response = await fetch(
@@ -129,14 +129,27 @@ export function OverdueTracking() {
           ? data.transactions
           : [];
         const overdue = list.filter((txn: any) => {
-          const dueDate = new Date(txn.dueDate);
-          const today = new Date();
-          const notReturned = !txn.returnDate;
-          const isOverdue = dueDate < today;
-          // Show ALL overdue active transactions irrespective of existing fine records
-          return notReturned && isOverdue;
+          if (!txn || !txn.dueDate) return false;
+          try {
+            const dueDate = new Date(txn.dueDate);
+            const today = new Date();
+            // Reset time to midnight for accurate day comparison
+            today.setHours(0, 0, 0, 0);
+            dueDate.setHours(0, 0, 0, 0);
+            const notReturned = !txn.returnDate;
+            const isOverdue = dueDate < today;
+            // Show ALL overdue active transactions irrespective of existing fine records
+            return notReturned && isOverdue;
+          } catch (dateError) {
+            console.error("Error parsing date for transaction:", txn.id, dateError);
+            return false;
+          }
         });
-        setOverdueTransactions(overdue);
+        
+        // Only update if we have data, or if it's not a background refresh (preserveData = false)
+        if (overdue.length > 0 || !preserveData) {
+          setOverdueTransactions(overdue);
+        }
 
         if (showToast) {
           toast({
@@ -145,21 +158,39 @@ export function OverdueTracking() {
           });
         }
       } else {
-        console.error("Overdue API error:", await response.text());
+        const errorText = await response.text();
+        console.error("Overdue API error:", errorText);
+        // Don't clear data on API error - preserve existing data
+        if (!preserveData) {
+          toast({
+            title: "Error",
+            description: "Failed to refresh overdue list. Showing cached data.",
+            variant: "destructive",
+          });
+        }
       }
     } catch (error) {
       console.error("Error fetching overdue transactions:", error);
+      // Don't clear data on error - preserve existing data
+      if (!preserveData) {
+        toast({
+          title: "Error",
+          description: "Failed to fetch overdue transactions. Showing cached data.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchOverdueTransactions();
+    fetchOverdueTransactions(false, false); // Initial load - don't preserve data
 
     // Set up interval to refresh data every 30 seconds
+    // Use preserveData=true to keep existing data if refresh fails or returns empty
     const interval = setInterval(() => {
-      fetchOverdueTransactions();
+      fetchOverdueTransactions(false, true);
     }, 30000);
 
     // Listen for fine processed events

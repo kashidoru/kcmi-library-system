@@ -50,7 +50,13 @@ export async function GET(request: NextRequest) {
     const processedFines = overdueTransactions.map((transaction) => {
       const dueDate = new Date(transaction.dueDate);
       const today = new Date();
-      const daysOverdue = Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+      // Reset time to midnight for accurate day comparison
+      today.setHours(0, 0, 0, 0);
+      dueDate.setHours(0, 0, 0, 0);
+      
+      // Calculate days overdue - if due date is today or past, it's at least 1 day overdue
+      const daysDiff = Math.ceil((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+      const daysOverdue = daysDiff <= 0 ? 1 : daysDiff; // At least 1 day if due today or past
       
       // Calculate fine amount according to KCMI rules
       // ₱2 on the first day, ₱1 on the following days, daily rate capped at ₱26

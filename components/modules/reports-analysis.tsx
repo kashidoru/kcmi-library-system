@@ -156,12 +156,38 @@ export function ReportsAnalysis({
   const filteredReportData = safeReportData.filter((row: any) => {
     if (!filtersApplied) return true; // Don't filter if filters haven't been applied
 
+    // For overdue-fines report, filter by dueDate or dateIssued
+    if (selectedReport === "overdue-fines") {
+      const filterDate = row.dueDate || row.dateIssued || row.transaction?.dueDate;
+      if (!filterDate) return true; // Include if no date available
+      
+      const d = new Date(filterDate);
+      if (isNaN(d.getTime())) return true; // Include if invalid date
+      
+      // Reset time to midnight for accurate comparison
+      d.setHours(0, 0, 0, 0);
+      const from = fromDate ? new Date(fromDate) : null;
+      const to = toDate ? new Date(toDate) : null;
+      if (from) from.setHours(0, 0, 0, 0);
+      if (to) to.setHours(23, 59, 59, 999); // Include entire end date
+      
+      if (from && d < from) return false;
+      if (to && d > to) return false;
+      return true;
+    }
+
+    // For other reports, use the standard date extraction
     const d = extractDate(row);
     if (!d) return true;
 
     // Date picker filtering
-    if (fromDate && d < fromDate) return false;
-    if (toDate && d > toDate) return false;
+    const from = fromDate ? new Date(fromDate) : null;
+    const to = toDate ? new Date(toDate) : null;
+    if (from) from.setHours(0, 0, 0, 0);
+    if (to) to.setHours(23, 59, 59, 999); // Include entire end date
+    
+    if (from && d < from) return false;
+    if (to && d > to) return false;
     return true;
   });
 
@@ -219,9 +245,12 @@ export function ReportsAnalysis({
   ];
 
   // Fetch real data based on selected report type
-  const fetchReportData = async () => {
+  const fetchReportData = async (preserveData = false) => {
     setLoading(true);
-    setReportData([]); // Clear previous data immediately
+    // Only clear data if not preserving (e.g., on initial load or report type change)
+    if (!preserveData) {
+      setReportData([]);
+    }
     try {
       let endpoint = "";
       let params = new URLSearchParams();
@@ -730,15 +759,16 @@ export function ReportsAnalysis({
   // Manual filter application
   const applyFilters = () => {
     setFiltersApplied(true);
-    fetchReportData();
+    // Don't refetch - filters are applied client-side
+    // Just trigger a re-render by updating state
   };
 
   const clearFilters = () => {
     setFiltersApplied(false);
     setFromDate(undefined);
     setToDate(undefined);
-    setReportData([]);
-    setAnalyticsData(null);
+    // Don't clear reportData - just refetch to show all data
+    fetchReportData();
   };
 
   const handleProcessPayment = async () => {
@@ -2439,16 +2469,25 @@ export function ReportsAnalysis({
                       today.setHours(0, 0, 0, 0);
                       dueDate.setHours(0, 0, 0, 0);
                       
-                      const daysOverdue =
-                        fine.daysOverdue !== undefined
-                          ? fine.daysOverdue
-                          : Math.max(
-                              0,
-                              Math.ceil(
-                                (today.getTime() - dueDate.getTime()) /
-                                  (1000 * 60 * 60 * 24)
-                              )
-                            );
+                      // Calculate days overdue - if due date is today or past, it's at least 1 day overdue
+                      let daysOverdue = fine.daysOverdue;
+                      if (daysOverdue === undefined || daysOverdue === null) {
+                        const daysDiff = Math.ceil(
+                          (today.getTime() - dueDate.getTime()) /
+                            (1000 * 60 * 60 * 24)
+                        );
+                        // If due date is today or past, it's at least 1 day overdue
+                        daysOverdue = daysDiff <= 0 ? 1 : daysDiff;
+                      } else if (daysOverdue === 0 && dueDate && !isNaN(dueDate.getTime())) {
+                        // If API returned 0 but due date is today or past, it should be 1
+                        const daysDiff = Math.ceil(
+                          (today.getTime() - dueDate.getTime()) /
+                            (1000 * 60 * 60 * 24)
+                        );
+                        if (daysDiff <= 0) {
+                          daysOverdue = 1;
+                        }
+                      }
                       
                       // Calculate fine amount if not provided or is 0
                       let fineAmount = Number(fine.amount || fine.amountDue || 0);

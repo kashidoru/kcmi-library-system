@@ -53,23 +53,31 @@ export async function POST(
       currentResolutionChoice: report.resolutionChoice
     });
 
-    // Allow setting resolution choice if report is PENDING or if it's ON_PROCESS but no resolution choice has been set yet
-    // This handles cases where the report status might have changed but resolution choice wasn't properly set
+    // Allow setting resolution choice if:
+    // 1. Report is PENDING
+    // 2. Report is ON_PROCESS but no resolution choice has been set yet
+    // 3. Report is ON_PROCESS with the same resolution choice (to allow updating fine amount)
     const reportStatus = String(report.status || "").toUpperCase();
+    const currentResolutionChoice = String(report.resolutionChoice || "").toUpperCase();
     const isPending = reportStatus === "PENDING";
     const isOnProcessWithoutChoice = reportStatus === "ON_PROCESS" && !report.resolutionChoice;
+    const isOnProcessWithSameChoice = reportStatus === "ON_PROCESS" && 
+                                      currentResolutionChoice === normalizedChoice &&
+                                      normalizedChoice === "PAY"; // Only allow updates for PAY (to update fine amount)
     
-    if (!isPending && !isOnProcessWithoutChoice) {
+    if (!isPending && !isOnProcessWithoutChoice && !isOnProcessWithSameChoice) {
       console.log("❌ Set Resolution Choice API: Report not in valid state:", {
         status: report.status,
         resolutionChoice: report.resolutionChoice,
-        canSet: isPending || isOnProcessWithoutChoice
+        requestedChoice: normalizedChoice,
+        canSet: isPending || isOnProcessWithoutChoice || isOnProcessWithSameChoice
       });
       return NextResponse.json(
         { 
-          error: `Cannot set resolution choice. Report status is "${report.status}". Only PENDING reports or ON_PROCESS reports without a resolution choice can set this.`,
+          error: `Cannot set resolution choice. Report status is "${report.status}". Only PENDING reports, ON_PROCESS reports without a resolution choice, or ON_PROCESS reports with the same PAY resolution choice (to update fine amount) can set this.`,
           currentStatus: report.status,
-          hasResolutionChoice: !!report.resolutionChoice
+          hasResolutionChoice: !!report.resolutionChoice,
+          currentResolutionChoice: report.resolutionChoice
         },
         { status: 400 }
       );

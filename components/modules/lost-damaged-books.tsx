@@ -1625,6 +1625,8 @@ export function LostDamagedBooks() {
                 <label className="text-sm font-medium">Fine Amount *</label>
                 <Input
                   type="number"
+                  min="0.01"
+                  step="0.01"
                   value={fineAmount}
                   onChange={(e) => setFineAmount(e.target.value)}
                   placeholder="Enter fine amount"
@@ -1782,12 +1784,15 @@ export function LostDamagedBooks() {
                     min="0.01"
                     step="0.01"
                     className="w-full p-2 border border-gray-300 rounded-md text-sm mt-1"
-                    placeholder={`Enter fine amount (e.g., ${selectedReport.replacementCost.toFixed(2)})`}
-                    value={fineAmount || selectedReport.replacementCost?.toString() || ""}
-                    onChange={(e) => setFineAmount(e.target.value)}
-                    onFocus={(e) => {
-                      // Initialize with replacement cost if empty when focused
-                      if (!fineAmount && selectedReport.replacementCost) {
+                    placeholder={`Enter fine amount (e.g., ${selectedReport.replacementCost?.toFixed(2) || "0.00"})`}
+                    value={fineAmount}
+                    onChange={(e) => {
+                      // Allow clearing the input - don't force a value
+                      setFineAmount(e.target.value);
+                    }}
+                    onBlur={(e) => {
+                      // Only set default if empty when user leaves the field
+                      if (!e.target.value && selectedReport.replacementCost) {
                         setFineAmount(selectedReport.replacementCost.toString());
                       }
                     }}

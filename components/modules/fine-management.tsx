@@ -374,8 +374,11 @@ export function FineManagement() {
             ? new Date(fine.dateIssued).toLocaleDateString()
             : "Unknown",
           datePaid: fine.datePaid
-            ? new Date(fine.datePaid).toLocaleDateString()
+            ? (fine.datePaid instanceof Date 
+                ? fine.datePaid.toLocaleDateString() 
+                : new Date(fine.datePaid).toLocaleDateString())
             : null,
+          datePaidRaw: fine.datePaid ? (fine.datePaid instanceof Date ? fine.datePaid : new Date(fine.datePaid)) : null,
           paymentMethod: fine.paymentMethod,
           notes: fine.notes,
           conditionNotes: fine.notes,
@@ -1243,13 +1246,28 @@ export function FineManagement() {
             <div className="text-2xl font-bold text-green-600">
               ₱
               {fines
-                .filter(
-                  (fine) => fine.datePaid === new Date().toLocaleDateString()
-                )
-                .reduce((total, fine) => total + fine.amountPaid, 0)
+                .filter((fine) => {
+                  // Only count PAID fines that were paid today
+                  if (fine.status !== "PAID" || !fine.datePaid) return false;
+                  
+                  // Use datePaidRaw if available, otherwise parse datePaid
+                  try {
+                    const paidDate = fine.datePaidRaw || new Date(fine.datePaid);
+                    const today = new Date();
+                    // Reset time to midnight for accurate comparison
+                    paidDate.setHours(0, 0, 0, 0);
+                    today.setHours(0, 0, 0, 0);
+                    return paidDate.getTime() === today.getTime();
+                  } catch {
+                    // Fallback: compare formatted strings
+                    const todayStr = new Date().toLocaleDateString();
+                    return fine.datePaid === todayStr;
+                  }
+                })
+                .reduce((total, fine) => total + (fine.amountPaid || 0), 0)
                 .toFixed(2)}
             </div>
-            <p className="text-xs text-muted-foreground">Payments received</p>
+            <p className="text-xs text-muted-foreground">Payments received today</p>
           </CardContent>
         </Card>
 

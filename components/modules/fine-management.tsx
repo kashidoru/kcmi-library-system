@@ -75,6 +75,7 @@ interface Fine {
   status: string;
   dateIssued: string;
   datePaid: string | null;
+  datePaidRaw?: Date | null;
   paymentMethod: string | null;
   notes: string;
   conditionNotes?: string;

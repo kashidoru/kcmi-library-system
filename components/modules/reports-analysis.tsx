@@ -361,13 +361,19 @@ export function ReportsAnalysis({
           response.status,
           errorText
         );
-        setReportData([]);
-        setAnalyticsData(null);
+        // Don't clear data on error - preserve existing data
+        if (!preserveData) {
+          setReportData([]);
+          setAnalyticsData(null);
+        }
       }
     } catch (error) {
       console.error("Error fetching report data:", error);
-      setReportData([]);
-      setAnalyticsData(null);
+      // Don't clear data on error - preserve existing data
+      if (!preserveData) {
+        setReportData([]);
+        setAnalyticsData(null);
+      }
     } finally {
       setLoading(false);
     }

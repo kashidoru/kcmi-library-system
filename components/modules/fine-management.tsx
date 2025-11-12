@@ -477,7 +477,7 @@ export function FineManagement() {
   };
 
   // Fetch overdue books that need fines
-  const fetchOverdueBooks = async () => {
+  const fetchOverdueBooks = async (preserveData = false) => {
     try {
       setOverdueLoading(true);
       const response = await fetch(
@@ -493,14 +493,23 @@ export function FineManagement() {
 
         // Filter for overdue transactions
         const overdue = list.filter((txn: any) => {
-          const dueDate = new Date(txn.dueDate);
-          const today = new Date();
-          const isActive = txn.status === "ACTIVE" || txn.status === "OVERDUE";
-          const notReturned = !txn.returnDate;
-          const hasFine = Boolean(
-            (Array.isArray(txn.fine) && txn.fine.length > 0) || txn.fine?.id
-          );
-          return isActive && notReturned && dueDate < today && !hasFine;
+          if (!txn || !txn.dueDate) return false;
+          try {
+            const dueDate = new Date(txn.dueDate);
+            const today = new Date();
+            // Reset time to midnight for accurate day comparison
+            today.setHours(0, 0, 0, 0);
+            dueDate.setHours(0, 0, 0, 0);
+            const isActive = txn.status === "ACTIVE" || txn.status === "OVERDUE";
+            const notReturned = !txn.returnDate;
+            const hasFine = Boolean(
+              (Array.isArray(txn.fine) && txn.fine.length > 0) || txn.fine?.id
+            );
+            return isActive && notReturned && dueDate < today && !hasFine;
+          } catch (dateError) {
+            console.error("Error parsing date for transaction:", txn.id, dateError);
+            return false;
+          }
         });
 
         // Transform to match our needs
@@ -524,15 +533,35 @@ export function FineManagement() {
           fineAmount: calculateFineAmount(txn.dueDate),
         }));
 
-        setOverdueBooks(transformedOverdue);
+        // Only update if we have data, or if it's not a background refresh
+        if (transformedOverdue.length > 0 || !preserveData) {
+          setOverdueBooks(transformedOverdue);
+        }
       } else {
+        const errorText = await response.text();
         console.error(
           "Overdue API error (fines module):",
-          await response.text()
+          errorText
         );
+        // Don't clear data on API error - preserve existing data
+        if (!preserveData) {
+          toast({
+            title: "Error",
+            description: "Failed to refresh overdue books. Showing cached data.",
+            variant: "destructive",
+          });
+        }
       }
     } catch (error) {
       console.error("Error fetching overdue books:", error);
+      // Don't clear data on error - preserve existing data
+      if (!preserveData) {
+        toast({
+          title: "Error",
+          description: "Failed to fetch overdue books. Showing cached data.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setOverdueLoading(false);
     }

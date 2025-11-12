@@ -139,8 +139,6 @@ export async function POST(
           data: {
             amount: computedFineAmount,
             amountDue: computedFineAmount,
-            amount: computedFineAmount,
-            amountDue: computedFineAmount,
             status: 'UNPAID',
             notes: notes ?? existingFine.notes ?? undefined
           }
@@ -152,9 +150,9 @@ export async function POST(
             id: `fine_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
             transactionId: report.transactionId,
             userId: report.userId,
-            amount: parsedFineAmount,
+            amount: computedFineAmount,
             amountPaid: 0,
-            amountDue: parsedFineAmount,
+            amountDue: computedFineAmount,
             fineType: `${report.reportType} book fine`,
             daysOverdue: 0,
             status: 'UNPAID',
@@ -225,15 +223,19 @@ export async function POST(
       status: updated.status
     });
 
+    const message =
+      normalizedChoice === "REPLACE"
+        ? "Resolution choice set to REPLACE. Waiting for replacement copy."
+        : computedFineAmount !== null
+        ? `Fine of ₱${computedFineAmount.toFixed(
+            2
+          )} has been set. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.`
+        : "Fine has been set successfully. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.";
+
     return NextResponse.json({
       success: true,
       data: updated,
-      message:
-        normalizedChoice === "REPLACE"
-          ? "Resolution choice set to REPLACE. Waiting for replacement copy."
-          : computedFineAmount !== null
-          ? `Fine of ₱${computedFineAmount.toFixed(2)} has been set. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.`
-          : "Fine has been set successfully. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.`,
+      message,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

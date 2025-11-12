@@ -400,9 +400,10 @@ export async function PATCH(
         console.error('Failed to create user notification:', notifErr);
       }
 
-      // Emit event for real-time updates
+      // Emit event for real-time updates - emit both notification and module update events
       try {
         const bus = getEventBus();
+        // Emit notification event for SSE
         bus.emit(EVENT_NAMES.NotificationCreated, {
           id: requestId,
           type: 'borrow-request',
@@ -411,7 +412,14 @@ export async function PATCH(
           userId: borrowRequest.userId,
           timestamp: new Date().toISOString(),
         });
-        console.log('🔄 Emitted real-time event for ready-for-pickup');
+        // Also emit a module update event to trigger immediate refresh
+        bus.emit('borrow-request-updated', {
+          requestId: requestId,
+          status: 'READY_FOR_PICKUP',
+          userId: borrowRequest.userId,
+          timestamp: new Date().toISOString(),
+        });
+        console.log('🔄 Emitted real-time events for ready-for-pickup');
       } catch (eventErr) {
         console.log('Event emit failed (non-fatal):', eventErr);
       }

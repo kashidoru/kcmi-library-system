@@ -137,12 +137,15 @@ export function BorrowRequests({ className }: BorrowRequestsProps) {
     fetchRequests();
   }, [statusFilter, searchTerm]);
 
-  // Real-time sync: auto-refresh when new borrow requests are created on mobile
+  // Real-time sync: auto-refresh when new borrow requests are created on mobile or status changes
   useModuleRealtimeSync("borrow-requests", () => {
     console.log(
       "🔄 Borrow requests: Received real-time update, refreshing data..."
     );
-    fetchRequests();
+    // Add a small delay to ensure database is updated before fetching
+    setTimeout(() => {
+      fetchRequests();
+    }, 300);
   });
 
   // Fetch available copy details when process dialog opens

@@ -2435,15 +2435,38 @@ export function ReportsAnalysis({
                         fine.dueDate || fine.transaction?.dueDate
                       );
                       const today = new Date();
+                      // Reset time to midnight for accurate day comparison
+                      today.setHours(0, 0, 0, 0);
+                      dueDate.setHours(0, 0, 0, 0);
+                      
                       const daysOverdue =
-                        fine.daysOverdue ||
-                        Math.ceil(
-                          (today.getTime() - dueDate.getTime()) /
-                            (1000 * 60 * 60 * 24)
-                        );
-                      const fineAmount = Number(
-                        fine.amount || fine.amountDue || 0
-                      );
+                        fine.daysOverdue !== undefined
+                          ? fine.daysOverdue
+                          : Math.max(
+                              0,
+                              Math.ceil(
+                                (today.getTime() - dueDate.getTime()) /
+                                  (1000 * 60 * 60 * 24)
+                              )
+                            );
+                      
+                      // Calculate fine amount if not provided or is 0
+                      let fineAmount = Number(fine.amount || fine.amountDue || 0);
+                      
+                      // If fine amount is 0 or missing, calculate it based on due date
+                      if (fineAmount === 0 && daysOverdue > 0 && dueDate && !isNaN(dueDate.getTime())) {
+                        if (daysOverdue === 1) {
+                          fineAmount = 2; // First day: ₱2
+                        } else if (daysOverdue <= 25) {
+                          fineAmount = 2 + (daysOverdue - 1); // ₱2 for first day + ₱1 for each additional day
+                        } else {
+                          // After day 25 (₱26), add ₱26 per day
+                          const baseAmount = 26; // Amount at day 25
+                          const additionalDays = daysOverdue - 25;
+                          fineAmount = baseAmount + (additionalDays * 26); // ₱26 + (additional days * ₱26)
+                        }
+                      }
+                      
                       const isPaid = fine.status === "PAID";
                       const isOnProcess = fine.status === "ON_PROCESS";
                       const isUnpaid = !isPaid && !isOnProcess;

@@ -97,18 +97,19 @@ export async function POST(
     console.log("🔧 Set Resolution Choice API: Updating report...");
     
     let updated: any;
+    let computedFineAmount: number | null = null;
     
     if (normalizedChoice === "PAY") {
       // For PAY: Validate fine amount and create fine record
       console.log("🔧 Set Resolution Choice API: Processing PAY resolution...");
       
       // Validate fine amount
-      const parsedFineAmount = fineAmount !== undefined 
+      computedFineAmount = fineAmount !== undefined 
         ? parseFloat(String(fineAmount))
         : (report.fineAmount || report.replacementCost || 0);
       
-      if (parsedFineAmount <= 0) {
-        console.log("❌ Set Resolution Choice API: Invalid fine amount:", parsedFineAmount);
+      if (!computedFineAmount || computedFineAmount <= 0 || Number.isNaN(computedFineAmount)) {
+        console.log("❌ Set Resolution Choice API: Invalid fine amount:", computedFineAmount);
         return NextResponse.json(
           { error: "Fine amount must be greater than 0. Please set a valid fine amount." },
           { status: 400 }
@@ -136,8 +137,10 @@ export async function POST(
         await prisma.fine.update({
           where: { id: existingFine.id },
           data: {
-            amount: parsedFineAmount,
-            amountDue: parsedFineAmount,
+            amount: computedFineAmount,
+            amountDue: computedFineAmount,
+            amount: computedFineAmount,
+            amountDue: computedFineAmount,
             status: 'UNPAID',
             notes: notes ?? existingFine.notes ?? undefined
           }
@@ -168,7 +171,7 @@ export async function POST(
           resolutionChoice: normalizedChoice as any,
           status: 'ON_PROCESS' as any,
           resolutionType: 'FINE_PAID' as any, // Indicates fine is set but waiting for payment
-          fineAmount: parsedFineAmount,
+          fineAmount: computedFineAmount,
           resolutionDate: null, // Don't set resolution date until fine is paid
           resolutionNotes: notes ?? report.resolutionNotes ?? null,
           librarianId: effectiveLibrarianId ?? report.librarianId ?? null,
@@ -228,7 +231,9 @@ export async function POST(
       message:
         normalizedChoice === "REPLACE"
           ? "Resolution choice set to REPLACE. Waiting for replacement copy."
-          : `Fine of ₱${parsedFineAmount.toFixed(2)} has been set. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.`,
+          : computedFineAmount !== null
+          ? `Fine of ₱${computedFineAmount.toFixed(2)} has been set. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.`
+          : "Fine has been set successfully. The report is now in 'On Process' status. Please process the payment in the Fine Management module. The report will be automatically resolved once the fine is fully paid.`,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

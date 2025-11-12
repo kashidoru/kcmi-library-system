@@ -22,6 +22,7 @@ declare global {
 // In production, use Redis or database
 if (!global.otpStore) {
   global.otpStore = new Map<string, OTPEntry>();
+  console.log('🔄 Initialized new OTP store in verify route');
 }
 
 const otpStore = global.otpStore;
@@ -52,15 +53,33 @@ export async function POST(request: NextRequest) {
     const normalizedEmail = email.toLowerCase().trim();
     const normalizedOtp = otp.trim();
 
+    // Debug logging
+    console.log('🔍 OTP Verify Request:', {
+      email: normalizedEmail,
+      otpLength: normalizedOtp.length,
+      storeSize: otpStore.size,
+      storeKeys: Array.from(otpStore.keys())
+    });
+
     // Find OTP entry
     const entry = otpStore.get(normalizedEmail);
 
     if (!entry) {
+      console.error('❌ OTP not found for email:', normalizedEmail);
+      console.log('📋 Available emails in store:', Array.from(otpStore.keys()));
       return NextResponse.json(
         { error: "No OTP found for this email. Please request a new OTP." },
         { status: 404, headers: corsHeaders(request) as HeadersInit }
       );
     }
+
+    console.log('✅ OTP entry found:', {
+      email: entry.email,
+      otpStored: entry.otp,
+      otpReceived: normalizedOtp,
+      expiresAt: new Date(entry.expiresAt).toISOString(),
+      attempts: entry.attempts
+    });
 
     // Check if expired
     if (Date.now() > entry.expiresAt) {
@@ -80,10 +99,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify OTP
-    if (entry.otp !== normalizedOtp) {
+    // Verify OTP - compare as strings to handle any type issues
+    const storedOtp = String(entry.otp).trim();
+    const receivedOtp = String(normalizedOtp).trim();
+    
+    console.log('🔐 Comparing OTPs:', {
+      storedOtp: storedOtp,
+      receivedOtp: receivedOtp,
+      match: storedOtp === receivedOtp,
+      storedLength: storedOtp.length,
+      receivedLength: receivedOtp.length
+    });
+
+    if (storedOtp !== receivedOtp) {
       entry.attempts += 1;
       const remainingAttempts = MAX_ATTEMPTS - entry.attempts;
+      console.log('❌ OTP mismatch:', {
+        stored: storedOtp,
+        received: receivedOtp,
+        attempts: entry.attempts,
+        remaining: remainingAttempts
+      });
       return NextResponse.json(
         { 
           error: `Invalid OTP. ${remainingAttempts > 0 ? `${remainingAttempts} attempt(s) remaining.` : 'Maximum attempts exceeded.'}`,
@@ -105,10 +141,14 @@ export async function POST(request: NextRequest) {
       attempts: 0,
     });
 
-    // Remove the OTP entry
+    // Remove the OTP entry after successful verification
     otpStore.delete(normalizedEmail);
 
-    console.log(`Email ${normalizedEmail} verified successfully`);
+    console.log(`✅ Email ${normalizedEmail} verified successfully`);
+    console.log('📋 Store after verification:', {
+      storeSize: otpStore.size,
+      verifiedEntry: otpStore.has(`verified_${normalizedEmail}`)
+    });
 
     return NextResponse.json(
       { 

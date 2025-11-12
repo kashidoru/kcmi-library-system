@@ -16,18 +16,28 @@ interface OTPEntry {
 // In production, use Redis or database
 declare global {
   var otpStore: Map<string, OTPEntry> | undefined;
+  var otpStoreCleanupInterval: NodeJS.Timeout | undefined;
 }
 
+// Initialize OTP store if it doesn't exist
 if (!global.otpStore) {
   global.otpStore = new Map<string, OTPEntry>();
-  
-  // Clean up expired OTPs periodically
-  setInterval(() => {
+  console.log('🔄 Initialized new OTP store');
+}
+
+// Set up cleanup interval only once
+if (!global.otpStoreCleanupInterval) {
+  global.otpStoreCleanupInterval = setInterval(() => {
     const now = Date.now();
+    let cleaned = 0;
     for (const [email, entry] of global.otpStore!.entries()) {
       if (entry.expiresAt < now) {
         global.otpStore!.delete(email);
+        cleaned++;
       }
+    }
+    if (cleaned > 0) {
+      console.log(`🧹 Cleaned up ${cleaned} expired OTP(s)`);
     }
   }, 60000); // Clean every minute
 }
@@ -86,6 +96,15 @@ export async function POST(request: NextRequest) {
       otp,
       expiresAt,
       attempts: 0,
+    });
+
+    // Debug logging
+    console.log('📧 OTP Sent:', {
+      email: normalizedEmail,
+      otp: otp,
+      expiresAt: new Date(expiresAt).toISOString(),
+      storeSize: otpStore.size,
+      storeKeys: Array.from(otpStore.keys())
     });
 
     // Send OTP via email

@@ -1053,9 +1053,56 @@ export function UserManagement({ type }: UserManagementProps) {
       setIsAddDialogOpen(false);
       resetForm();
       refreshUsers();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating user:", error);
-      toast.error("Failed to create account");
+      
+      // Check if it's a 409 error (email already exists)
+      const errorMessage = error?.message || "";
+      let parsedError: any = {};
+      let isEmailExistsError = false;
+      
+      // Check if error message contains status 409 or email exists message
+      if (errorMessage.includes("409") || 
+          errorMessage.includes("User with this email already exists") || 
+          errorMessage.includes("email already exists")) {
+        isEmailExistsError = true;
+      }
+      
+      // Try to parse the error message as JSON
+      try {
+        parsedError = JSON.parse(errorMessage);
+        if (parsedError?.error?.includes("email already exists") || 
+            parsedError?.error?.includes("User with this email already exists")) {
+          isEmailExistsError = true;
+        }
+      } catch {
+        // If not JSON, check if the message contains the error text
+        if (errorMessage.includes("User with this email already exists") || 
+            errorMessage.includes("email already exists")) {
+          isEmailExistsError = true;
+        }
+      }
+      
+      // Check if error is about email already existing
+      if (isEmailExistsError) {
+        // Show proper error dialog
+        setEmailErrorDialog({
+          isOpen: true,
+          message: "This email address is already registered. Please use a different email address and verify it again.",
+        });
+        // Reset OTP verification so user can verify new email
+        setOtpVerified(false);
+        setOtpError("");
+        setOtpSent(false);
+        // Clear OTP input
+        setOtp("");
+        // Keep the form open so user can change email
+        // Don't close the dialog
+      } else {
+        // For other errors, show generic toast
+        const errorText = parsedError?.error || errorMessage || "Failed to create account";
+        toast.error(errorText);
+      }
     } finally {
       endAction("add");
     }
@@ -4479,19 +4526,26 @@ export function UserManagement({ type }: UserManagementProps) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Email Verification Failed</DialogTitle>
+            <DialogTitle>Email Already Exists</DialogTitle>
             <DialogDescription>
               {emailErrorDialog.message ||
-                "Email already exists or cannot be verified. Please check the address."}
+                "This email address is already registered. Please use a different email address and verify it again."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
-              onClick={() =>
-                setEmailErrorDialog({ isOpen: false, message: "" })
-              }
+              onClick={() => {
+                setEmailErrorDialog({ isOpen: false, message: "" });
+                // Reset OTP verification state
+                setOtpVerified(false);
+                setOtpError("");
+                setOtpSent(false);
+                setOtp("");
+                // Clear email field so user can enter a new one
+                setFormData((prev) => ({ ...prev, email: "" }));
+              }}
             >
-              OK
+              Change Email
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -31,14 +31,23 @@ export async function POST(request: NextRequest) {
     const normalizedOtp = otp.trim();
 
     // Debug logging
-    const allEntries = await getAllOtpEntries();
-    console.log('🔍 OTP Verify Request:', {
-      email: normalizedEmail,
-      otpLength: normalizedOtp.length,
-      storeSize: allEntries.length,
-      storeKeys: allEntries.map(([email]) => email),
-      allEntries: allEntries.map(([email, entry]: [string, OTPEntry]) => ({ email, otp: entry.otp, expiresAt: new Date(entry.expiresAt).toISOString() }))
-    });
+    let allEntries: Array<[string, OTPEntry]> = [];
+    try {
+      allEntries = await getAllOtpEntries();
+      console.log('🔍 OTP Verify Request:', {
+        email: normalizedEmail,
+        otpLength: normalizedOtp.length,
+        storeSize: allEntries.length,
+        storeKeys: allEntries.map(([email]) => email),
+        allEntries: allEntries.map(([email, entry]) => ({ 
+          email, 
+          otp: entry.otp, 
+          expiresAt: new Date(entry.expiresAt).toISOString() 
+        }))
+      });
+    } catch (debugError) {
+      console.warn('⚠️ Debug: Could not fetch all OTP entries (non-fatal):', debugError);
+    }
 
     // Find OTP entry from database
     const entry = await getOtpEntry(normalizedEmail);
@@ -137,9 +146,17 @@ export async function POST(request: NextRequest) {
       { status: 200, headers: corsHeaders(request) as HeadersInit }
     );
   } catch (error: any) {
-    console.error('Error verifying OTP:', error);
+    console.error('❌ Error verifying OTP:', error);
+    console.error('❌ Error stack:', error?.stack);
+    console.error('❌ Error message:', error?.message);
+    
+    // Return more detailed error in development, generic in production
+    const errorMessage = process.env.NODE_ENV === 'development' 
+      ? `Failed to verify OTP: ${error?.message || 'Unknown error'}` 
+      : "Failed to verify OTP. Please try again.";
+    
     return NextResponse.json(
-      { error: "Failed to verify OTP. Please try again." },
+      { error: errorMessage },
       { status: 500, headers: corsHeaders(request) as HeadersInit }
     );
   }

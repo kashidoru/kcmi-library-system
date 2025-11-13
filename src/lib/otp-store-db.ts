@@ -26,22 +26,30 @@ export async function getOtpEntry(email: string): Promise<OTPEntry | null> {
     }
 
     // Check if expired
-    if (new Date(record.expiresAt) < new Date()) {
-      // Delete expired entry
-      await prisma.email_verification_otp.delete({
+    const expiresAt = new Date(record.expiresAt);
+    const now = new Date();
+    if (expiresAt < now) {
+      // Delete expired entry (don't await to avoid blocking)
+      prisma.email_verification_otp.delete({
         where: { email: normalizedEmail },
-      });
+      }).catch(err => console.warn('Failed to delete expired OTP:', err));
       return null;
     }
 
     return {
       email: record.email,
       otp: record.otp,
-      expiresAt: record.expiresAt.getTime(),
+      expiresAt: expiresAt.getTime(),
       attempts: record.attempts,
     };
-  } catch (error) {
-    console.error('Error getting OTP entry:', error);
+  } catch (error: any) {
+    console.error('❌ Error getting OTP entry:', error);
+    console.error('❌ Error details:', {
+      code: error?.code,
+      message: error?.message,
+      meta: error?.meta
+    });
+    // Return null instead of throwing to prevent 500 errors
     return null;
   }
 }
@@ -85,8 +93,13 @@ export async function updateOtpEntry(email: string, updates: Partial<OTPEntry>):
       data: updateData,
     });
     console.log(`🔄 [OTP Store DB] Updated OTP entry for ${normalizedEmail}`);
-  } catch (error) {
-    console.error('Error updating OTP entry:', error);
+  } catch (error: any) {
+    console.error('❌ Error updating OTP entry:', error);
+    // Check if record doesn't exist (P2025)
+    if (error?.code === 'P2025') {
+      console.warn(`⚠️ OTP entry not found for ${normalizedEmail}, cannot update`);
+      return; // Don't throw, just return
+    }
     throw error;
   }
 }

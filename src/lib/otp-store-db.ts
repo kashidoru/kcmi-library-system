@@ -63,18 +63,23 @@ export async function setOtpEntry(email: string, entry: OTPEntry): Promise<void>
       update: {
         otp: entry.otp,
         expiresAt: new Date(entry.expiresAt),
-        attempts: 0,
+        attempts: entry.attempts !== undefined ? entry.attempts : 0,
       },
       create: {
         email: normalizedEmail,
         otp: entry.otp,
         expiresAt: new Date(entry.expiresAt),
-        attempts: 0,
+        attempts: entry.attempts !== undefined ? entry.attempts : 0,
       },
     });
     console.log(`💾 [OTP Store DB] Stored OTP for ${normalizedEmail}`);
-  } catch (error) {
-    console.error('Error setting OTP entry:', error);
+  } catch (error: any) {
+    console.error('❌ Error setting OTP entry:', error);
+    console.error('❌ Error details:', {
+      code: error?.code,
+      message: error?.message,
+      meta: error?.meta
+    });
     throw error;
   }
 }

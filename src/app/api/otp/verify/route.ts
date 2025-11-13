@@ -50,12 +50,31 @@ export async function POST(request: NextRequest) {
     }
 
     // Find OTP entry from database
-    const entry = await getOtpEntry(normalizedEmail);
+    let entry: OTPEntry | null = null;
+    try {
+      entry = await getOtpEntry(normalizedEmail);
+    } catch (dbError: any) {
+      console.error('❌ Database error while fetching OTP:', dbError);
+      console.error('❌ Database error details:', {
+        code: dbError?.code,
+        message: dbError?.message,
+        meta: dbError?.meta
+      });
+      return NextResponse.json(
+        { error: "Database error. Please try again." },
+        { status: 500, headers: corsHeaders(request) as HeadersInit }
+      );
+    }
 
     if (!entry) {
       console.error('❌ OTP not found for email:', normalizedEmail);
-      const availableEmails = (await getAllOtpEntries()).map(([email]) => email);
-      console.log('📋 Available emails in store:', availableEmails);
+      let availableEmails: string[] = [];
+      try {
+        availableEmails = (await getAllOtpEntries()).map(([email]) => email);
+        console.log('📋 Available emails in store:', availableEmails);
+      } catch (err) {
+        console.warn('⚠️ Could not fetch available emails for debugging');
+      }
       return NextResponse.json(
         { error: "No OTP found for this email. Please request a new OTP." },
         { status: 404, headers: corsHeaders(request) as HeadersInit }
@@ -72,7 +91,11 @@ export async function POST(request: NextRequest) {
 
     // Check if expired
     if (Date.now() > entry.expiresAt) {
-      await deleteOtpEntry(normalizedEmail);
+      try {
+        await deleteOtpEntry(normalizedEmail);
+      } catch (deleteError) {
+        console.warn('⚠️ Failed to delete expired OTP (non-fatal):', deleteError);
+      }
       return NextResponse.json(
         { error: "OTP has expired. Please request a new OTP." },
         { status: 400, headers: corsHeaders(request) as HeadersInit }
@@ -81,7 +104,11 @@ export async function POST(request: NextRequest) {
 
     // Check attempts
     if (entry.attempts >= MAX_ATTEMPTS) {
-      await deleteOtpEntry(normalizedEmail);
+      try {
+        await deleteOtpEntry(normalizedEmail);
+      } catch (deleteError) {
+        console.warn('⚠️ Failed to delete OTP after max attempts (non-fatal):', deleteError);
+      }
       return NextResponse.json(
         { error: "Maximum verification attempts exceeded. Please request a new OTP." },
         { status: 400, headers: corsHeaders(request) as HeadersInit }
@@ -103,7 +130,12 @@ export async function POST(request: NextRequest) {
     if (storedOtp !== receivedOtp) {
       const newAttempts = entry.attempts + 1;
       // Update the entry with new attempt count
-      await updateOtpEntry(normalizedEmail, { attempts: newAttempts });
+      try {
+        await updateOtpEntry(normalizedEmail, { attempts: newAttempts });
+      } catch (updateError: any) {
+        console.warn('⚠️ Failed to update attempt count (non-fatal):', updateError);
+        // Continue even if update fails
+      }
       const remainingAttempts = MAX_ATTEMPTS - newAttempts;
       console.log('❌ OTP mismatch:', {
         stored: storedOtp,
@@ -124,16 +156,26 @@ export async function POST(request: NextRequest) {
     // Store verification token (in production, use JWT or database)
     const verificationToken = `verified_${normalizedEmail}_${Date.now()}`;
     
-    // Store verification token for 30 minutes (using same table with verified_ prefix)
-    await setOtpEntry(`verified_${normalizedEmail}`, {
-      email: `verified_${normalizedEmail}`,
-      otp: verificationToken,
-      expiresAt: Date.now() + (30 * 60 * 1000), // 30 minutes
-      attempts: 0,
-    });
+    try {
+      // Store verification token for 30 minutes (using same table with verified_ prefix)
+      await setOtpEntry(`verified_${normalizedEmail}`, {
+        email: `verified_${normalizedEmail}`,
+        otp: verificationToken,
+        expiresAt: Date.now() + (30 * 60 * 1000), // 30 minutes
+        attempts: 0,
+      });
+    } catch (setError: any) {
+      console.error('❌ Failed to store verification token:', setError);
+      // Continue even if storing verification token fails - OTP is still verified
+    }
 
     // Remove the OTP entry after successful verification
-    await deleteOtpEntry(normalizedEmail);
+    try {
+      await deleteOtpEntry(normalizedEmail);
+    } catch (deleteError: any) {
+      console.warn('⚠️ Failed to delete OTP entry after verification (non-fatal):', deleteError);
+      // Continue even if deletion fails
+    }
 
     console.log(`✅ Email ${normalizedEmail} verified successfully`);
 

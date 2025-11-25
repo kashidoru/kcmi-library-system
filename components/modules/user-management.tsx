@@ -1045,6 +1045,32 @@ export function UserManagement({ type }: UserManagementProps) {
         }
       }
 
+      // Add the created user to the local state immediately
+      if (createdUser) {
+        // Fetch the full user data to ensure we have all fields
+        try {
+          const fullUser = await safeFetch(`/api/users/${createdUser.id}`);
+          // Add to users list if status is ACTIVE, otherwise add to pending
+          if (fullUser.status === "ACTIVE") {
+            setUsers((prev) => {
+              // Check if user already exists to avoid duplicates
+              const exists = prev.find((u) => u.id === fullUser.id);
+              if (exists) return prev;
+              return [fullUser, ...prev];
+            });
+          } else if (fullUser.status === "PENDING") {
+            setPendingUsers((prev) => {
+              // Check if user already exists to avoid duplicates
+              const exists = prev.find((u) => u.id === fullUser.id);
+              if (exists) return prev;
+              return [fullUser, ...prev];
+            });
+          }
+        } catch (err) {
+          console.error("Error fetching full user data:", err);
+        }
+      }
+
       toast.success(
         `${
           type.charAt(0).toUpperCase() + type.slice(1)
@@ -1052,7 +1078,8 @@ export function UserManagement({ type }: UserManagementProps) {
       );
       setIsAddDialogOpen(false);
       resetForm();
-      refreshUsers();
+      // Refresh users to ensure consistency
+      await refreshUsers();
     } catch (error: any) {
       console.error("Error creating user:", error);
       
